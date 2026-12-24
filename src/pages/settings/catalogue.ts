@@ -295,6 +295,15 @@ const RAW_SECTIONS: RawSection[] = [
         keywords: ['email', 'e-mail', 'sms', 'šablona', 'šablony', 'šablony zpráv', 'text zprávy', 'zpráva', 'potvrzení', 'předmět', 'testovací odeslání', 'notifikace', 'vlastní zpráva', 'hromadná zpráva', 'posun dne', 'hráči', 'kalendář', 'alarm', 'smtp', 'brevo', 'odesílání', 'poskytovatel', 'spf', 'dkim', 'dmarc', 'doména', 'zkušební e-mail', 'fronta', 'připomínka', 'připomenutí', 'upomínka', 'hodin před termínem'],
       },
       {
+        id: 'platnost-prohlidek',
+        label: 'Platnost prohlídek',
+        description: 'Kdy a jakým e-mailem připomenout výročí prohlídky: zapnutí, kroky, texty a vzhled e-mailu',
+        to: '/nastaveni/platnost-prohlidek',
+        scope: null,
+        requires: 'communication.manage',
+        keywords: ['platnost', 'prohlídka', 'prohlídky', 'připomínka', 'připomínky', 'výročí', 'e-mail', 'import', 'medistar', 'odhlášení'],
+      },
+      {
         id: 'hodnoceni-pacientu',
         label: 'Hodnocení pacientů',
         description: 'Co pacienti napsali po dokončené návštěvě — soukromé, nic se nezveřejňuje',

@@ -55,8 +55,8 @@ describe('the router asks for the permission the menu lists', () => {
 describe('who sees what in the second half of Nastavení', () => {
   const OPEN_TO_EVERYBODY = ['hodnoceni-pacientu', 'dvoufazove'];
 
-  it('shows an owner (every permission) all 22 screens', () => {
-    expect(idsFor(ALL_PERMISSIONS)).toHaveLength(22);
+  it('shows an owner (every permission) all 23 screens', () => {
+    expect(idsFor(ALL_PERMISSIONS)).toHaveLength(23);
     expect(idsFor(ALL_PERMISSIONS)).toEqual(myItems.map((x) => x.item.id).sort());
   });
 
@@ -65,7 +65,7 @@ describe('who sees what in the second half of Nastavení', () => {
   });
 
   it.each([
-    ['communication.manage', ['zpravy']],
+    ['communication.manage', ['platnost-prohlidek', 'zpravy']],
     ['questionnaires.manage', ['zdravotni-dotaznik']],
     ['users.manage', ['tym']],
   ])('%s alone adds exactly %j', (permission, extra) => {

@@ -544,7 +544,7 @@ describe('the two areas', () => {
   it('keep the rest of the daily screens for the closed list', () => {
     const rest = items.filter((i) => i.area === 'daily' && i.common !== true && i.id !== 'dvoufazove').map((i) => i.id).sort();
     expect(rest).toEqual([
-      'barvy-sluzeb', 'blokace-klubu', 'cinnosti', 'dochazka', 'hodnoceni-pacientu', 'odkaz-registrace', 'pravidla-dokumentu',
+      'barvy-sluzeb', 'blokace-klubu', 'cinnosti', 'dochazka', 'hodnoceni-pacientu', 'odkaz-registrace', 'platnost-prohlidek', 'pravidla-dokumentu',
       'rychla-registrace', 'slevy', 'udaje-pacienta', 'vyjimky', 'vzhled-kalendare', 'zmeny-rezervaci',
     ].sort());
   });
