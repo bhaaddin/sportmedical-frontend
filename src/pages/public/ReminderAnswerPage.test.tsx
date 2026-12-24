@@ -94,13 +94,23 @@ describe('Připomínka - public answer page', () => {
     vi.unstubAllGlobals();
   });
 
-  it('arriving from the e-mail booking button (?book=1) counts the click and forwards to booking', async () => {
+  it('arriving from the e-mail booking button (?book=1) waits for a click before counting or forwarding', async () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     read.mockResolvedValue(REMINDER);
     track.mockResolvedValue('https://example.invalid/objednat');
     renderPage('/pripominka/tok?book=1');
+    const button = await screen.findByRole('link', { name: 'Pokračovat k objednání' });
+    expect(track).not.toHaveBeenCalled();
+    await userEvent.click(button);
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://example.invalid/objednat'));
     vi.unstubAllGlobals();
+  });
+
+  it('never links to a booking address that is not https', async () => {
+    read.mockResolvedValue({ ...REMINDER, bookingUrl: 'javascript:alert(1)' });
+    renderPage();
+    expect(await screen.findByText('Dobrý den, ZZ')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Objednat se na prohlídku' })).toBeNull();
   });
 });

@@ -37,6 +37,19 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <PublicLayout>{children}</PublicLayout>;
 }
 
+/** Only https addresses (http just for a local dev server) may become a link or a redirect. */
+export function safeBookingUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:') return url.href;
+    if (url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) return url.href;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ReminderAnswerPage() {
   usePageTitle('Platnost prohlídky');
   const { token = '' } = useParams();
@@ -56,17 +69,15 @@ export default function ReminderAnswerPage() {
         setReminder(found);
         setOutcome(STATUS_OUTCOME[found.status] ?? null);
         setLoad('ready');
-        // The e-mail's booking button lands here with ?book=1 when the API has no public address of its own.
-        if (viaBookButton && found.status !== 'unsubscribed' && found.bookingUrl !== '') void book(found.bookingUrl);
       },
       (error: unknown) => { if (alive) setLoad(error instanceof ReminderLinkUnknownError ? 'unknown' : 'failed'); },
     );
     return () => { alive = false; };
-  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per link
+  }, [token]);
 
   const book = async (fallbackUrl: string) => {
     let target = fallbackUrl;
-    try { target = (await trackBooking(token)) || fallbackUrl; } catch { /* the click is only counted; booking still opens */ }
+    try { target = safeBookingUrl(await trackBooking(token)) ?? fallbackUrl; } catch { /* the click is only counted; booking still opens */ }
     window.location.assign(target);
   };
 
@@ -118,7 +129,8 @@ export default function ReminderAnswerPage() {
 
   const greeting = reminder.firstName.trim() !== '' ? `Dobrý den, ${reminder.firstName.trim()}` : 'Dobrý den';
   const confirmation = outcome !== null ? CONFIRMATION[outcome] : null;
-  const showBooking = outcome !== 'unsubscribed' && reminder.bookingUrl !== '';
+  const bookingUrl = safeBookingUrl(reminder.bookingUrl);
+  const showBooking = outcome !== 'unsubscribed' && bookingUrl !== null;
 
   return (
     <Shell>
@@ -143,12 +155,12 @@ export default function ReminderAnswerPage() {
           {showBooking ? (
             <Button
               component="a"
-              href={reminder.bookingUrl}
-              onClick={(event: React.MouseEvent) => { event.preventDefault(); void book(reminder.bookingUrl); }}
+              href={bookingUrl ?? undefined}
+              onClick={(event: React.MouseEvent) => { event.preventDefault(); if (bookingUrl !== null) void book(bookingUrl); }}
               variant="contained"
               sx={ctaSx(56)}
             >
-              Objednat se na prohlídku
+              {viaBookButton ? 'Pokračovat k objednání' : 'Objednat se na prohlídku'}
             </Button>
           ) : null}
 

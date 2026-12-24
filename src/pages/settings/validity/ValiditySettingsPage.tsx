@@ -87,12 +87,13 @@ export default function ValiditySettingsPage() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const savedSettings = await validityApi.saveSettings(normalised(settings!));
-      queryClient.setQueryData(SETTINGS_KEY, savedSettings);
-      setSettings(savedSettings);
+      // Steps first: if they are refused, sending must not have been switched on with the old texts.
       const savedSteps = await validityApi.saveSteps(rows!.map(stripKey));
       queryClient.setQueryData(STEPS_KEY, savedSteps);
       setRows(toRows(savedSteps.items));
+      const savedSettings = await validityApi.saveSettings(normalised(settings!));
+      queryClient.setQueryData(SETTINGS_KEY, savedSettings);
+      setSettings(savedSettings);
     },
     onSuccess: () => { setTried(false); setToast('Nastavení uloženo.'); void queryClient.invalidateQueries({ queryKey: ['validity', 'overview'] }); },
   });

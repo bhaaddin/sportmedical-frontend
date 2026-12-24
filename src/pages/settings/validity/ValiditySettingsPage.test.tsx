@@ -31,6 +31,8 @@ beforeEach(() => {
   });
 });
 
+const settingsPut = () => mock.put.mock.calls.find((call) => call[0] === `${U}/settings`);
+
 describe('Platnost prohlídek - nastavení', () => {
   it('shows the five boards with the steps worded in plain Czech and nothing technical', async () => {
     renderPage();
@@ -57,9 +59,10 @@ describe('Platnost prohlídek - nastavení', () => {
     fireEvent.change(screen.getByLabelText('Nejvíc e-mailů za den'), { target: { value: '250' } });
     await userEvent.click(saveButton());
     await waitFor(() => expect(mock.put).toHaveBeenCalledTimes(2));
-    expect(body(mock.put.mock.calls[0])).toMatchObject({ dailyLimit: 250, enabled: false });
-    expect(mock.put.mock.calls[1]?.[0]).toBe(`${U}/steps`);
-    expect((body(mock.put.mock.calls[1]).items as unknown[])).toHaveLength(2);
+    // Steps are saved before the settings, so sending is never switched on with texts the server refused.
+    expect(mock.put.mock.calls[0]?.[0]).toBe(`${U}/steps`);
+    expect((body(mock.put.mock.calls[0]).items as unknown[])).toHaveLength(2);
+    expect(body(mock.put.mock.calls[1])).toMatchObject({ dailyLimit: 250, enabled: false });
     expect(await screen.findByText('Nastavení uloženo.')).toBeInTheDocument();
   });
 
@@ -78,7 +81,7 @@ describe('Platnost prohlídek - nastavení', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Automatické odesílání' })).toBeChecked());
     mock.put.mockImplementation((url: string, sent: unknown) => Promise.resolve({ data: url.endsWith('/settings') ? sent : STEPS }));
     await userEvent.click(saveButton());
-    await waitFor(() => expect(body(mock.put.mock.calls[0])).toMatchObject({ enabled: true }));
+    await waitFor(() => expect(body(settingsPut())).toMatchObject({ enabled: true }));
     await waitFor(() => expect(mock.put).toHaveBeenCalledTimes(2));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -127,7 +130,7 @@ describe('Platnost prohlídek - nastavení', () => {
     const names = screen.getAllByLabelText('Druh prohlídky');
     fireEvent.change(names[1]!, { target: { value: 'ZZ test druh' } });
     await userEvent.click(saveButton());
-    await waitFor(() => expect(body(mock.put.mock.calls[0]).examTypes).toEqual([{ name: 'Sportovní', validityMonths: 24 }, { name: 'ZZ test druh', validityMonths: 12 }]));
+    await waitFor(() => expect(body(settingsPut()).examTypes).toEqual([{ name: 'Sportovní', validityMonths: 24 }, { name: 'ZZ test druh', validityMonths: 12 }]));
   });
 
   it('takes a custom booking address only as https', async () => {
@@ -139,7 +142,7 @@ describe('Platnost prohlídek - nastavení', () => {
     expect(await screen.findByText('Zadejte celou adresu začínající https://')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Adresa objednávání'), { target: { value: 'https://rezervace.invalid/x' } });
     await userEvent.click(saveButton());
-    await waitFor(() => expect(body(mock.put.mock.calls[0])).toMatchObject({ bookingUrl: 'https://rezervace.invalid/x' }));
+    await waitFor(() => expect(body(settingsPut())).toMatchObject({ bookingUrl: 'https://rezervace.invalid/x' }));
   });
 
   it('previews the UNSAVED look after the typing stops, and a palette changes the colours', async () => {
