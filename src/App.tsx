@@ -27,6 +27,7 @@ const PatientSignIn = lazy(() => import('./pages/public/PatientSignIn'));
 const ClubRegistration = lazy(() => import('./pages/public/ClubRegistration'));
 const ClubOrderForm = lazy(() => import('./pages/public/ClubOrderForm'));
 const FeedbackPage = lazy(() => import('./pages/public/FeedbackPage'));
+const ReminderAnswerPage = lazy(() => import('./pages/public/ReminderAnswerPage'));
 /* /motion-lab: the motion kit's showcase. Dev server and `vite preview` only (any localhost), not linked, not prerendered. */
 const MotionLab = lazy(() => import('./motion/lab/MotionLabPage'));
 
@@ -82,6 +83,8 @@ export default function App() {
             <Route path="/klub/:token" element={<Suspense fallback={<PageLoader />}><ClubRegistration /></Suspense>} />
             <Route path="/klub-objednavka/:token" element={<Suspense fallback={<PageLoader />}><ClubOrderForm /></Suspense>} />
             <Route path="/hodnoceni/:token" element={<Suspense fallback={<PageLoader />}><FeedbackPage /></Suspense>} />
+            {/* Odpověď na připomínku platnosti prohlídky. Anonymní: osobní odkaz z e-mailu je identita, odpověď vždy až po kliknutí. */}
+            <Route path="/pripominka/:token" element={<Suspense fallback={<PageLoader />}><ReminderAnswerPage /></Suspense>} />
             {/* Patient portal. Anonymous like the links above: the personal access
                 token IS the identity, resolving to one patient's own dashboard. */}
             <Route path="/portal/prihlaseni" element={<Suspense fallback={<PageLoader />}><PatientSignIn /></Suspense>} />

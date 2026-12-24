@@ -57,7 +57,7 @@ describe('public site vs application: no shared address', () => {
   });
 
   it('keeps the patient-facing app pages where they were', () => {
-    for (const path of ['/objednat', '/dotaznik', '/dokonceni/:token', '/klub/:token', '/rezervace/:token', '/hodnoceni/:token', '/portal', '/portal/prihlaseni']) {
+    for (const path of ['/objednat', '/dotaznik', '/dokonceni/:token', '/klub/:token', '/rezervace/:token', '/hodnoceni/:token', '/pripominka/:token', '/portal', '/portal/prihlaseni']) {
       expect(routePaths, path).toContain(path);
     }
   });
