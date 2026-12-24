@@ -118,6 +118,8 @@ export default function ValiditySettingsPage() {
 
   const patch = (change: Partial<ValiditySettings>) => setSettings((s) => (s === null ? s : { ...s, ...change }));
   const patchLook = (change: Partial<ValiditySettings['look']>) => setSettings((s) => (s === null ? s : { ...s, look: { ...s.look, ...change } }));
+  /** Steps are always shown in time order: the most days before the anniversary first, the latest after it last. */
+  const sortRows = () => setRows((r) => (r === null ? r : sortedSteps(r)));
   const patchRow = (key: string, change: Partial<ValidityStep>) => setRows((r) => (r === null ? r : r.map((x) => (x.key === key ? { ...x, ...change } : x))));
   const editedRow = rows?.find((r) => r.key === editing);
   const previewRow = rows?.find((r) => r.enabled) ?? rows?.[0];
@@ -203,7 +205,7 @@ export default function ValiditySettingsPage() {
         hint="Kolik e-mailů a kdy, od výročí poslední prohlídky"
         count={rows.length}
         controls={(
-          <Button startIcon={<Add />} variant="outlined" disabled={rows.length >= MAX_STEPS} onClick={() => setRows([...rows, { ...newStep(rows.map((r) => r.offsetDays)), key: `new-${(counter.current += 1)}` }])} sx={TARGET_SX}>
+          <Button startIcon={<Add />} variant="outlined" disabled={rows.length >= MAX_STEPS} onClick={() => setRows(sortedSteps([...rows, { ...newStep(rows.map((r) => r.offsetDays)), key: `new-${(counter.current += 1)}` }]))} sx={TARGET_SX}>
             Přidat připomínku
           </Button>
         )}
@@ -222,15 +224,11 @@ export default function ValiditySettingsPage() {
                   <Typography sx={{ fontWeight: 650 }}>{offsetText(row.offsetDays)}</Typography>
                   <Typography noWrap sx={{ ...MUTED_SX, fontSize: 13.5 }}>{row.subject.replace(/\{\{[^}]*\}\}/g, '…')}</Typography>
                 </Box>
-                <TextField
-                  type="number"
-                  size="small"
-                  label="Dní"
-                  value={direction === 'on' ? '' : amountOf(row.offsetDays)}
+                <DaysField
+                  amount={amountOf(row.offsetDays)}
                   disabled={direction === 'on'}
-                  onChange={(e) => patchRow(row.key, { offsetDays: offsetFrom(direction, asNumber(e.target.value)) })}
-                  slotProps={{ htmlInput: { min: 1, max: MAX_OFFSET, 'aria-label': 'Počet dní' } }}
-                  sx={{ '& .MuiInputBase-root': { minHeight: 44 } }}
+                  onAmount={(n) => patchRow(row.key, { offsetDays: offsetFrom(direction, n) })}
+                  onDone={sortRows}
                 />
                 <FormControl size="small">
                   <TextField
@@ -238,7 +236,7 @@ export default function ValiditySettingsPage() {
                     size="small"
                     label="Kdy"
                     value={direction}
-                    onChange={(e) => patchRow(row.key, { offsetDays: offsetFrom(e.target.value as Direction, amountOf(row.offsetDays) || 7) })}
+                    onChange={(e) => { patchRow(row.key, { offsetDays: offsetFrom(e.target.value as Direction, amountOf(row.offsetDays) || 7) }); sortRows(); }}
                     sx={{ '& .MuiInputBase-root': { minHeight: 44 } }}
                   >
                     <MenuItem value="before" sx={{ minHeight: 44 }}>před výročím</MenuItem>
@@ -347,5 +345,31 @@ export default function ValiditySettingsPage() {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       />
     </SettingsScreen>
+  );
+}
+
+/**
+ * The number of days of one step. Typed freely (an empty field while typing is fine); only a whole number 1-180 is
+ * taken over. Leaving the field puts back the last valid number and re-sorts the steps into time order.
+ */
+function DaysField({ amount, disabled, onAmount, onDone }: { amount: number; disabled: boolean; onAmount: (n: number) => void; onDone: () => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const shownText = disabled ? '' : (text ?? String(amount));
+  return (
+    <TextField
+      type="number"
+      size="small"
+      label="Dní"
+      value={shownText}
+      disabled={disabled}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Number(e.target.value);
+        if (e.target.value.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_OFFSET) onAmount(n);
+      }}
+      onBlur={() => { setText(null); onDone(); }}
+      slotProps={{ htmlInput: { min: 1, max: MAX_OFFSET, 'aria-label': 'Počet dní' } }}
+      sx={{ '& .MuiInputBase-root': { minHeight: 44 } }}
+    />
   );
 }

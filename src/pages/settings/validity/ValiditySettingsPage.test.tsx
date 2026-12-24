@@ -111,6 +111,21 @@ describe('Platnost prohlídek - nastavení', () => {
     expect(screen.getByRole('button', { name: 'Odebrat připomínku 30 dní před výročím' })).toBeDisabled();
   });
 
+  it('lets the days of a new reminder be typed freely and keeps the reminders in time order', async () => {
+    renderPage();
+    await screen.findByText('Odesílání');
+    await userEvent.click(screen.getByRole('button', { name: 'Přidat připomínku' }));
+    const fresh = screen.getAllByTestId('step-row').find((row) => within(row).queryByText('7 dní před výročím', { selector: 'p' }) !== null)!;
+    const days = within(fresh).getByLabelText('Počet dní');
+    expect(days).not.toBeDisabled();
+    await userEvent.clear(days);
+    await userEvent.type(days, '40');
+    expect(days).toHaveValue(40);
+    await userEvent.tab();
+    const order = screen.getAllByTestId('step-row').map((row) => row.querySelector('p')?.textContent);
+    expect(order).toEqual(['40 dní před výročím', '30 dní před výročím', '14 dní po výročí']);
+  });
+
   it('refuses two reminders on the same day', async () => {
     renderPage();
     await screen.findByText('Odesílání');

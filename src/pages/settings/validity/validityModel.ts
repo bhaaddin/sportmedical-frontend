@@ -22,7 +22,8 @@ export function offsetFrom(direction: Direction, amount: number): number {
 }
 
 /** The offsets a new step tries first (a month before, a week before, the day, two weeks after, ...). */
-const CANDIDATES = [-30, -7, 0, 14, -60, -14, 30, 60];
+// Before/after first, so the days field of a new step is open to type in ("v den výročí" has no days).
+const CANDIDATES = [-30, -7, 14, -14, -60, 30, -45, 60, 0];
 
 export function nextFreeOffset(taken: readonly number[]): number {
   const free = CANDIDATES.find((c) => !taken.includes(c));

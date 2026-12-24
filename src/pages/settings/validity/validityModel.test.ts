@@ -17,7 +17,8 @@ describe('step offsets', () => {
   });
   it('proposes the next free day', () => {
     expect(nextFreeOffset([-30, 14])).toBe(-7);
-    expect(nextFreeOffset([-30, -7, 0, 14])).toBe(-60);
+    expect(nextFreeOffset([-30, -7, 0, 14])).toBe(-14);
+    expect(nextFreeOffset([-30, -7, 14])).not.toBe(0); // a new step never starts on the day, whose days field is closed
     expect(newStep([-30]).offsetDays).toBe(-7);
     expect(newStep([-30]).id).toBeNull();
     expect(sortedSteps([{ offsetDays: 14 }, { offsetDays: -30 }]).map((s) => s.offsetDays)).toEqual([-30, 14]);
