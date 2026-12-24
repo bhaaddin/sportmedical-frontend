@@ -186,18 +186,35 @@ describe('Platnost prohlídek - nastavení', () => {
     expect(screen.getByTestId('look-preview')).toHaveStyle({ maxWidth: '375px' });
   });
 
-  it('warns in the text editor when the e-mail uses the clinic phone but Údaje ordinace have none', async () => {
+  const openTextWithPhone = async () => {
     clinic.mockResolvedValue({ name: 'ZZ test klinika', email: 'zz@example.invalid', phone: '', address: '', bookingEnabled: true });
     mock.serve({
       get: { [`${U}/settings`]: SETTINGS, [`${U}/steps`]: { ...STEPS, items: [{ ...STEPS.items[0]!, bodyHtml: '<p>Volejte {{klinika.telefon}}</p>' }, STEPS.items[1]!] } },
       post: { [`${U}/preview`]: { subject: 'Náhled', html: '<p>náhled</p>' } },
+      put: { '/api/settings/bulk': {} },
     });
     renderPage();
     await screen.findByText('Odesílání');
     await userEvent.click(within(screen.getAllByTestId('step-row')[0]!).getByRole('button', { name: 'Upravit text' }));
-    const warning = await screen.findByTestId('clinic-data-missing');
-    expect(warning).toHaveTextContent('chybí telefon');
-    expect(within(warning).getByRole('link', { name: 'Doplnit' })).toHaveAttribute('href', '/admin');
+    return screen.findByTestId('clinic-data-missing');
+  };
+
+  it('shows a missing clinic phone red in the preview and lets an administrator fill it on the spot', async () => {
+    localStorage.setItem('permissions', JSON.stringify(['patients.view', 'communication.manage', 'settings.clinic.manage']));
+    const list = await openTextWithPhone();
+    await waitFor(() => expect(mock.post.mock.calls.some(([url, body]) => url === `${U}/preview` && JSON.stringify(body).includes('data-missing=\\"phone\\"'))).toBe(true));
+    await userEvent.click(within(list).getByRole('button', { name: /Telefon ordinace není nastavený/ }));
+    const fill = await screen.findByRole('dialog', { name: 'Doplnit údaje ordinace' });
+    await userEvent.type(within(fill).getByLabelText('Telefon ordinace'), '+420 111 222 333');
+    await userEvent.click(within(fill).getByRole('button', { name: 'Uložit' }));
+    await waitFor(() => expect(mock.put).toHaveBeenCalledWith('/api/settings/bulk', { 'pub.contactPhone': '+420 111 222 333' }));
+  });
+
+  it('lists a missing clinic phone without a fill button for staff who may not change Údaje ordinace', async () => {
+    const list = await openTextWithPhone();
+    expect(list).toHaveTextContent('Telefon ordinace není nastavený');
+    expect(list).toHaveTextContent('majitel nebo správce');
+    expect(within(list).queryByRole('button')).toBeNull();
   });
 
   it('opens the text editor with chips, a live preview and a test e-mail, and hands the text back on Hotovo', async () => {
