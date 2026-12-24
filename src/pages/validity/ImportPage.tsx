@@ -5,6 +5,7 @@
  * "Potvrdit import". The file is read on the server; birth and insurance numbers are never stored or shown.
  */
 import { useRef, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import type { DragEvent } from 'react';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { UploadFile } from '@mui/icons-material';
@@ -18,6 +19,7 @@ import { MUTED_SX, PageFrame, Shelf, TARGET_SX } from '../../ui/shelf';
 import { NotDeployed } from './NotDeployed';
 import { czDateTime, isNotDeployed, rowsWord } from './validityModel';
 import { ValidityTabs } from './ValidityTabs';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const SHOWN_ERRORS = 20;
@@ -85,6 +87,9 @@ export default function ValidityImportPage() {
     },
   });
 
+  // A checked file that was not confirmed yet is nothing saved: leaving would silently throw it away.
+  useUnsavedGuard(trial !== null && !confirm.isPending);
+
   const choose = (picked: File | undefined) => {
     setProblem(null);
     setDone(null);
@@ -142,21 +147,28 @@ export default function ValidityImportPage() {
             <Shelf
               id="validity-trial"
               title="Co by se stalo"
-              hint="Zatím se nic neuložilo"
+              hint="Zatím se nic neuložilo – potvrďte import"
               layout="board"
               stagger={false}
-              controls={(
+            >
+              <Box sx={{ p: 2, display: 'grid', gap: 2 }}>
+                <Alert severity="warning" data-testid="import-not-saved">
+                  Toto je jen kontrola souboru – klienti ještě <strong>nejsou uložení</strong>. Uloží se až po kliknutí na „Potvrdit import“.
+                </Alert>
+                <ResultView result={trial} />
+                {changes === 0 ? <Typography sx={MUTED_SX}>V souboru není nic nového ani změněného.</Typography> : null}
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                  <Button onClick={reset} disabled={confirm.isPending} sx={TARGET_SX}>Zrušit</Button>
-                  <Button variant="contained" disabled={confirm.isPending || file === null} onClick={() => file !== null && confirm.mutate(file)} sx={TARGET_SX}>
+                  <Button
+                    variant="contained"
+                    size="large"
+                    disabled={confirm.isPending || file === null}
+                    onClick={() => file !== null && confirm.mutate(file)}
+                    sx={{ ...TARGET_SX, minHeight: 52, px: 4, fontSize: 16 }}
+                  >
                     {confirm.isPending ? 'Importuji…' : 'Potvrdit import'}
                   </Button>
+                  <Button onClick={reset} disabled={confirm.isPending} sx={TARGET_SX}>Zrušit</Button>
                 </Box>
-              )}
-            >
-              <Box sx={{ p: 2 }}>
-                <ResultView result={trial} />
-                {changes === 0 ? <Typography sx={{ ...MUTED_SX, mt: 1.5 }}>V souboru není nic nového ani změněného.</Typography> : null}
               </Box>
             </Shelf>
           ) : null}
@@ -164,7 +176,11 @@ export default function ValidityImportPage() {
           {done !== null ? (
             <Shelf id="validity-done" title="Import hotový" layout="board" stagger={false}
               controls={<Button onClick={reset} sx={TARGET_SX}>Nahrát další soubor</Button>}>
-              <Box sx={{ p: 2 }}><ResultView result={done} /></Box>
+              <Box sx={{ p: 2, display: 'grid', gap: 2 }}>
+                <Alert severity="success" data-testid="import-saved">Klienti jsou uložení.</Alert>
+                <ResultView result={done} />
+                <Box><Button component={RouterLink} to="/platnost/klienti" variant="contained" sx={TARGET_SX}>Zobrazit klienty</Button></Box>
+              </Box>
             </Shelf>
           ) : null}
 

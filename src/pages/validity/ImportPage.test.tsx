@@ -43,6 +43,7 @@ describe('Platnost prohlídek - Import', () => {
     renderPage();
     pick(xlsx());
     const result = await screen.findByTestId('import-result');
+    expect(screen.getByTestId('import-not-saved')).toHaveTextContent('nejsou uložení');
     expect(mock.post).toHaveBeenCalledTimes(1);
     expect(mock.post.mock.calls[0]?.[2]).toMatchObject({ params: { dryRun: true } });
     for (const [label, value] of [['Nových', '6'], ['Změněných', '2'], ['Beze změny', '1'], ['Duplicit v souboru', '1'], ['Bez e-mailu', '0'], ['Odhlášených přeskočeno', '0']]) {
@@ -62,6 +63,8 @@ describe('Platnost prohlídek - Import', () => {
     await waitFor(() => expect(mock.post).toHaveBeenCalledTimes(1));
     expect(mock.post.mock.calls[0]?.[2]).toMatchObject({ params: { dryRun: false } });
     expect(await screen.findByText('Import hotový')).toBeInTheDocument();
+    expect(screen.getByTestId('import-saved')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zobrazit klienty' })).toHaveAttribute('href', '/platnost/klienti');
     expect(screen.getByRole('button', { name: 'Nahrát další soubor' })).toBeInTheDocument();
   });
 
