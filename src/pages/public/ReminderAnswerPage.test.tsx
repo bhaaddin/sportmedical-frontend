@@ -8,19 +8,20 @@ import { setViewport, VIEWPORTS } from '../../test/viewport';
 
 const read = vi.hoisted(() => vi.fn());
 const answer = vi.hoisted(() => vi.fn());
-vi.mock('../../api/validityPublic', async (orig) => ({ ...(await orig<typeof import('../../api/validityPublic')>()), readReminder: read, answerReminder: answer }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock('../../api/validityPublic', async (orig) => ({ ...(await orig<typeof import('../../api/validityPublic')>()), readReminder: read, answerReminder: answer, trackBooking: track }));
 vi.mock('../../api/clinicSettings', () => ({ readPublicClinic: () => Promise.resolve(null) }));
 
 const REMINDER = { firstName: 'ZZ', clinicName: 'ZZ test klinika', clinicPhone: '+420 111 222 333', status: 'active', bookingUrl: 'https://example.invalid/objednat' };
 
-const renderPage = () => render(
-  <MemoryRouter initialEntries={['/pripominka/tok']}>
+const renderPage = (entry = '/pripominka/tok') => render(
+  <MemoryRouter initialEntries={[entry]}>
     <Routes><Route path="/pripominka/:token" element={<ReminderAnswerPage />} /></Routes>
   </MemoryRouter>,
 );
 
 beforeEach(() => {
-  read.mockReset(); answer.mockReset();
+  read.mockReset(); answer.mockReset(); track.mockReset();
   setViewport(VIEWPORTS.phone);
 });
 
@@ -78,5 +79,28 @@ describe('Připomínka - public answer page', () => {
     read.mockResolvedValue(REMINDER);
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Blíží se platnost vaší prohlídky' })).toBeInTheDocument();
+  });
+
+  it('counts the booking click and then opens the booking address', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    read.mockResolvedValue(REMINDER);
+    track.mockResolvedValue('https://example.invalid/objednat');
+    renderPage();
+    await userEvent.click(await screen.findByRole('link', { name: 'Objednat se na prohlídku' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://example.invalid/objednat'));
+    expect(track).toHaveBeenCalledWith('tok');
+    expect(answer).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('arriving from the e-mail booking button (?book=1) counts the click and forwards to booking', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    read.mockResolvedValue(REMINDER);
+    track.mockResolvedValue('https://example.invalid/objednat');
+    renderPage('/pripominka/tok?book=1');
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://example.invalid/objednat'));
+    vi.unstubAllGlobals();
   });
 });

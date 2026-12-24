@@ -6,10 +6,10 @@
    this page - opening the link (a mail scanner does that) changes nothing. Unknown link: a friendly dead end.
    ══════════════════════════════════════════════════════════════ */
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
 import { CheckCircleOutlined } from '@mui/icons-material';
-import { answerReminder, readReminder, ReminderLinkUnknownError } from '../../api/validityPublic';
+import { answerReminder, readReminder, ReminderLinkUnknownError, trackBooking } from '../../api/validityPublic';
 import type { Reminder, ReminderAnswer } from '../../api/validityPublic';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import PublicLayout from './PublicLayout';
@@ -40,6 +40,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 export default function ReminderAnswerPage() {
   usePageTitle('Platnost prohlídky');
   const { token = '' } = useParams();
+  const [search] = useSearchParams();
+  const viaBookButton = search.get('book') === '1';
   const [reminder, setReminder] = useState<Reminder | null>(null);
   const [load, setLoad] = useState<'loading' | 'ready' | 'unknown' | 'failed'>('loading');
   const [busy, setBusy] = useState<ReminderAnswer | null>(null);
@@ -54,11 +56,19 @@ export default function ReminderAnswerPage() {
         setReminder(found);
         setOutcome(STATUS_OUTCOME[found.status] ?? null);
         setLoad('ready');
+        // The e-mail's booking button lands here with ?book=1 when the API has no public address of its own.
+        if (viaBookButton && found.status !== 'unsubscribed' && found.bookingUrl !== '') void book(found.bookingUrl);
       },
       (error: unknown) => { if (alive) setLoad(error instanceof ReminderLinkUnknownError ? 'unknown' : 'failed'); },
     );
     return () => { alive = false; };
-  }, [token]);
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per link
+
+  const book = async (fallbackUrl: string) => {
+    let target = fallbackUrl;
+    try { target = (await trackBooking(token)) || fallbackUrl; } catch { /* the click is only counted; booking still opens */ }
+    window.location.assign(target);
+  };
 
   const give = async (answer: ReminderAnswer) => {
     setBusy(answer);
@@ -131,7 +141,13 @@ export default function ReminderAnswerPage() {
           ) : null}
 
           {showBooking ? (
-            <Button component="a" href={reminder.bookingUrl} variant="contained" sx={ctaSx(56)}>
+            <Button
+              component="a"
+              href={reminder.bookingUrl}
+              onClick={(event: React.MouseEvent) => { event.preventDefault(); void book(reminder.bookingUrl); }}
+              variant="contained"
+              sx={ctaSx(56)}
+            >
               Objednat se na prohlídku
             </Button>
           ) : null}

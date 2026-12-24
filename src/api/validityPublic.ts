@@ -53,3 +53,14 @@ export async function answerReminder(token: string, answer: ReminderAnswer): Pro
     return failure(error);
   }
 }
+
+const bookedSchema = z.object({ bookingUrl: z.string() });
+
+/** Logs the "Objednat se" click (a reaction, it does not stop reminders) and returns where booking happens. */
+export async function trackBooking(token: string): Promise<string> {
+  try {
+    return parseResponse(bookedSchema, (await publicClient.post(`${path(token)}/book`)).data).bookingUrl;
+  } catch (error) {
+    return failure(error);
+  }
+}
