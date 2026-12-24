@@ -25,6 +25,9 @@ describe('childrenFor', () => {
     ['/cashier', '/billing'],
     ['/accounting-export', '/billing'],
     ['/diagnostics/new', '/patients'],
+    ['/platnost', '/platnost'],
+    ['/platnost/klienti', '/platnost'],
+    ['/platnost/import', '/platnost'],
   ])('%s belongs to %s', (pathname, parent) => {
     expect(childrenFor(pathname)?.parent).toBe(parent);
   });
@@ -47,6 +50,10 @@ describe('childrenFor', () => {
 
   it('gives Pacienti the overview and the registration check, nothing that starts a registration', () => {
     expect(childrenFor('/patients')?.items.map((c) => c.text)).toEqual(['Přehled pacientů', 'Kontrola registrací']);
+  });
+
+  it('gives Platnost prohlídek its three screens', () => {
+    expect(childrenFor('/platnost')?.items.map((c) => c.text)).toEqual(['Přehled platnosti', 'Klienti', 'Import']);
   });
 
   it('gives Fakturace its three screens', () => {

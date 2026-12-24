@@ -35,7 +35,7 @@ export interface ChildSpec {
   shortcut?: boolean;
 }
 
-export type ContextualParent = '/planovani' | '/patients' | '/clubs' | '/billing';
+export type ContextualParent = '/planovani' | '/patients' | '/clubs' | '/billing' | '/platnost';
 
 export const SECTION_CHILDREN: Record<ContextualParent, ChildSpec[]> = {
   '/planovani': [
@@ -59,6 +59,11 @@ export const SECTION_CHILDREN: Record<ContextualParent, ChildSpec[]> = {
     { text: 'Faktury', path: '/billing', requires: 'billing.manage' },
     { text: 'Pokladna', path: '/cashier', requires: 'billing.manage' },
     { text: 'Účetní export', path: '/accounting-export', requires: 'billing.manage' },
+  ],
+  '/platnost': [
+    { text: 'Přehled platnosti', path: '/platnost', requires: 'patients.view' },
+    { text: 'Klienti', path: '/platnost/klienti', requires: 'patients.view' },
+    { text: 'Import', path: '/platnost/import', requires: 'communication.manage' },
   ],
 };
 

@@ -10,7 +10,7 @@
  */
 import { Navigate, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Box, Button } from '@mui/material';
-import { Dashboard, People, Settings, CalendarMonth, Receipt, ReceiptLong, AttachMoney, Today, ArrowBack, Assessment, Groups, EventBusy, RateReview, FactCheck, PersonAdd, ListAlt, EventNote, SportsSoccer, Insights, Event, AdminPanelSettings } from '@mui/icons-material';
+import { Dashboard, People, Settings, CalendarMonth, Receipt, ReceiptLong, AttachMoney, Today, ArrowBack, Assessment, Groups, EventBusy, RateReview, FactCheck, PersonAdd, ListAlt, EventNote, SportsSoccer, Insights, Event, AdminPanelSettings, EventRepeat } from '@mui/icons-material';
 import { usePermissions, type Permission } from './auth/usePermission';
 import { useAccountRefresh } from './auth/accountRefresh';
 import { patientInPath } from './pages/patients/sections';
@@ -74,6 +74,10 @@ const ClinicServicesPage = lazy(() => import('./pages/booking/ClinicServicesPage
 const DocumentRequirementsPage = lazy(() => import('./pages/settings/DocumentRequirementsPage'));
 const DocumentTemplatesPage = lazy(() => import('./pages/settings/DocumentTemplatesPage'));
 const MessagesPage = lazy(() => import('./pages/settings/messages/MessagesPage'));
+const ValidityOverviewPage = lazy(() => import('./pages/validity/OverviewPage'));
+const ValidityClientsPage = lazy(() => import('./pages/validity/ClientsPage'));
+const ValidityImportPage = lazy(() => import('./pages/validity/ImportPage'));
+const ValiditySettingsPage = lazy(() => import('./pages/settings/validity/ValiditySettingsPage'));
 const OutboxPage = lazy(() => import('./pages/settings/outbox/OutboxPage'));
 const TwoFactorPage = lazy(() => import('./pages/settings/TwoFactorPage'));
 const HolidaysPage = lazy(() => import('./pages/settings/HolidaysPage'));
@@ -141,6 +145,7 @@ const CHILD_ICONS: Record<string, React.ReactNode> = {
   'Kontrola registrací': <RateReview />, 'Přehled klubů': <Groups />, 'Objednávky klubů': <ListAlt />,
   'Rezervace': <Event />, 'Hráči': <SportsSoccer />, 'Statistiky': <Insights />, 'Fakturace': <Receipt />,
   'Faktury': <ReceiptLong />, 'Pokladna': <AttachMoney />, 'Účetní export': <FactCheck />,
+  'Přehled platnosti': <EventRepeat />, 'Klienti': <People />, 'Import': <ListAlt />,
 };
 const withIcons = (parent: ContextualParent): MenuEntry[] =>
   SECTION_CHILDREN[parent].map((c) => ({ ...c, icon: CHILD_ICONS[c.text] ?? <EventNote /> }));
@@ -158,6 +163,7 @@ const MENU_CHILDREN: Record<string, MenuEntry[]> = {
   '/patients': withIcons('/patients'),
   '/clubs': withIcons('/clubs'),
   '/billing': withIcons('/billing'),
+  '/platnost': withIcons('/platnost'),
 };
 
 /*
@@ -178,6 +184,7 @@ const menuItems: MenuEntry[] = ([
   { text: 'Pacienti', icon: <People />, path: '/patients', requires: 'patients.view' },
   { text: 'Kluby a týmy', icon: <Groups />, path: '/clubs' },
   { text: 'Fakturace', icon: <Receipt />, path: '/billing', requires: 'billing.manage' },
+  { text: 'Platnost prohlídek', icon: <EventRepeat />, path: '/platnost', requires: 'patients.view' },
   { text: 'Nastavení', icon: <Settings />, path: '/nastaveni' },
   { text: 'Administrace', icon: <AdminPanelSettings />, path: '/administrace', requiresAny: ADMIN_PERMISSIONS },
 ] as MenuEntry[]).map((entry) => ({ ...entry, children: MENU_CHILDREN[entry.path] }));
@@ -489,6 +496,9 @@ export default function StaffApp() {
           <Route path="/nastaveni/historie-zmen" element={<RequirePermission of="settings.clinic.manage"><ChangeHistoryPage /></RequirePermission>} />
           <Route path="/nastaveni/skupinove-slevy" element={<RequirePermission of="settings.clinic.manage"><GroupDiscountsPage /></RequirePermission>} />
           <Route path="/hodnoceni-pacientu" element={<FeedbackReviewPage />} />
+          <Route path="/platnost" element={<RequirePermission of="patients.view"><ValidityOverviewPage /></RequirePermission>} />
+          <Route path="/platnost/klienti" element={<RequirePermission of="patients.view"><ValidityClientsPage /></RequirePermission>} />
+          <Route path="/platnost/import" element={<RequirePermission of="communication.manage"><ValidityImportPage /></RequirePermission>} />
           <Route path="/nastaveni/souhlasy" element={<RequirePermission of="settings.clinic.manage"><ConsentSettingsPage /></RequirePermission>} />
           <Route path="/cashier" element={<RequirePermission of="billing.manage"><CashierPage /></RequirePermission>} />
           <Route path="/clubs" element={<ClubsPage />} />
@@ -524,6 +534,7 @@ export default function StaffApp() {
           <Route path="/pravidla-dokumentu" element={<RequirePermission of="settings.clinic.manage"><DocumentRequirementsPage /></RequirePermission>} />
           <Route path="/dokumenty-sablony" element={<RequirePermission of="settings.clinic.manage"><DocumentTemplatesPage /></RequirePermission>} />
           <Route path="/nastaveni/zpravy" element={<RequirePermission of={MESSAGES_PERMISSIONS}><MessagesPage /></RequirePermission>} />
+          <Route path="/nastaveni/platnost-prohlidek" element={<RequirePermission of="communication.manage"><ValiditySettingsPage /></RequirePermission>} />
           <Route path="/nastaveni/fronta-emailu" element={<RequirePermission of="settings.clinic.manage"><OutboxPage /></RequirePermission>} />
           {/* Šablony, E-mail and Připomínky became one screen, Zprávy; the old addresses keep working. */}
           {['sablony-emailu', 'email', 'pripominky'].map((old) => (
