@@ -81,7 +81,7 @@ export function ClientDetailPanel({ clientId, docked, onClose }: { clientId: str
             <Fact label="E-mail">{client.email ?? 'Nemáme'}</Fact>
             <Fact label="Telefon">{client.phone ?? '—'}</Fact>
             <Fact label="Poslední prohlídka">{czDate(client.lastExamDate)}</Fact>
-            <Fact label="Výročí">{czDate(client.dueDate)}</Fact>
+            <Fact label="Platí do">{czDate(client.dueDate)}</Fact>
             <Fact label="Druh prohlídky">{client.examType ?? '—'}</Fact>
             <Fact label="Další e-mail">
               {client.nextStep !== null ? `${czDate(client.nextStep.date)} (${offsetShort(client.nextStep.offsetDays)})` : '—'}
@@ -127,7 +127,7 @@ export function ClientDetailPanel({ clientId, docked, onClose }: { clientId: str
       <Dialog open={asking === 'examined'} onClose={() => setAsking(null)} fullWidth maxWidth="xs" aria-labelledby="exam-title">
         <DialogTitle id="exam-title">Absolvoval prohlídku</DialogTitle>
         <DialogContent>
-          <DialogContentText sx={{ mb: 2 }}>Od tohoto data se počítá nové výročí a připomínky začnou znovu.</DialogContentText>
+          <DialogContentText sx={{ mb: 2 }}>Od tohoto data se počítá nová platnost a připomínky začnou znovu.</DialogContentText>
           <TextField type="date" label="Datum prohlídky" value={examDate} onChange={(e) => setExamDate(e.target.value)} fullWidth slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: todayIso() } }} />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>

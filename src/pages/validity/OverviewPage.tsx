@@ -74,7 +74,7 @@ export default function ValidityOverviewPage() {
   return (
     <PageFrame
       title="Platnost prohlídek"
-      purpose="Komu a kdy přijde e-mail, že se blíží výročí prohlídky"
+      purpose="Komu a kdy přijde e-mail, že se blíží konec platnosti prohlídky"
       primaryAction={canImport ? { label: 'Nahrát export', icon: <Upload />, to: '/platnost/import' } : undefined}
     >
       <ValidityTabs />

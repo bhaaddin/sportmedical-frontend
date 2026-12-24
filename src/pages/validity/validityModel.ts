@@ -83,17 +83,17 @@ export function todayIso(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** "30 dní před výročím", "v den výročí", "14 dní po výročí". */
+/** "30 dní před koncem platnosti", "v den konce platnosti", "14 dní po konci platnosti". */
 export function offsetText(offsetDays: number): string {
-  if (offsetDays === 0) return 'v den výročí';
+  if (offsetDays === 0) return 'v den konce platnosti';
   const n = Math.abs(offsetDays);
   const unit = n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní';
-  return offsetDays < 0 ? `${n} ${unit} před výročím` : `${n} ${unit} po výročí`;
+  return offsetDays < 0 ? `${n} ${unit} před koncem platnosti` : `${n} ${unit} po konci platnosti`;
 }
 
 /** A short form for a list cell: "−30 dní", "výročí", "+14 dní". */
 export function offsetShort(offsetDays: number): string {
-  if (offsetDays === 0) return 'v den výročí';
+  if (offsetDays === 0) return 'v den konce platnosti';
   const n = Math.abs(offsetDays);
   const unit = n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní';
   return `${offsetDays < 0 ? 'před' : 'po'} ${n} ${unit}`;

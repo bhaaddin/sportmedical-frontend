@@ -202,7 +202,7 @@ export default function ValiditySettingsPage() {
       <SettingsBoard
         id="validity-steps"
         title="Připomínky"
-        hint="Kolik e-mailů a kdy, od výročí poslední prohlídky"
+        hint="Kolik e-mailů a kdy, podle konce platnosti prohlídky"
         count={rows.length}
         controls={(
           <Button startIcon={<Add />} variant="outlined" disabled={rows.length >= MAX_STEPS} onClick={() => setRows(sortedSteps([...rows, { ...newStep(rows.map((r) => r.offsetDays)), key: `new-${(counter.current += 1)}` }]))} sx={TARGET_SX}>
@@ -239,9 +239,9 @@ export default function ValiditySettingsPage() {
                     onChange={(e) => { patchRow(row.key, { offsetDays: offsetFrom(e.target.value as Direction, amountOf(row.offsetDays) || 7) }); sortRows(); }}
                     sx={{ '& .MuiInputBase-root': { minHeight: 44 } }}
                   >
-                    <MenuItem value="before" sx={{ minHeight: 44 }}>před výročím</MenuItem>
-                    <MenuItem value="on" sx={{ minHeight: 44 }}>v den výročí</MenuItem>
-                    <MenuItem value="after" sx={{ minHeight: 44 }}>po výročí</MenuItem>
+                    <MenuItem value="before" sx={{ minHeight: 44 }}>před koncem platnosti</MenuItem>
+                    <MenuItem value="on" sx={{ minHeight: 44 }}>v den konce platnosti</MenuItem>
+                    <MenuItem value="after" sx={{ minHeight: 44 }}>po konci platnosti</MenuItem>
                   </TextField>
                 </FormControl>
                 <FormControlLabel
@@ -300,7 +300,7 @@ export default function ValiditySettingsPage() {
   return (
     <SettingsScreen
       title="Platnost prohlídek"
-      subtitle="Připomínky e-mailem, když se blíží výročí prohlídky"
+      subtitle="Připomínky e-mailem, když se blíží konec platnosti prohlídky"
       aside={false}
       loading={waiting}
       error={failed ? 'Nastavení se nepodařilo načíst.' : undefined}

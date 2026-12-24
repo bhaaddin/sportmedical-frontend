@@ -297,11 +297,11 @@ const RAW_SECTIONS: RawSection[] = [
       {
         id: 'platnost-prohlidek',
         label: 'Platnost prohlídek',
-        description: 'Kdy a jakým e-mailem připomenout výročí prohlídky: zapnutí, kroky, texty a vzhled e-mailu',
+        description: 'Kdy a jakým e-mailem připomenout konec platnosti prohlídky: zapnutí, kroky, texty a vzhled e-mailu',
         to: '/nastaveni/platnost-prohlidek',
         scope: null,
         requires: 'communication.manage',
-        keywords: ['platnost', 'prohlídka', 'prohlídky', 'připomínka', 'připomínky', 'výročí', 'e-mail', 'import', 'medistar', 'odhlášení'],
+        keywords: ['platnost', 'prohlídka', 'prohlídky', 'připomínka', 'připomínky', 'výročí', 'konec platnosti', 'e-mail', 'import', 'medistar', 'odhlášení'],
       },
       {
         id: 'hodnoceni-pacientu',

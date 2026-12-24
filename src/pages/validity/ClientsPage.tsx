@@ -90,7 +90,7 @@ export default function ValidityClientsPage() {
   const columns: DataColumn<ClientRow>[] = [
     { key: 'name', header: 'Klient', cell: emailAndName, tablet: true },
     ...(docked && openId !== null ? [] : [{ key: 'last', header: 'Poslední prohlídka', cell: (c: ClientRow) => czDate(c.lastExamDate) }]),
-    { key: 'due', header: 'Výročí', cell: (c) => czDate(c.dueDate), tablet: true },
+    { key: 'due', header: 'Platí do', cell: (c) => czDate(c.dueDate), tablet: true },
     { key: 'status', header: 'Stav', cell: chip, tablet: true },
     { key: 'next', header: 'Další e-mail', cell: next },
   ];
@@ -169,7 +169,7 @@ export default function ValidityClientsPage() {
                       {emailAndName(c)}
                       {chip(c)}
                     </Box>
-                    <Typography sx={{ ...MUTED_SX, fontSize: 13 }}>{`Výročí ${czDate(c.dueDate)} · další e-mail ${next(c)}`}</Typography>
+                    <Typography sx={{ ...MUTED_SX, fontSize: 13 }}>{`Platí do ${czDate(c.dueDate)} · další e-mail ${next(c)}`}</Typography>
                   </Box>
                 )}
               />

@@ -156,7 +156,7 @@ const PAGES: readonly Command[] = [
   { id: 'page-patients', group: 'page', label: 'Pacienti', hint: 'Kartotéka kliniky', to: '/patients', requires: 'patients.view', keywords: ['kartotéka', 'registr'] },
   { id: 'page-clubs', group: 'page', label: 'Kluby a týmy', hint: 'Hromadné objednávky a odkazy pro sportovce', to: '/clubs' },
   { id: 'page-billing', group: 'page', label: 'Fakturace', hint: 'Doklady a platby', to: '/billing', requires: 'billing.manage', keywords: ['faktury', 'platby'] },
-  { id: 'page-validity', group: 'page', label: 'Platnost prohlídek', hint: 'Připomínky výročí prohlídky e-mailem', to: '/platnost', requires: 'patients.view', keywords: ['výročí', 'připomínka', 'prohlídka', 'import', 'medistar'] },
+  { id: 'page-validity', group: 'page', label: 'Platnost prohlídek', hint: 'Připomínky konce platnosti prohlídky e-mailem', to: '/platnost', requires: 'patients.view', keywords: ['výročí', 'připomínka', 'prohlídka', 'import', 'medistar'] },
   { id: 'page-settings', group: 'page', label: 'Nastavení', hint: 'Konfigurace kliniky', to: '/settings', keywords: ['konfigurace'] },
   { id: 'page-administration', group: 'page', label: 'Administrace', hint: 'Uživatelé, zabezpečení, údaje ordinace', to: '/administrace', requiresAny: ['users.manage', 'settings.clinic.manage'], keywords: ['uživatelé', 'práva', 'zabezpečení', 'záloha', 'audit'] },
   ...(Object.entries(SECTION_CHILDREN) as [string, (typeof SECTION_CHILDREN)['/billing']][]).flatMap(([parent, children]) =>

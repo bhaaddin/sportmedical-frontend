@@ -32,7 +32,7 @@ describe('Platnost prohlídek - Přehled', () => {
     expect(screen.getByRole('link', { name: /^Odhlášení: 1/ })).toBeInTheDocument();
     expect(screen.getByText('K odeslání do 30 dní')).toBeInTheDocument();
     expect(screen.getByText('Bez e-mailu')).toBeInTheDocument();
-    expect(await screen.findByText('30 dní před výročím')).toBeInTheDocument();
+    expect(await screen.findByText('30 dní před koncem platnosti')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Podle dne' }).querySelectorAll('li')).toHaveLength(2);
   });
 

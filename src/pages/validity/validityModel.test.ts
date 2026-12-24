@@ -3,11 +3,11 @@ import { czDate, historyLabel, offsetShort, offsetText, rowsWord, statusLabel, t
 
 describe('validityModel', () => {
   it('words an offset the way the desk says it', () => {
-    expect(offsetText(-30)).toBe('30 dní před výročím');
-    expect(offsetText(-1)).toBe('1 den před výročím');
-    expect(offsetText(-3)).toBe('3 dny před výročím');
-    expect(offsetText(0)).toBe('v den výročí');
-    expect(offsetText(14)).toBe('14 dní po výročí');
+    expect(offsetText(-30)).toBe('30 dní před koncem platnosti');
+    expect(offsetText(-1)).toBe('1 den před koncem platnosti');
+    expect(offsetText(-3)).toBe('3 dny před koncem platnosti');
+    expect(offsetText(0)).toBe('v den konce platnosti');
+    expect(offsetText(14)).toBe('14 dní po konci platnosti');
     expect(offsetShort(14)).toBe('po 14 dní');
   });
   it('formats dates and today', () => {

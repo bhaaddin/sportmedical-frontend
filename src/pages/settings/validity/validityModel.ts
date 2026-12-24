@@ -22,7 +22,7 @@ export function offsetFrom(direction: Direction, amount: number): number {
 }
 
 /** The offsets a new step tries first (a month before, a week before, the day, two weeks after, ...). */
-// Before/after first, so the days field of a new step is open to type in ("v den výročí" has no days).
+// Before/after first, so the days field of a new step is open to type in ("v den konce platnosti" has no days).
 const CANDIDATES = [-30, -7, 14, -14, -60, 30, -45, 60, 0];
 
 export function nextFreeOffset(taken: readonly number[]): number {
@@ -32,7 +32,7 @@ export function nextFreeOffset(taken: readonly number[]): number {
   return 0;
 }
 
-export const DEFAULT_STEP_SUBJECT = 'Blíží se výročí vaší prohlídky';
+export const DEFAULT_STEP_SUBJECT = 'Blíží se konec platnosti vaší prohlídky';
 export const DEFAULT_STEP_BODY = '<p>{{klient.osloveni}},</p><p>dne {{prohlidka.platnost_do}} uplyne rok od vaší poslední prohlídky ({{prohlidka.datum}}). Objednejte se, ať máte vše včas v pořádku.</p><p>{{klinika.nazev}}</p>';
 
 export function newStep(taken: readonly number[]): ValidityStep {
@@ -89,7 +89,7 @@ export function validate(settings: ValiditySettings, steps: readonly ValiditySte
   if (steps.length < MIN_STEPS || steps.length > MAX_STEPS) add('steps', `Potřebujete ${MIN_STEPS} až ${MAX_STEPS} kroků.`);
   const offsets = steps.map((s) => s.offsetDays);
   if (new Set(offsets).size !== offsets.length) add('steps', 'Dva kroky nemohou přijít ve stejný den.');
-  if (offsets.some((o) => o < -MAX_OFFSET || o > MAX_OFFSET)) add('steps', `Nejvýš ${MAX_OFFSET} dní před nebo po výročí.`);
+  if (offsets.some((o) => o < -MAX_OFFSET || o > MAX_OFFSET)) add('steps', `Nejvýš ${MAX_OFFSET} dní před koncem platnosti nebo po něm.`);
   if (steps.some((s) => s.subject.trim() === '' || s.bodyHtml.trim() === '')) add('steps', 'Každý krok potřebuje předmět i text.');
 
   return { fields, any: Object.keys(fields).length > 0 };

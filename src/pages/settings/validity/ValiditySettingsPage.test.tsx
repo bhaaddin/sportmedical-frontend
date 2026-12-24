@@ -40,8 +40,8 @@ describe('Platnost prohlídek - nastavení', () => {
     for (const title of ['Platnost', 'Připomínky', 'Vzhled e-mailu', 'Objednání']) expect(screen.getByRole('region', { name: title })).toBeInTheDocument();
     const rows = screen.getAllByTestId('step-row');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByText('30 dní před výročím')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('14 dní po výročí')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('30 dní před koncem platnosti')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('14 dní po konci platnosti')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\{\{|<p>/);
     expect(screen.getByRole('radio', { name: 'Naše online objednávání' })).toBeChecked();
     expect(saveButton()).toBeDisabled();
@@ -105,17 +105,17 @@ describe('Platnost prohlídek - nastavení', () => {
     await screen.findByText('Odesílání');
     await userEvent.click(screen.getByRole('button', { name: 'Přidat připomínku' }));
     expect(screen.getAllByTestId('step-row')).toHaveLength(3);
-    expect(screen.getByText('7 dní před výročím')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Odebrat připomínku 7 dní před výročím' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Odebrat připomínku 14 dní po výročí' }));
-    expect(screen.getByRole('button', { name: 'Odebrat připomínku 30 dní před výročím' })).toBeDisabled();
+    expect(screen.getByText('7 dní před koncem platnosti')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Odebrat připomínku 7 dní před koncem platnosti' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Odebrat připomínku 14 dní po konci platnosti' }));
+    expect(screen.getByRole('button', { name: 'Odebrat připomínku 30 dní před koncem platnosti' })).toBeDisabled();
   });
 
   it('lets the days of a new reminder be typed freely and keeps the reminders in time order', async () => {
     renderPage();
     await screen.findByText('Odesílání');
     await userEvent.click(screen.getByRole('button', { name: 'Přidat připomínku' }));
-    const fresh = screen.getAllByTestId('step-row').find((row) => within(row).queryByText('7 dní před výročím', { selector: 'p' }) !== null)!;
+    const fresh = screen.getAllByTestId('step-row').find((row) => within(row).queryByText('7 dní před koncem platnosti', { selector: 'p' }) !== null)!;
     const days = within(fresh).getByLabelText('Počet dní');
     expect(days).not.toBeDisabled();
     await userEvent.clear(days);
@@ -123,7 +123,7 @@ describe('Platnost prohlídek - nastavení', () => {
     expect(days).toHaveValue(40);
     await userEvent.tab();
     const order = screen.getAllByTestId('step-row').map((row) => row.querySelector('p')?.textContent);
-    expect(order).toEqual(['40 dní před výročím', '30 dní před výročím', '14 dní po výročí']);
+    expect(order).toEqual(['40 dní před koncem platnosti', '30 dní před koncem platnosti', '14 dní po konci platnosti']);
   });
 
   it('refuses two reminders on the same day', async () => {
@@ -132,7 +132,7 @@ describe('Platnost prohlídek - nastavení', () => {
     const second = screen.getAllByTestId('step-row')[1]!;
     fireEvent.change(within(second).getByLabelText('Počet dní'), { target: { value: '30' } });
     await userEvent.click(within(second).getByRole('combobox', { name: 'Kdy' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'před výročím' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'před koncem platnosti' }));
     await userEvent.click(saveButton());
     expect(await screen.findByText('Dva kroky nemohou přijít ve stejný den.')).toBeInTheDocument();
     expect(mock.put).not.toHaveBeenCalled();

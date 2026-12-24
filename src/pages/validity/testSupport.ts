@@ -20,7 +20,7 @@ export const DETAIL = {
   ...ROW,
   history: [
     { atUtc: '2026-12-01T08:00:00Z', kind: 'imported', text: 'Import z Excelu', actor: null },
-    { atUtc: '2026-12-10T08:00:00Z', kind: 'sent', text: '30 dní před výročím', actor: null },
+    { atUtc: '2026-12-10T08:00:00Z', kind: 'sent', text: '30 dní před koncem platnosti', actor: null },
   ],
 };
 

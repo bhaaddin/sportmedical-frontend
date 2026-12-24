@@ -23,7 +23,7 @@ const ANSWER_OUTCOME: Record<ReminderAnswer, Outcome> = { booked: 'booked', exam
 
 const CONFIRMATION: Record<Outcome, { title: string; text: string }> = {
   booked: { title: 'Děkujeme, zapsali jsme to', text: 'Další připomínky vám už posílat nebudeme.' },
-  examined: { title: 'Děkujeme, zapsali jsme to', text: 'Novou připomínku vám pošleme, až se bude blížit další výročí.' },
+  examined: { title: 'Děkujeme, zapsali jsme to', text: 'Novou připomínku vám pošleme, až se bude blížit konec platnosti nové prohlídky.' },
   unsubscribed: { title: 'Hotovo, připomínky už nepřijdou', text: 'Na tento e-mail vám další připomínky posílat nebudeme.' },
 };
 
