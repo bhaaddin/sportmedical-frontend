@@ -8,7 +8,9 @@ describe('validityModel', () => {
     expect(offsetText(-3)).toBe('3 dny před koncem platnosti');
     expect(offsetText(0)).toBe('v den konce platnosti');
     expect(offsetText(14)).toBe('14 dní po konci platnosti');
-    expect(offsetShort(14)).toBe('po 14 dní');
+    expect(offsetShort(14)).toBe('14 dní po konci');
+    expect(offsetShort(-7)).toBe('7 dní před koncem');
+    expect(offsetShort(0)).toBe('v den konce');
   });
   it('formats dates and today', () => {
     expect(czDate('2026-12-04')).toBe('4. 12. 2026');

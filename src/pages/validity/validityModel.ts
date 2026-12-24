@@ -91,12 +91,12 @@ export function offsetText(offsetDays: number): string {
   return offsetDays < 0 ? `${n} ${unit} před koncem platnosti` : `${n} ${unit} po konci platnosti`;
 }
 
-/** A short form for a list cell: "−30 dní", "výročí", "+14 dní". */
+/** A short form for a list cell: "30 dní před koncem", "v den konce", "14 dní po konci" ("před 7 dní" would read as "7 days ago"). */
 export function offsetShort(offsetDays: number): string {
-  if (offsetDays === 0) return 'v den konce platnosti';
+  if (offsetDays === 0) return 'v den konce';
   const n = Math.abs(offsetDays);
   const unit = n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní';
-  return `${offsetDays < 0 ? 'před' : 'po'} ${n} ${unit}`;
+  return `${n} ${unit} ${offsetDays < 0 ? 'před koncem' : 'po konci'}`;
 }
 
 /** The size of a count, with the right Czech noun ("1 řádek", "3 řádky", "5 řádků"). */
