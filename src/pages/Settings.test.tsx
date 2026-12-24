@@ -120,7 +120,7 @@ describe('Nastavení (the daily page)', () => {
     expect(within(panel).getAllByRole('link').map((l) => l.getAttribute('href')).sort()).toEqual([
       '/exceptions', '/nastaveni/zmeny-rezervaci', '/nastaveni/dochazka', '/nastaveni/vzhled-kalendare', '/activities', '/nastaveni/slevy',
       '/nastaveni/barvy-sluzeb', '/vyhrazeni', '/hodnoceni-pacientu', '/pravidla-dokumentu', '/nastaveni/udaje-pacienta',
-      '/nastaveni/rychla-registrace', '/nastaveni/odkaz-registrace',
+      '/nastaveni/rychla-registrace', '/nastaveni/odkaz-registrace', '/nastaveni/platnost-prohlidek',
     ].sort());
     /* No admin screen and no most-used screen is repeated in it. */
     expect(within(panel).queryByRole('link', { name: /Uživatelé a práva/ })).not.toBeInTheDocument();
