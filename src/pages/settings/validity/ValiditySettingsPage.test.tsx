@@ -8,6 +8,8 @@ import { mock, SETTINGS, STEPS } from '../../validity/testSupport';
 import { setViewport, VIEWPORTS } from '../../../test/viewport';
 
 vi.mock('../../../api/client', async () => (await import('../../validity/testSupport')).mockedClientModule());
+const clinic = vi.hoisted(() => vi.fn());
+vi.mock('../../../api/clinicSettings', async (orig) => ({ ...(await orig<typeof import('../../../api/clinicSettings')>()), readPublicClinic: clinic }));
 
 const U = '/api/v1/validity';
 const renderPage = () => render(
@@ -21,6 +23,8 @@ const saveButton = () => screen.getAllByRole('button', { name: 'Uložit' })[0]!;
 
 beforeEach(() => {
   [mock.get, mock.post, mock.put].forEach((m) => m.mockReset());
+  clinic.mockReset();
+  clinic.mockResolvedValue({ name: 'ZZ test klinika', email: 'zz@example.invalid', phone: '+420 000 000 000', address: '', bookingEnabled: true });
   localStorage.clear();
   localStorage.setItem('permissions', JSON.stringify(['patients.view', 'communication.manage']));
   setViewport(VIEWPORTS.desktop);
@@ -180,6 +184,20 @@ describe('Platnost prohlídek - nastavení', () => {
     expect(preview).toHaveStyle({ maxWidth: '100%' });
     await userEvent.click(screen.getByRole('button', { name: 'Telefon' }));
     expect(screen.getByTestId('look-preview')).toHaveStyle({ maxWidth: '375px' });
+  });
+
+  it('warns in the text editor when the e-mail uses the clinic phone but Údaje ordinace have none', async () => {
+    clinic.mockResolvedValue({ name: 'ZZ test klinika', email: 'zz@example.invalid', phone: '', address: '', bookingEnabled: true });
+    mock.serve({
+      get: { [`${U}/settings`]: SETTINGS, [`${U}/steps`]: { ...STEPS, items: [{ ...STEPS.items[0]!, bodyHtml: '<p>Volejte {{klinika.telefon}}</p>' }, STEPS.items[1]!] } },
+      post: { [`${U}/preview`]: { subject: 'Náhled', html: '<p>náhled</p>' } },
+    });
+    renderPage();
+    await screen.findByText('Odesílání');
+    await userEvent.click(within(screen.getAllByTestId('step-row')[0]!).getByRole('button', { name: 'Upravit text' }));
+    const warning = await screen.findByTestId('clinic-data-missing');
+    expect(warning).toHaveTextContent('chybí telefon');
+    expect(within(warning).getByRole('link', { name: 'Doplnit' })).toHaveAttribute('href', '/admin');
   });
 
   it('opens the text editor with chips, a live preview and a test e-mail, and hands the text back on Hotovo', async () => {

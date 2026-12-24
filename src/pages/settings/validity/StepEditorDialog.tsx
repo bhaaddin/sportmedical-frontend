@@ -6,7 +6,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Tooltip, Typography } from '@mui/material';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link as RouterLink } from 'react-router-dom';
+import { readPublicClinic } from '../../../api/clinicSettings';
 import { useTranslation } from 'react-i18next';
 import { validityApi } from '../../../api/validity';
 import type { EmailLook, RenderedStep, ValiditySteps, ValidityStep } from '../../../api/validity';
@@ -40,6 +42,12 @@ export function StepEditorDialog({ step, placeholders, look, onApply, onClose, o
   const phone = useIsPhone();
   const [subject, setSubject] = useState(step.subject);
   const [body, setBody] = useState(step.bodyHtml);
+  // The clinic's phone and e-mail come from Údaje ordinace; when they are empty the e-mail would show a gap.
+  const clinic = useQuery({ queryKey: ['public-clinic'], queryFn: readPublicClinic, retry: false, staleTime: 60_000 });
+  const missingClinic = clinic.data === undefined ? [] : [
+    ...(/\{\{\s*klinika\.telefon\s*\}\}/.test(subject + body) && clinic.data.phone.trim() === '' ? ['telefon'] : []),
+    ...(/\{\{\s*klinika\.email\s*\}\}/.test(subject + body) && clinic.data.email.trim() === '' ? ['e-mail'] : []),
+  ];
   const [preview, setPreview] = useState<RenderedStep | null>(null);
   const subjectRef = useRef<RichTextHandle | null>(null);
   const bodyRef = useRef<RichTextHandle | null>(null);
@@ -105,6 +113,16 @@ export function StepEditorDialog({ step, placeholders, look, onApply, onClose, o
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>{previewMutation.isError ? 'Náhled se nepodařilo připravit.' : 'Připravuji náhled…'}</Typography>
             )}
             {previewMutation.error != null ? <Alert severity="warning" sx={{ mt: 1 }}>{errorText(previewMutation.error, t)}</Alert> : null}
+            {missingClinic.length > 0 ? (
+              <Alert
+                severity="warning"
+                sx={{ mt: 1 }}
+                data-testid="clinic-data-missing"
+                action={<Button component={RouterLink} to="/admin" size="small" sx={TARGET_SX}>Doplnit</Button>}
+              >
+                {`V Údajích ordinace chybí ${missingClinic.join(' a ')} – v e-mailu by zůstalo prázdné místo.`}
+              </Alert>
+            ) : null}
           </Box>
         </Box>
       </DialogContent>
