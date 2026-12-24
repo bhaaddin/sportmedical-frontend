@@ -22,6 +22,7 @@ import { MUTED_SX, PageFrame, Shelf, TARGET_SX } from '../../ui/shelf';
 import { ClientDetailPanel, shownStatus } from './ClientDetailPanel';
 import { NotDeployed } from './NotDeployed';
 import { czDate, FILTER_LABEL, isNotDeployed, offsetShort, statusLabel, STATUS_TONE } from './validityModel';
+import { ValidityTabs } from './ValidityTabs';
 
 const PAGE_SIZE = 50;
 const DETAIL_WIDTH = 'clamp(400px, 34%, 560px)';
@@ -134,6 +135,7 @@ export default function ValidityClientsPage() {
 
   return (
     <PageFrame fit title="Klienti" purpose="Kdo dostává připomínky a co se s ním děje">
+      <ValidityTabs />
       {notDeployed ? <NotDeployed /> : (
         <Shelf
           id="validity-clients"

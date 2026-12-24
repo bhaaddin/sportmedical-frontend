@@ -17,6 +17,7 @@ import ResponsiveDataList from '../../components/ui/ResponsiveDataList';
 import { MUTED_SX, PageFrame, Shelf, TARGET_SX } from '../../ui/shelf';
 import { NotDeployed } from './NotDeployed';
 import { czDateTime, isNotDeployed, rowsWord } from './validityModel';
+import { ValidityTabs } from './ValidityTabs';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const SHOWN_ERRORS = 20;
@@ -103,6 +104,7 @@ export default function ValidityImportPage() {
 
   return (
     <PageFrame title="Import" purpose="Nahrajte export z Medistaru. Nejdřív uvidíte, co by se stalo.">
+      <ValidityTabs />
       {notDeployed ? <NotDeployed /> : (
         <>
           <Shelf id="validity-upload" title="Soubor" layout="board" stagger={false}>

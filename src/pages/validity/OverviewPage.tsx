@@ -14,6 +14,7 @@ import { usePermission } from '../../auth/usePermission';
 import { MetricCard, MUTED_SX, PageFrame, Shelf, TARGET_SX } from '../../ui/shelf';
 import { NotDeployed } from './NotDeployed';
 import { czDate, czDateTime, isNotDeployed, offsetText } from './validityModel';
+import { ValidityTabs } from './ValidityTabs';
 
 export const SETTINGS_PATH = '/nastaveni/platnost-prohlidek';
 
@@ -76,6 +77,7 @@ export default function ValidityOverviewPage() {
       purpose="Komu a kdy přijde e-mail, že se blíží výročí prohlídky"
       primaryAction={canImport ? { label: 'Nahrát export', icon: <Upload />, to: '/platnost/import' } : undefined}
     >
+      <ValidityTabs />
       {notDeployed ? <NotDeployed /> : (
         <>
           {overview !== undefined ? <SendingBanner overview={overview} canSettings={canImport} /> : null}

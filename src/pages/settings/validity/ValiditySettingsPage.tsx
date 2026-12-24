@@ -26,6 +26,7 @@ import {
   amountOf, bookingChoice, directionOf, MAX_OFFSET, MAX_STEPS, MIN_STEPS, newStep, normalised, offsetFrom, sameJson, sortedSteps, validate,
 } from './validityModel';
 import type { Direction } from './validityModel';
+import { ValidityTabs } from '../../validity/ValidityTabs';
 
 const SETTINGS_KEY = ['validity', 'settings'] as const;
 const STEPS_KEY = ['validity', 'steps'] as const;
@@ -308,6 +309,7 @@ export default function ValiditySettingsPage() {
       onRetry={() => { void settingsQuery.refetch(); void stepsQuery.refetch(); }}
       save={notDeployed ? undefined : { dirty, saving: save.isPending, onSave, onDiscard }}
     >
+      <ValidityTabs />
       {notDeployed ? (
         <Alert severity="info" data-testid="validity-not-deployed"><b>{NOT_DEPLOYED_TITLE}.</b> {NOT_DEPLOYED_TEXT}</Alert>
       ) : body}
