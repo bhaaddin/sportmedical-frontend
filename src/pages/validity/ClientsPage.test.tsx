@@ -35,6 +35,34 @@ const lastClientsParams = () => {
 };
 
 describe('Platnost prohlídek - Klienti', () => {
+  it('v2: filters and badges "Objednaný jinde" and shows the deadlines and new history kinds in the detail', async () => {
+    const elsewhere = { ...ROW, id: 'c3', fullName: 'ZZ test Jinde', status: 'bookedElsewhere', elsewhereDate: '2027-01-15', resumeOn: '2027-01-24', verifyUntil: '2027-01-08' };
+    mock.serve({
+      get: {
+        [`${U}/overview`]: OVERVIEW,
+        [`${U}/clients`]: { items: [elsewhere], total: 1 },
+        [`${U}/clients/c3`]: { ...elsewhere, history: [
+          { atUtc: '2026-12-26T08:00:00Z', kind: 'answerBookedElsewhere', text: '', actor: null },
+          { atUtc: '2026-12-27T08:00:00Z', kind: 'verifyFailed', text: '', actor: null },
+          { atUtc: '2026-12-28T08:00:00Z', kind: 'checkSent', text: '', actor: null },
+        ] },
+      },
+    });
+    renderPage();
+    expect(await screen.findByText('Objednaný jinde')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Objednaní jinde/ })).toHaveTextContent('1');
+    await userEvent.click(screen.getByText('ZZ test Jinde'));
+    expect(await screen.findByText('Termín u nás ověříme do 8. 1. 2027')).toBeInTheDocument();
+    expect(screen.getByText('Prohlídka jinde 15. 1. 2027')).toBeInTheDocument();
+    expect(screen.getByText('Připomínky obnovíme 24. 1. 2027')).toBeInTheDocument();
+    const history = screen.getByTestId('client-history');
+    expect(within(history).getByText('Odpověděl(a): termín jinde')).toBeInTheDocument();
+    expect(within(history).getByText('Termín u nás jsme nenašli – připomínky pokračují')).toBeInTheDocument();
+    expect(within(history).getByText('Odeslán kontrolní e-mail')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Objednaní jinde/ }));
+    await waitFor(() => expect(lastClientsParams()).toMatchObject({ status: 'bookedElsewhere' }));
+  });
+
   it('lists the clients with a status chip and the filter counts', async () => {
     serve();
     renderPage();
@@ -49,7 +77,7 @@ describe('Platnost prohlídek - Klienti', () => {
     serve();
     renderPage();
     await screen.findByText('ZZ test Klient');
-    await userEvent.click(screen.getByRole('button', { name: /Objednaní/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Objednaní(?! jinde)/ }));
     await waitFor(() => expect(lastClientsParams()).toMatchObject({ status: 'booked', page: 1 }));
   });
 

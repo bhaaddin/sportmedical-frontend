@@ -1,6 +1,6 @@
 import { BookingApiError } from '../../api/apiError';
 import type { ChipTone } from '../../components/ui';
-import type { ClientFilter } from '../../api/validity';
+import type { ClientFilterV2 } from '../../api/validityV2';
 
 /* Pure words and rules of the Platnost prohlídek screens (no React, no requests). */
 
@@ -17,6 +17,7 @@ export const STATUS_LABEL: Record<string, string> = {
   waiting: 'Čeká',
   sent: 'Odesláno',
   booked: 'Objednán',
+  bookedElsewhere: 'Objednaný jinde',
   examined: 'Absolvoval',
   unsubscribed: 'Odhlášen',
   noEmail: 'Bez e-mailu',
@@ -27,6 +28,7 @@ export const STATUS_TONE: Record<string, ChipTone> = {
   waiting: 'beige',
   sent: 'blue',
   booked: 'green',
+  bookedElsewhere: 'blue',
   examined: 'green',
   unsubscribed: 'grey',
   noEmail: 'red',
@@ -34,11 +36,12 @@ export const STATUS_TONE: Record<string, ChipTone> = {
 
 export const statusLabel = (status: string): string => STATUS_LABEL[status] ?? status;
 
-export const FILTER_LABEL: Record<ClientFilter, string> = {
+export const FILTER_LABEL: Record<ClientFilterV2, string> = {
   all: 'Všichni',
   waiting: 'Čeká',
   sent: 'Bez reakce',
   booked: 'Objednaní',
+  bookedElsewhere: 'Objednaní jinde',
   examined: 'Absolvovali',
   unsubscribed: 'Odhlášení',
   noEmail: 'Bez e-mailu',
@@ -55,6 +58,11 @@ export const HISTORY_LABEL: Record<string, string> = {
   deskBooked: 'Recepce: objednán',
   deskExamined: 'Recepce: absolvoval',
   reactivated: 'Připomínky znovu zapnuty',
+  answerBookedHere: 'Odpověděl(a): termín u nás',
+  answerBookedElsewhere: 'Odpověděl(a): termín jinde',
+  verifyFailed: 'Termín u nás jsme nenašli – připomínky pokračují',
+  elsewhereExamined: 'Prohlídka jinde – nová platnost',
+  checkSent: 'Odeslán kontrolní e-mail',
   calendarBooked: 'Termín nalezen v kalendáři',
   failed: 'Odeslání se nepovedlo',
 };

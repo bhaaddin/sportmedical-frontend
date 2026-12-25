@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ReminderAnswerPage from './ReminderAnswerPage';
@@ -38,17 +38,107 @@ describe('Připomínka - public answer page', () => {
   });
 
   it.each([
-    ['Termín už mám objednaný', 'booked', 'Další připomínky vám už posílat nebudeme.'],
-    ['Prohlídku jsem už absolvoval/a', 'examined', 'Novou připomínku vám pošleme'],
     ['Nepřeji si další připomínky', 'unsubscribe', 'Na tento e-mail vám další připomínky posílat nebudeme.'],
   ])('"%s" sends one answer after the click and confirms it', async (label, code, text) => {
     read.mockResolvedValue(REMINDER);
     answer.mockResolvedValue('x');
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: label }));
-    await waitFor(() => expect(answer).toHaveBeenCalledWith('tok', code));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('tok', code, {}));
     expect(await screen.findByTestId('reminder-confirmation')).toHaveTextContent(text);
     expect(screen.queryByRole('button', { name: label })).toBeNull();
+  });
+
+  it('"Termín už mám" asks where: u vás -> one confirm sends { where: here }', async () => {
+    read.mockResolvedValue(REMINDER);
+    answer.mockResolvedValue('booked');
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Termín už mám objednaný' }));
+    expect(answer).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Kde máte termín?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Potvrdit' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'U vás' }));
+    expect(screen.queryByLabelText('Kdy?')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('tok', 'booked', { where: 'here' }));
+    expect(await screen.findByTestId('reminder-confirmation')).toHaveTextContent('Termín si ověříme v našem kalendáři – další připomínky vám neposíláme.');
+  });
+
+  it('Jinde with a date confirms "Ozveme se až před koncem platnosti nové prohlídky"', async () => {
+    read.mockResolvedValue(REMINDER);
+    answer.mockResolvedValue('bookedElsewhere');
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Termín už mám objednaný' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Jinde' }));
+    expect(screen.getByText(/Pokud víte datum/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Kdy?'), { target: { value: '2027-01-15' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('tok', 'booked', { where: 'elsewhere', date: '2027-01-15' }));
+    expect(await screen.findByTestId('reminder-confirmation')).toHaveTextContent('Ozveme se až před koncem platnosti nové prohlídky.');
+  });
+
+  it('Jinde without a date is allowed and says the reminders pause for a while', async () => {
+    read.mockResolvedValue(REMINDER);
+    answer.mockResolvedValue('bookedElsewhere');
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Termín už mám objednaný' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Jinde' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('tok', 'booked', { where: 'elsewhere' }));
+    expect(await screen.findByTestId('reminder-confirmation')).toHaveTextContent('Připomínky na čas pozastavíme a pak se jednou zeptáme, jestli prohlídka proběhla.');
+  });
+
+  it('"Prohlídku jsem absolvoval/a" asks when (default today, not in the future, at most a year back)', async () => {
+    read.mockResolvedValue(REMINDER);
+    answer.mockResolvedValue('examined');
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Prohlídku jsem už absolvoval/a' }));
+    const field = screen.getByLabelText('Kdy?') as HTMLInputElement;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    expect(field.value).toBe(today);
+    expect(field.max).toBe(today);
+    expect(field.min).not.toBe('');
+    fireEvent.change(field, { target: { value: '2999-01-01' } });
+    expect(screen.getByRole('button', { name: 'Potvrdit' })).toBeDisabled();
+    fireEvent.change(field, { target: { value: today } });
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('tok', 'examined', { date: today }));
+    expect(await screen.findByTestId('reminder-confirmation')).toHaveTextContent('Novou připomínku vám pošleme');
+  });
+
+  it('uses the gender for the word form', async () => {
+    read.mockResolvedValue({ ...REMINDER, gender: 'F' });
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Prohlídku jsem už absolvovala' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['booked', 'Kde máte termín?'],
+    ['examined', 'Kdy prohlídka byla?'],
+  ])('?odpoved=%s preselects the step but sends nothing on load', async (code, heading) => {
+    read.mockResolvedValue(REMINDER);
+    renderPage(`/pripominka/tok?odpoved=${code}`);
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('?odpoved=unsubscribe focuses the unsubscribe button and sends nothing until it is clicked', async () => {
+    read.mockResolvedValue(REMINDER);
+    answer.mockResolvedValue('unsubscribed');
+    renderPage('/pripominka/tok?odpoved=unsubscribe');
+    const button = await screen.findByRole('button', { name: 'Nepřeji si další připomínky' });
+    await waitFor(() => expect(button).toHaveFocus());
+    expect(answer).not.toHaveBeenCalled();
+    await userEvent.click(button);
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('tok', 'unsubscribe', {}));
+  });
+
+  it('a link opened again after an answer shows the confirmation, not the questions', async () => {
+    read.mockResolvedValue({ ...REMINDER, status: 'bookedElsewhere' });
+    renderPage('/pripominka/tok?odpoved=booked');
+    expect(await screen.findByTestId('reminder-confirmation')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Kde máte termín?' })).toBeNull();
   });
 
   it('after an unsubscribe there is no booking button left to push', async () => {

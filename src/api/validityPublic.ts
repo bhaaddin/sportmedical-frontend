@@ -20,12 +20,23 @@ export class ReminderLinkUnknownError extends Error {}
 
 export type ReminderAnswer = 'booked' | 'examined' | 'unsubscribe';
 
+/** v2: where a booked term is ("u nás" / "jinde") and, optionally, its date (`YYYY-MM-DD`). */
+export type ReminderWhere = 'here' | 'elsewhere';
+export interface ReminderAnswerDetail {
+  where?: ReminderWhere;
+  date?: string;
+}
+
+/** The patient's gender as the clinic has it, only for the word forms (absolvoval / absolvovala). */
+export type ReminderGender = 'M' | 'F' | null;
+
 const reminderSchema = z.object({
   firstName: z.string().nullish().transform((v) => v ?? ''),
   clinicName: z.string().nullish().transform((v) => v ?? ''),
   clinicPhone: z.string().nullish().transform((v) => v ?? null),
   status: z.string().default('active'),
   bookingUrl: z.string().nullish().transform((v) => v ?? ''),
+  gender: z.string().nullish().transform((v): ReminderGender => (v === 'M' || v === 'F' ? v : null)),
 });
 export type Reminder = z.infer<typeof reminderSchema>;
 
@@ -46,9 +57,12 @@ export async function readReminder(token: string): Promise<Reminder> {
   }
 }
 
-export async function answerReminder(token: string, answer: ReminderAnswer): Promise<string> {
+export async function answerReminder(token: string, answer: ReminderAnswer, detail: ReminderAnswerDetail = {}): Promise<string> {
+  const body: { answer: ReminderAnswer; where?: ReminderWhere; date?: string } = { answer };
+  if (detail.where !== undefined) body.where = detail.where;
+  if (detail.date !== undefined && detail.date !== '') body.date = detail.date;
   try {
-    return parseResponse(answeredSchema, (await publicClient.post(`${path(token)}/answer`, { answer })).data).status;
+    return parseResponse(answeredSchema, (await publicClient.post(`${path(token)}/answer`, body)).data).status;
   } catch (error) {
     return failure(error);
   }

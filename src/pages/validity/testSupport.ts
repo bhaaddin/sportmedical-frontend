@@ -5,7 +5,7 @@ import { AxiosError } from 'axios';
 export const notFound = () => new AxiosError('x', 'ERR', undefined, undefined, { status: 404, data: {} } as never);
 
 export const OVERVIEW = {
-  total: 12, waiting: 5, sent: 3, booked: 2, examined: 1, unsubscribed: 1, noEmail: 0,
+  total: 12, waiting: 5, sent: 3, booked: 2, bookedElsewhere: 1, examined: 1, unsubscribed: 1, noEmail: 0,
   dueNext30Days: 4, sentLast30Days: 7, enabled: false, lastImportAtUtc: '2026-12-20T09:30:00Z',
 };
 
@@ -13,6 +13,7 @@ export const ROW = {
   id: 'c1', fullName: 'ZZ test Klient', email: 'zz.test@example.invalid', phone: null, birthDate: null, examType: 'Sportovní',
   lastExamDate: '2025-12-24', dueDate: '2026-12-24', status: 'active', lastSentAtUtc: null,
   nextStep: { offsetDays: -7, date: '2026-12-17' }, homeOffice: null,
+  verifyUntil: null, elsewhereDate: null, resumeOn: null,
 };
 export const ROW2 = { ...ROW, id: 'c2', fullName: 'ZZ test Druhý', email: 'zz.druhy@example.invalid', status: 'unsubscribed' };
 

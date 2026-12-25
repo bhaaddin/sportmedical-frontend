@@ -10,8 +10,9 @@ import {
 import { Close } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { validityApi } from '../../api/validity';
-import type { ClientDetail, StatusChange } from '../../api/validity';
+import type { StatusChange } from '../../api/validity';
+import { validityV2Api } from '../../api/validityV2';
+import type { ClientDetailV2 as ClientDetail } from '../../api/validityV2';
 import { errorText } from '../../components/booking/errorText';
 import { SoftCard, StatusChip } from '../../components/ui';
 import { useDevice } from '../../layout/useDevice';
@@ -20,6 +21,15 @@ import { czDate, czDateTime, historyLabel, offsetShort, statusLabel, STATUS_TONE
 
 export const shownStatus = (c: { status: string; lastSentAtUtc: string | null }): string =>
   c.status === 'active' ? (c.lastSentAtUtc !== null ? 'sent' : 'waiting') : c.status;
+
+/** What the deadlines of a client who answered "termín mám" say, as short sentences (only the ones that are set). */
+export function followUps(c: { verifyUntil: string | null; elsewhereDate: string | null; resumeOn: string | null }): { label: string; value: string }[] {
+  const lines: { label: string; value: string }[] = [];
+  if (c.verifyUntil !== null) lines.push({ label: 'Termín u nás', value: `Termín u nás ověříme do ${czDate(c.verifyUntil)}` });
+  if (c.elsewhereDate !== null) lines.push({ label: 'Prohlídka jinde', value: `Prohlídka jinde ${czDate(c.elsewhereDate)}` });
+  if (c.resumeOn !== null) lines.push({ label: 'Připomínky', value: `Připomínky obnovíme ${czDate(c.resumeOn)}` });
+  return lines;
+}
 
 type Asking = null | 'examined' | 'unsubscribe' | 'reactivate';
 
@@ -40,11 +50,11 @@ export function ClientDetailPanel({ clientId, docked, onClose }: { clientId: str
   const [asking, setAsking] = useState<Asking>(null);
   const [examDate, setExamDate] = useState(todayIso());
 
-  const query = useQuery({ queryKey: ['validity', 'client', clientId], queryFn: () => validityApi.client(clientId), retry: false });
+  const query = useQuery({ queryKey: ['validity', 'client', clientId], queryFn: () => validityV2Api.client(clientId), retry: false });
   const client: ClientDetail | undefined = query.data;
 
   const change = useMutation({
-    mutationFn: (body: StatusChange) => validityApi.setStatus(clientId, body),
+    mutationFn: (body: StatusChange) => validityV2Api.setStatus(clientId, body),
     onSuccess: () => {
       setAsking(null);
       void queryClient.invalidateQueries({ queryKey: ['validity'] });
@@ -54,7 +64,7 @@ export function ClientDetailPanel({ clientId, docked, onClose }: { clientId: str
 
   const status = client !== undefined ? shownStatus(client) : 'waiting';
   const unsubscribed = client?.status === 'unsubscribed';
-  const canReactivate = client !== undefined && ['booked', 'examined', 'unsubscribed'].includes(client.status);
+  const canReactivate = client !== undefined && ['booked', 'bookedElsewhere', 'examined', 'unsubscribed'].includes(client.status);
 
   const head = (
     <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, px: 2.5, py: 1.75, borderBottom: '1px solid', borderColor: 'divider', flexShrink: 0 }}>
@@ -86,6 +96,7 @@ export function ClientDetailPanel({ clientId, docked, onClose }: { clientId: str
             <Fact label="Další e-mail">
               {client.nextStep !== null ? `${czDate(client.nextStep.date)} (${offsetShort(client.nextStep.offsetDays)})` : '—'}
             </Fact>
+            {followUps(client).map((line) => <Fact key={line.label} label={line.label}>{line.value}</Fact>)}
           </Box>
 
           <Box component="section" aria-label="Historie">
@@ -115,7 +126,7 @@ export function ClientDetailPanel({ clientId, docked, onClose }: { clientId: str
   const btn = { sx: { ...TARGET_SX, minHeight: 44 }, disabled: change.isPending || client === undefined } as const;
   const foot = client !== undefined ? (
     <Stack direction={phone ? 'column' : 'row'} data-testid="client-actions" sx={{ gap: 1, p: 2, borderTop: '1px solid', borderColor: 'divider', flexWrap: 'wrap', flexShrink: 0 }}>
-      {!unsubscribed && client.status !== 'booked' ? <Button variant="outlined" onClick={() => run({ status: 'booked' })} {...btn}>Objednán</Button> : null}
+      {!unsubscribed && client.status !== 'booked' && client.status !== 'bookedElsewhere' ? <Button variant="outlined" onClick={() => run({ status: 'booked' })} {...btn}>Objednán</Button> : null}
       {!unsubscribed ? <Button variant="outlined" onClick={() => { setExamDate(todayIso()); setAsking('examined'); }} {...btn}>Absolvoval prohlídku</Button> : null}
       {!unsubscribed ? <Button variant="outlined" color="error" onClick={() => setAsking('unsubscribe')} {...btn}>Odhlásit z připomínek</Button> : null}
       {canReactivate ? <Button variant="contained" onClick={() => (unsubscribed ? setAsking('reactivate') : run({ status: 'active' }))} {...btn}>Znovu zapnout</Button> : null}
