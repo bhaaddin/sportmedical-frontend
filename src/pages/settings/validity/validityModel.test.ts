@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ValiditySettings, ValidityStep } from '../../../api/validity';
 import { SETTINGS, STEPS } from '../../validity/testSupport';
-import { amountOf, bookingChoice, directionOf, newStep, nextFreeOffset, normalised, offsetFrom, PALETTES, sortedSteps, validate } from './validityModel';
+import { amountOf, bookingChoice, directionOf, newStep, nextFreeOffset, normalised, offsetFrom, PALETTES, sortedSteps, validate, kindOf, sampleOffset, withTemplateTexts } from './validityModel';
 
 const settings = (over: Partial<ValiditySettings> = {}): ValiditySettings => ({ ...SETTINGS, ...over });
 const steps = (): ValidityStep[] => STEPS.items.map((s) => ({ ...s }));
@@ -42,7 +42,8 @@ describe('validate', () => {
     expect(validate(settings(), []).fields.steps).toBeDefined();
     expect(validate(settings(), [...steps(), ...steps().map((s) => ({ ...s, offsetDays: s.offsetDays + 1 })), ...steps().map((s) => ({ ...s, offsetDays: s.offsetDays + 2 })), ...steps().map((s) => ({ ...s, offsetDays: s.offsetDays + 3 })), { ...steps()[0]!, offsetDays: 100 }]).fields.steps).toBeDefined();
     expect(validate(settings(), [{ ...steps()[0]!, offsetDays: 400 }]).fields.steps).toBeDefined();
-    expect(validate(settings(), [{ ...steps()[0]!, subject: '' }]).fields.steps).toBeDefined();
+    expect(validate(settings(), steps(), [{ kind: 'on', subject: 'x', bodyHtml: '<p></p>' }]).fields['template.on']).toBeDefined();
+    expect(validate(settings(), steps(), [{ kind: 'before', subject: ' ', bodyHtml: '<p>x</p>' }]).fields['template.before']).toBeDefined();
   });
 });
 
@@ -60,5 +61,16 @@ describe('normalised', () => {
   });
   it('keeps the palettes valid hex', () => {
     for (const p of PALETTES) expect(Object.values(p.look).every((c) => /^#[0-9A-F]{6}$/.test(c))).toBe(true);
+  });
+});
+
+describe('the three texts', () => {
+  it('picks the text by the days and pretends the first reminder of a kind in the preview', () => {
+    expect([-30, 0, 14].map(kindOf)).toEqual(['before', 'on', 'after']);
+    expect(sampleOffset('before', [14, -7, -30])).toBe(-30);
+    expect(sampleOffset('on', [-30, 14])).toBe(0);
+    expect(sampleOffset('after', [-30])).toBe(14);
+    const tpl = [{ kind: 'before' as const, subject: 'P', bodyHtml: '<p>p</p>' }, { kind: 'after' as const, subject: 'A', bodyHtml: '<p>a</p>' }];
+    expect(withTemplateTexts([{ id: 'x', offsetDays: 21, enabled: true, subject: 'old', bodyHtml: 'old' }], tpl)[0]).toMatchObject({ subject: 'A', bodyHtml: '<p>a</p>' });
   });
 });

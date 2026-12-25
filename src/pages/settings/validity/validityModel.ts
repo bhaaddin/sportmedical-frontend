@@ -1,4 +1,4 @@
-import type { EmailLook, ValiditySettings, ValidityStep } from '../../../api/validity';
+import type { EmailLook, ValiditySettings, ValidityStep, TemplateKind, ValidityTemplate } from '../../../api/validity';
 
 /* Pure rules of the Platnost prohlídek settings screen: step offsets, defaults and what a save may carry. */
 
@@ -58,7 +58,7 @@ export interface Problems {
   any: boolean;
 }
 
-export function validate(settings: ValiditySettings, steps: readonly ValidityStep[]): Problems {
+export function validate(settings: ValiditySettings, steps: readonly ValidityStep[], templates: readonly ValidityTemplate[] = []): Problems {
   const fields: Record<string, string> = {};
   const add = (key: string, text: string) => { fields[key] = text; };
 
@@ -90,7 +90,9 @@ export function validate(settings: ValiditySettings, steps: readonly ValiditySte
   const offsets = steps.map((s) => s.offsetDays);
   if (new Set(offsets).size !== offsets.length) add('steps', 'Dva kroky nemohou přijít ve stejný den.');
   if (offsets.some((o) => o < -MAX_OFFSET || o > MAX_OFFSET)) add('steps', `Nejvýš ${MAX_OFFSET} dní před koncem platnosti nebo po něm.`);
-  if (steps.some((s) => s.subject.trim() === '' || s.bodyHtml.trim() === '')) add('steps', 'Každý krok potřebuje předmět i text.');
+  for (const tpl of templates) {
+    if (tpl.subject.trim() === '' || tpl.bodyHtml.replace(/<[^>]*>/g, '').trim() === '') add(`template.${tpl.kind}`, `Text „${KIND_LABEL[tpl.kind]}“ potřebuje předmět i text.`);
+  }
 
   return { fields, any: Object.keys(fields).length > 0 };
 }
@@ -130,3 +132,31 @@ export const PALETTES: readonly { id: string; label: string; look: Pick<EmailLoo
   { id: 'orange', label: 'Oranžová', look: { brandColor: '#C2570C', backgroundColor: '#FBF6F1', textColor: '#2A1B10', buttonColor: '#C2570C', buttonTextColor: '#FFFFFF' } },
   { id: 'wine', label: 'Víno', look: { brandColor: '#7A1F2B', backgroundColor: '#F8F3F3', textColor: '#26151A', buttonColor: '#7A1F2B', buttonTextColor: '#FFFFFF' } },
 ];
+
+/* ── The three e-mail texts ───────────────────────────────────────── */
+
+export const KIND_LABEL: Record<TemplateKind, string> = {
+  before: 'Před koncem platnosti',
+  on: 'V den konce platnosti',
+  after: 'Po konci platnosti',
+};
+
+/** Which of the three texts a reminder that many days from the end of validity sends. */
+export const kindOf = (offsetDays: number): TemplateKind => (offsetDays < 0 ? 'before' : offsetDays === 0 ? 'on' : 'after');
+
+/** The days the preview of a kind pretends to be at: the first reminder of that kind, else a typical one. */
+export function sampleOffset(kind: TemplateKind, offsets: readonly number[]): number {
+  const own = [...offsets].sort((a, b) => a - b).find((o) => kindOf(o) === kind);
+  return own ?? (kind === 'before' ? -30 : kind === 'on' ? 0 : 14);
+}
+
+/** The steps as they are saved: each carries the text of its kind (the server still keeps a text per step). */
+export function withTemplateTexts<T extends ValidityStep>(steps: readonly T[], templates: readonly ValidityTemplate[]): T[] {
+  return steps.map((step) => {
+    const tpl = templates.find((t) => t.kind === kindOf(step.offsetDays));
+    return tpl === undefined ? step : { ...step, subject: tpl.subject, bodyHtml: tpl.bodyHtml };
+  });
+}
+
+/** A step without its text, for telling whether the timing of the reminders changed. */
+export const timingOf = (steps: readonly ValidityStep[]) => sortedSteps(steps).map((s) => ({ id: s.id, offsetDays: s.offsetDays, enabled: s.enabled }));

@@ -156,6 +156,16 @@ const stepsSchema = z.object({
 });
 export type ValiditySteps = z.infer<typeof stepsSchema>;
 
+export const TEMPLATE_KINDS = ['before', 'on', 'after'] as const;
+export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
+const templateSchema = z.object({ kind: z.enum(TEMPLATE_KINDS), subject: z.string().default(''), bodyHtml: z.string().default('') });
+export type ValidityTemplate = z.infer<typeof templateSchema>;
+const templatesSchema = z.object({
+  items: z.array(templateSchema),
+  placeholders: z.array(z.object({ key: z.string(), label: z.string(), sample: z.string().default('') })).default([]),
+});
+export type ValidityTemplates = z.infer<typeof templatesSchema>;
+
 const renderedSchema = z.object({ subject: z.string(), html: z.string() });
 export type RenderedStep = z.infer<typeof renderedSchema>;
 const sentSchema = z.object({ sentTo: z.string() });
@@ -222,6 +232,13 @@ export const validityApi = {
 
   saveSteps: (items: ValidityStep[]): Promise<ValiditySteps> =>
     request(async () => parseResponse(stepsSchema, (await client.put(`${BASE}/steps`, { items })).data)),
+
+  /** The three e-mail texts, always before / on / after. */
+  templates: (): Promise<ValidityTemplates> =>
+    request(async () => parseResponse(templatesSchema, (await client.get(`${BASE}/templates`)).data)),
+
+  saveTemplates: (items: ValidityTemplate[]): Promise<ValidityTemplates> =>
+    request(async () => parseResponse(templatesSchema, (await client.put(`${BASE}/templates`, { items })).data)),
 
   preview: (step: ValidityStep, look?: EmailLook): Promise<RenderedStep> =>
     request(async () => parseResponse(renderedSchema, (await client.post(`${BASE}/preview`, { step, look })).data)),

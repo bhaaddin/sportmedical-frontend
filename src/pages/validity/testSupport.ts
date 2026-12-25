@@ -45,6 +45,18 @@ export const STEPS = {
   ],
 };
 
+export const TEMPLATES = {
+  items: [
+    { kind: 'before', subject: 'Končí {{prohlidka.kdy}}', bodyHtml: '<p>{{klient.osloveni}}, platnost končí {{prohlidka.kdy}}.</p>' },
+    { kind: 'on', subject: 'Dnes končí', bodyHtml: '<p>Dnes končí.</p>' },
+    { kind: 'after', subject: 'Skončila', bodyHtml: '<p>Platnost skončila.</p>' },
+  ],
+  placeholders: [
+    { key: 'klient.osloveni', label: 'Oslovení', sample: 'Dobrý den' },
+    { key: 'klient.jmeno', label: 'Jméno', sample: 'ZZ' },
+  ],
+};
+
 export const IMPORT_TRIAL = {
   dryRun: true, rows: 10, created: 6, updated: 2, unchanged: 1, duplicatesInFile: 1, skippedNoEmail: 0, skippedUnsubscribed: 0,
   errors: [{ row: 7, reason: 'Chybí datum prohlídky' }], batchId: null,

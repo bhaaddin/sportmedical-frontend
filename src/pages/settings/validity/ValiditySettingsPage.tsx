@@ -2,7 +2,8 @@
    PLATNOST PROHLÍDEK - nastavení  (route: /nastaveni/platnost-prohlidek)
 
    Everything about the reminder e-mails in one place and one save bar: whether they go out at all, when, how long an
-   examination is valid, which reminders there are and what they say, how the e-mail looks, and where "Objednat se" leads.
+   examination is valid, when the reminders go, the three e-mail texts (before / on the day / after) with their one look,
+   and where "Objednat se" leads. A reminder only says WHEN; the text it sends is the one of its kind.
    Nothing here is a developer's text: the wording is written like in Word, with chips for the client's details.
    ══════════════════════════════════════════════════════════════ */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -14,22 +15,23 @@ import { Add, DeleteOutlined } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { validityApi } from '../../../api/validity';
-import type { ValiditySettings, ValidityStep } from '../../../api/validity';
+import type { TemplateKind, ValiditySettings, ValidityStep, ValidityTemplate } from '../../../api/validity';
 import { errorText } from '../../../components/booking/errorText';
 import { MUTED_SX, TARGET_SX } from '../../../ui/shelf';
 import { isNotDeployed, NOT_DEPLOYED_TEXT, NOT_DEPLOYED_TITLE, offsetText } from '../../validity/validityModel';
 import { SettingsBoard } from '../SettingsBoard';
 import { SettingsScreen } from '../SettingsFrame';
-import { LookEditor } from './LookEditor';
-import { placeholdersOf, StepEditorDialog } from './StepEditorDialog';
+import { EmailDesigner, placeholdersOf } from './EmailDesigner';
 import {
-  amountOf, bookingChoice, directionOf, MAX_OFFSET, MAX_STEPS, MIN_STEPS, newStep, normalised, offsetFrom, sameJson, sortedSteps, validate,
+  amountOf, bookingChoice, directionOf, KIND_LABEL, kindOf, MAX_OFFSET, MAX_STEPS, MIN_STEPS, newStep, normalised, offsetFrom, sameJson, sortedSteps,
+  timingOf, validate, withTemplateTexts,
 } from './validityModel';
 import type { Direction } from './validityModel';
 import { ValidityTabs } from '../../validity/ValidityTabs';
 
 const SETTINGS_KEY = ['validity', 'settings'] as const;
 const STEPS_KEY = ['validity', 'steps'] as const;
+const TEMPLATES_KEY = ['validity', 'templates'] as const;
 
 type Row = ValidityStep & { key: string };
 
@@ -62,10 +64,11 @@ export default function ValiditySettingsPage() {
   const queryClient = useQueryClient();
   const settingsQuery = useQuery({ queryKey: SETTINGS_KEY, queryFn: validityApi.settings, retry: false });
   const stepsQuery = useQuery({ queryKey: STEPS_KEY, queryFn: validityApi.steps, retry: false });
+  const templatesQuery = useQuery({ queryKey: TEMPLATES_KEY, queryFn: validityApi.templates, retry: false });
 
   const [settings, setSettings] = useState<ValiditySettings | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<ValidityTemplate[] | null>(null);
   const [confirmOn, setConfirmOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
@@ -77,19 +80,26 @@ export default function ValiditySettingsPage() {
   const loadedSteps = stepsQuery.data;
   useEffect(() => { if (loadedSettings !== undefined && settings === null) setSettings(loadedSettings); }, [loadedSettings, settings]);
   useEffect(() => { if (loadedSteps !== undefined && rows === null) setRows(toRows(loadedSteps.items)); }, [loadedSteps, rows]);
+  const loadedTemplates = templatesQuery.data;
+  useEffect(() => { if (loadedTemplates !== undefined && templates === null) setTemplates(loadedTemplates.items); }, [loadedTemplates, templates]);
 
-  const placeholders = useMemo(() => placeholdersOf(loadedSteps?.placeholders ?? []), [loadedSteps]);
+  const placeholders = useMemo(() => placeholdersOf(loadedTemplates?.placeholders ?? []), [loadedTemplates]);
   const problems = useMemo(
-    () => (settings !== null && rows !== null ? validate(settings, rows) : { fields: {}, any: false }),
-    [settings, rows],
+    () => (settings !== null && rows !== null && templates !== null ? validate(settings, rows, templates) : { fields: {}, any: false }),
+    [settings, rows, templates],
   );
-  const dirty = settings !== null && rows !== null && loadedSettings !== undefined && loadedSteps !== undefined
-    && (!sameJson(normalised(settings), normalised(loadedSettings)) || !sameJson(sortedSteps(rows.map(stripKey)), sortedSteps(loadedSteps.items)));
+  const dirty = settings !== null && rows !== null && templates !== null && loadedSettings !== undefined && loadedSteps !== undefined && loadedTemplates !== undefined
+    && (!sameJson(normalised(settings), normalised(loadedSettings))
+      || !sameJson(timingOf(rows.map(stripKey)), timingOf(loadedSteps.items))
+      || !sameJson(templates, loadedTemplates.items));
 
   const save = useMutation({
     mutationFn: async () => {
-      // Steps first: if they are refused, sending must not have been switched on with the old texts.
-      const savedSteps = await validityApi.saveSteps(rows!.map(stripKey));
+      // Texts and steps first: if they are refused, sending must not have been switched on with the old ones.
+      const savedTemplates = await validityApi.saveTemplates(templates!);
+      queryClient.setQueryData(TEMPLATES_KEY, savedTemplates);
+      setTemplates(savedTemplates.items);
+      const savedSteps = await validityApi.saveSteps(withTemplateTexts(rows!.map(stripKey), savedTemplates.items));
       queryClient.setQueryData(STEPS_KEY, savedSteps);
       setRows(toRows(savedSteps.items));
       const savedSettings = await validityApi.saveSettings(normalised(settings!));
@@ -107,13 +117,15 @@ export default function ValiditySettingsPage() {
   const onDiscard = () => {
     if (loadedSettings !== undefined) setSettings(loadedSettings);
     if (loadedSteps !== undefined) setRows(toRows(loadedSteps.items));
+    if (loadedTemplates !== undefined) setTemplates(loadedTemplates.items);
     setTried(false);
     save.reset();
   };
 
-  const notDeployed = (settingsQuery.isError && isNotDeployed(settingsQuery.error)) || (stepsQuery.isError && isNotDeployed(stepsQuery.error));
-  const failed = (settingsQuery.isError || stepsQuery.isError) && !notDeployed;
-  const waiting = !notDeployed && !failed && (settings === null || rows === null);
+  const queries = [settingsQuery, stepsQuery, templatesQuery];
+  const notDeployed = queries.some((q) => q.isError && isNotDeployed(q.error));
+  const failed = queries.some((q) => q.isError) && !notDeployed;
+  const waiting = !notDeployed && !failed && (settings === null || rows === null || templates === null);
   const err = (key: string): string | undefined => (tried ? problems.fields[key] : undefined);
 
   const patch = (change: Partial<ValiditySettings>) => setSettings((s) => (s === null ? s : { ...s, ...change }));
@@ -121,10 +133,10 @@ export default function ValiditySettingsPage() {
   /** Steps are always shown in time order: the most days before the anniversary first, the latest after it last. */
   const sortRows = () => setRows((r) => (r === null ? r : sortedSteps(r)));
   const patchRow = (key: string, change: Partial<ValidityStep>) => setRows((r) => (r === null ? r : r.map((x) => (x.key === key ? { ...x, ...change } : x))));
-  const editedRow = rows?.find((r) => r.key === editing);
-  const previewRow = rows?.find((r) => r.enabled) ?? rows?.[0];
+  const patchTemplate = (kind: TemplateKind, change: Partial<Pick<ValidityTemplate, 'subject' | 'bodyHtml'>>) =>
+    setTemplates((list) => (list === null ? list : list.map((x) => (x.kind === kind ? { ...x, ...change } : x))));
 
-  const body = settings !== null && rows !== null ? (
+  const body = settings !== null && rows !== null && templates !== null ? (
     <Stack spacing={3}>
       {tried && problems.any ? <Alert severity="warning">Než půjde uložit, opravte označená místa.</Alert> : null}
       {save.error != null ? <Alert severity="error">{errorText(save.error, t)}</Alert> : null}
@@ -153,7 +165,7 @@ export default function ValiditySettingsPage() {
             value={settings.testEmail ?? ''}
             onChange={(e) => patch({ testEmail: e.target.value })}
             error={err('testEmail') !== undefined}
-            helperText={err('testEmail') ?? 'Sem odejde „Poslat zkušební e-mail“ z úpravy textu.'}
+            helperText={err('testEmail') ?? 'Sem odejde „Poslat zkušební e-mail“ z části E-maily.'}
             sx={{ maxWidth: 480 }}
           />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
@@ -202,7 +214,7 @@ export default function ValiditySettingsPage() {
       <SettingsBoard
         id="validity-steps"
         title="Připomínky"
-        hint="Kolik e-mailů a kdy, podle konce platnosti prohlídky"
+        hint="Kolik e-mailů a kdy. Text každé připomínky je ten z části E-maily podle toho, zda jde před koncem platnosti, v den, nebo po něm."
         count={rows.length}
         controls={(
           <Button startIcon={<Add />} variant="outlined" disabled={rows.length >= MAX_STEPS} onClick={() => setRows(sortedSteps([...rows, { ...newStep(rows.map((r) => r.offsetDays)), key: `new-${(counter.current += 1)}` }]))} sx={TARGET_SX}>
@@ -218,11 +230,11 @@ export default function ValiditySettingsPage() {
               <Box
                 key={row.key}
                 data-testid="step-row"
-                sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.3fr) 110px 190px auto auto' }, alignItems: 'center' }}
+                sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.3fr) 110px 210px auto auto' }, alignItems: 'center' }}
               >
                 <Box sx={{ minWidth: 0 }}>
                   <Typography sx={{ fontWeight: 650 }}>{offsetText(row.offsetDays)}</Typography>
-                  <Typography noWrap sx={{ ...MUTED_SX, fontSize: 13.5 }}>{row.subject.replace(/\{\{[^}]*\}\}/g, '…')}</Typography>
+                  <Typography noWrap sx={{ ...MUTED_SX, fontSize: 13.5 }}>{`Pošle e-mail: ${KIND_LABEL[kindOf(row.offsetDays)]}`}</Typography>
                 </Box>
                 <DaysField
                   amount={amountOf(row.offsetDays)}
@@ -250,7 +262,6 @@ export default function ValiditySettingsPage() {
                   sx={{ minHeight: 44, m: 0 }}
                 />
                 <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-                  <Button variant="outlined" onClick={() => setEditing(row.key)} sx={TARGET_SX}>Upravit text</Button>
                   <IconButton
                     aria-label={`Odebrat připomínku ${offsetText(row.offsetDays)}`}
                     disabled={rows.length <= MIN_STEPS}
@@ -266,8 +277,18 @@ export default function ValiditySettingsPage() {
         </Stack>
       </SettingsBoard>
 
-      <SettingsBoard id="validity-look" title="Vzhled e-mailu" hint="Barvy, logo a texty kolem. Náhled se mění hned.">
-        <LookEditor look={settings.look} original={loadedSettings?.look ?? settings.look} onChange={patchLook} step={previewRow ? stripKey(previewRow) : undefined} errors={tried ? problems.fields : {}} />
+      <SettingsBoard id="validity-look" title="E-maily" hint="Tři texty – před koncem platnosti, v den konce a po konci – a jeden vzhled. Náhled ukazuje přesně ten vybraný.">
+        <EmailDesigner
+          templates={templates}
+          onTemplate={patchTemplate}
+          placeholders={placeholders}
+          look={settings.look}
+          originalLook={loadedSettings?.look ?? settings.look}
+          onLook={patchLook}
+          offsets={rows.filter((r) => r.enabled).map((r) => r.offsetDays)}
+          errors={tried ? problems.fields : {}}
+          onToast={setToast}
+        />
       </SettingsBoard>
 
       <SettingsBoard id="validity-booking" title="Objednání" hint="Kam vede tlačítko „Objednat se“">
@@ -304,7 +325,7 @@ export default function ValiditySettingsPage() {
       aside={false}
       loading={waiting}
       error={failed ? 'Nastavení se nepodařilo načíst.' : undefined}
-      onRetry={() => { void settingsQuery.refetch(); void stepsQuery.refetch(); }}
+      onRetry={() => { queries.forEach((q) => { void q.refetch(); }); }}
       save={notDeployed ? undefined : { dirty, saving: save.isPending, onSave, onDiscard }}
     >
       <ValidityTabs />
@@ -316,7 +337,7 @@ export default function ValiditySettingsPage() {
         <Dialog open onClose={() => setConfirmOn(false)} aria-labelledby="validity-on-title" fullWidth maxWidth="xs">
           <DialogTitle id="validity-on-title">Zapnout automatické odesílání?</DialogTitle>
           <DialogContent>
-            <DialogContentText>Po uložení začnou klientům odcházet skutečné e-maily podle plánu. Nejdřív si můžete poslat zkušební e-mail z úpravy textu.</DialogContentText>
+            <DialogContentText>Po uložení začnou klientům odcházet skutečné e-maily podle plánu. Nejdřív si můžete poslat zkušební e-mail z části E-maily.</DialogContentText>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <Button onClick={() => setConfirmOn(false)} sx={TARGET_SX}>Ještě ne</Button>
@@ -325,17 +346,6 @@ export default function ValiditySettingsPage() {
         </Dialog>
       ) : null}
 
-      {editedRow !== undefined && settings !== null ? (
-        <StepEditorDialog
-          key={editedRow.key}
-          step={stripKey(editedRow)}
-          placeholders={placeholders}
-          look={settings.look}
-          onClose={() => setEditing(null)}
-          onApply={(subject, bodyHtml) => { patchRow(editedRow.key, { subject, bodyHtml }); setEditing(null); }}
-          onToast={setToast}
-        />
-      ) : null}
 
       <Snackbar
         open={toast !== null}

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import ValiditySettingsPage from './ValiditySettingsPage';
-import { mock, SETTINGS, STEPS } from '../../validity/testSupport';
+import { mock, SETTINGS, STEPS, TEMPLATES } from '../../validity/testSupport';
 import { setViewport, VIEWPORTS } from '../../../test/viewport';
 
 vi.mock('../../../api/client', async () => (await import('../../validity/testSupport')).mockedClientModule());
@@ -29,8 +29,8 @@ beforeEach(() => {
   localStorage.setItem('permissions', JSON.stringify(['patients.view', 'communication.manage']));
   setViewport(VIEWPORTS.desktop);
   mock.serve({
-    get: { [`${U}/settings`]: SETTINGS, [`${U}/steps`]: STEPS },
-    put: { [`${U}/settings`]: (() => SETTINGS), [`${U}/steps`]: (() => STEPS) },
+    get: { [`${U}/settings`]: SETTINGS, [`${U}/steps`]: STEPS, [`${U}/templates`]: TEMPLATES },
+    put: { [`${U}/settings`]: (() => SETTINGS), [`${U}/steps`]: (() => STEPS), [`${U}/templates`]: (() => TEMPLATES) },
     post: { [`${U}/preview`]: { subject: 'Náhled předmět', html: '<p>náhled</p>' }, [`${U}/steps/test-send`]: { sentTo: 'zz.test@example.invalid' } },
   });
 });
@@ -41,11 +41,14 @@ describe('Platnost prohlídek - nastavení', () => {
   it('shows the five boards with the steps worded in plain Czech and nothing technical', async () => {
     renderPage();
     expect(await screen.findByText('Odesílání')).toBeInTheDocument();
-    for (const title of ['Platnost', 'Připomínky', 'Vzhled e-mailu', 'Objednání']) expect(screen.getByRole('region', { name: title })).toBeInTheDocument();
+    for (const title of ['Platnost', 'Připomínky', 'E-maily', 'Objednání']) expect(screen.getByRole('region', { name: title })).toBeInTheDocument();
     const rows = screen.getAllByTestId('step-row');
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText('30 dní před koncem platnosti')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('14 dní po konci platnosti')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('Pošle e-mail: Před koncem platnosti')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Pošle e-mail: Po konci platnosti')).toBeInTheDocument();
+    expect(within(rows[0]!).queryByRole('button', { name: 'Upravit text' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/\{\{|<p>/);
     expect(screen.getByRole('radio', { name: 'Naše online objednávání' })).toBeChecked();
     expect(saveButton()).toBeDisabled();
@@ -62,11 +65,12 @@ describe('Platnost prohlídek - nastavení', () => {
 
     fireEvent.change(screen.getByLabelText('Nejvíc e-mailů za den'), { target: { value: '250' } });
     await userEvent.click(saveButton());
-    await waitFor(() => expect(mock.put).toHaveBeenCalledTimes(2));
-    // Steps are saved before the settings, so sending is never switched on with texts the server refused.
-    expect(mock.put.mock.calls[0]?.[0]).toBe(`${U}/steps`);
-    expect((body(mock.put.mock.calls[0]).items as unknown[])).toHaveLength(2);
-    expect(body(mock.put.mock.calls[1])).toMatchObject({ dailyLimit: 250, enabled: false });
+    await waitFor(() => expect(mock.put).toHaveBeenCalledTimes(3));
+    // Texts and steps are saved before the settings, so sending is never switched on with texts the server refused.
+    expect(mock.put.mock.calls.map((c) => c[0])).toEqual([`${U}/templates`, `${U}/steps`, `${U}/settings`]);
+    // Each step carries the text of its kind.
+    expect(body(mock.put.mock.calls[1]).items).toMatchObject([{ id: 's1', subject: 'Končí {{prohlidka.kdy}}' }, { id: 's2', subject: 'Skončila' }]);
+    expect(body(mock.put.mock.calls[2])).toMatchObject({ dailyLimit: 250, enabled: false });
     expect(await screen.findByText('Nastavení uloženo.')).toBeInTheDocument();
   });
 
@@ -83,10 +87,10 @@ describe('Platnost prohlídek - nastavení', () => {
     dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Zapnout' }));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Automatické odesílání' })).toBeChecked());
-    mock.put.mockImplementation((url: string, sent: unknown) => Promise.resolve({ data: url.endsWith('/settings') ? sent : STEPS }));
+    mock.put.mockImplementation((url: string, sent: unknown) => Promise.resolve({ data: url.endsWith('/settings') ? sent : url.endsWith('/templates') ? TEMPLATES : STEPS }));
     await userEvent.click(saveButton());
     await waitFor(() => expect(body(settingsPut())).toMatchObject({ enabled: true }));
-    await waitFor(() => expect(mock.put).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mock.put).toHaveBeenCalledTimes(3));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('switch', { name: 'Automatické odesílání' }));
@@ -189,20 +193,22 @@ describe('Platnost prohlídek - nastavení', () => {
   const openTextWithPhone = async () => {
     clinic.mockResolvedValue({ name: 'ZZ test klinika', email: 'zz@example.invalid', phone: '', address: '', bookingEnabled: true });
     mock.serve({
-      get: { [`${U}/settings`]: SETTINGS, [`${U}/steps`]: { ...STEPS, items: [{ ...STEPS.items[0]!, bodyHtml: '<p>Volejte {{klinika.telefon}}</p>' }, STEPS.items[1]!] } },
+      get: {
+        [`${U}/settings`]: SETTINGS, [`${U}/steps`]: STEPS,
+        [`${U}/templates`]: { ...TEMPLATES, items: [{ ...TEMPLATES.items[0]!, bodyHtml: '<p>Volejte {{klinika.telefon}}</p>' }, TEMPLATES.items[1]!, TEMPLATES.items[2]!] },
+      },
       post: { [`${U}/preview`]: { subject: 'Náhled', html: '<p>náhled</p>' } },
       put: { '/api/settings/bulk': {} },
     });
     renderPage();
     await screen.findByText('Odesílání');
-    await userEvent.click(within(screen.getAllByTestId('step-row')[0]!).getByRole('button', { name: 'Upravit text' }));
     return screen.findByTestId('clinic-data-missing');
   };
 
   it('shows a missing clinic phone red in the preview and lets an administrator fill it on the spot', async () => {
     localStorage.setItem('permissions', JSON.stringify(['patients.view', 'communication.manage', 'settings.clinic.manage']));
     const list = await openTextWithPhone();
-    await waitFor(() => expect(mock.post.mock.calls.some(([url, body]) => url === `${U}/preview` && JSON.stringify(body).includes('data-missing=\\"phone\\"'))).toBe(true));
+    await waitFor(() => expect(mock.post.mock.calls.some(([url, body]) => url === `${U}/preview` && JSON.stringify(body).includes('data-missing=\\"phone\\"'))).toBe(true), { timeout: 4000 });
     await userEvent.click(within(list).getByRole('button', { name: /Telefon ordinace není nastavený/ }));
     const fill = await screen.findByRole('dialog', { name: 'Doplnit údaje ordinace' });
     await userEvent.type(within(fill).getByLabelText('Telefon ordinace'), '+420 111 222 333');
@@ -217,32 +223,24 @@ describe('Platnost prohlídek - nastavení', () => {
     expect(within(list).queryByRole('button')).toBeNull();
   });
 
-  it('opens the text editor with chips, a live preview and a test e-mail, and hands the text back on Hotovo', async () => {
+  it('switches between the three texts, previews exactly the chosen one, and sends a test of it', async () => {
     renderPage();
     await screen.findByText('Odesílání');
-    await userEvent.click(within(screen.getAllByTestId('step-row')[0]!).getByRole('button', { name: 'Upravit text' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: 'Oslovení' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Jméno' })).toBeInTheDocument();
-    expect(await within(dialog).findByText('Náhled předmět', { exact: false }, { timeout: 4000 })).toBeInTheDocument();
-    expect(dialog.textContent).not.toMatch(/\{\{/);
+    expect(screen.getByRole('button', { name: 'Oslovení' })).toBeInTheDocument();
+    expect(screen.getByTestId('kind-users')).toHaveTextContent('30 dní před koncem platnosti');
+    await waitFor(() => expect(mock.post).toHaveBeenCalledWith(`${U}/preview`, expect.objectContaining({ step: expect.objectContaining({ offsetDays: -30, subject: 'Končí {{prohlidka.kdy}}' }) })), { timeout: 4000 });
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Poslat zkušební e-mail' }));
-    await waitFor(() => expect(mock.post).toHaveBeenCalledWith(`${U}/steps/test-send`, expect.objectContaining({ step: expect.objectContaining({ id: 's1' }) })));
+    await userEvent.click(screen.getByRole('button', { name: 'Po konci platnosti' }));
+    expect(screen.getByTestId('kind-users')).toHaveTextContent('14 dní po konci platnosti');
+    await waitFor(() => expect(mock.post).toHaveBeenCalledWith(`${U}/preview`, expect.objectContaining({ step: expect.objectContaining({ offsetDays: 14, subject: 'Skončila' }) })), { timeout: 4000 });
+    expect(screen.getByText('Takhle přijde e-mail „Po konci platnosti“')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'V den konce platnosti' }));
+    expect(screen.getByTestId('kind-users')).toHaveTextContent('žádná připomínka');
+    await userEvent.click(screen.getByRole('button', { name: 'Poslat zkušební e-mail' }));
+    await waitFor(() => expect(mock.post).toHaveBeenCalledWith(`${U}/steps/test-send`, expect.objectContaining({ step: expect.objectContaining({ offsetDays: 0, subject: 'Dnes končí' }) })));
     expect(await screen.findByText('Zkušební e-mail odeslán na zz.test@example.invalid.')).toBeInTheDocument();
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hotovo' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  it('Zrušit in the text editor leaves the page unchanged', async () => {
-    renderPage();
-    await screen.findByText('Odesílání');
-    await userEvent.click(within(screen.getAllByTestId('step-row')[0]!).getByRole('button', { name: 'Upravit text' }));
-    const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Zrušit' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(saveButton()).toBeDisabled();
+    expect(document.body.textContent).not.toMatch(/\{\{/);
   });
 
   it('is one calm notice when the server does not know the module', async () => {
@@ -253,7 +251,7 @@ describe('Platnost prohlídek - nastavení', () => {
   });
 
   it('offers a retry when loading fails for another reason', async () => {
-    mock.serve({ get: { [`${U}/settings`]: new Error('x'), [`${U}/steps`]: STEPS } });
+    mock.serve({ get: { [`${U}/settings`]: new Error('x'), [`${U}/steps`]: STEPS, [`${U}/templates`]: TEMPLATES } });
     renderPage();
     expect(await screen.findByText('Nastavení se nepodařilo načíst.')).toBeInTheDocument();
   });
