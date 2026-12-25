@@ -92,7 +92,13 @@ export interface KindDesign {
   design: MotifId;
   designs: Record<MotifId, MotifState>;
   logo: string | null;
+  /** Height of the logo in the header, px (default LOGO_H). Same in all kinds, like the logo. */
+  logoH?: number;
+  /** Whether the clinic's name is written next to an uploaded logo (default: not, the logo usually holds it). */
+  logoName?: LogoName;
 }
+export type LogoName = 'hide' | 'beside' | 'below';
+export const LOGO_H = 40;
 export type DesignDoc = Record<KindId, KindDesign>;
 
 /* ── placeholders ── */

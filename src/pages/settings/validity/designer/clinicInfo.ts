@@ -4,6 +4,7 @@
  * table and the map link are baked from the clinic's own details.
  */
 import type { PublicClinic } from '../../../../api/clinicSettings';
+import { missingText } from '../clinicGaps';
 
 export interface ClinicInfo {
   name: string;
@@ -83,11 +84,11 @@ export function sampleData(gender: Gender, offset: number, clinic: ClinicInfo): 
     'prohlidka.dni': offset === 0 ? 'dnes' : `${n} ${dny}`,
     'prohlidka.kdy': kdy,
     'klinika.nazev': clinic.name,
-    'klinika.telefon': clinic.phone === '' ? '[Telefon ordinace není nastavený]' : clinic.phone,
-    'klinika.email': clinic.email === '' ? '[E-mail ordinace není nastavený]' : clinic.email,
-    'klinika.mesto': clinic.city,
-    'klinika.adresa': clinic.address,
-    'klinika.hodiny': clinic.hoursText,
-    'klinika.parkovani': clinic.parking,
+    'klinika.telefon': clinic.phone === '' ? missingText('phone') : clinic.phone,
+    'klinika.email': clinic.email === '' ? missingText('email') : clinic.email,
+    'klinika.mesto': clinic.city === '' ? missingText('city') : clinic.city,
+    'klinika.adresa': clinic.address === '' ? missingText('address') : clinic.address,
+    'klinika.hodiny': clinic.hoursText === '' ? missingText('hours') : clinic.hoursText,
+    'klinika.parkovani': clinic.parking === '' ? missingText('parking') : clinic.parking,
   };
 }

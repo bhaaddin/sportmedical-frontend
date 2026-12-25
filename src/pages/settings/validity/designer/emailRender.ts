@@ -8,7 +8,7 @@
  * come from the owner-approved prototype (Platnost/prototyp/zdroj/editor.template.html) and are kept as they are.
  */
 import { hexA, lum, mixHex } from './colorMath';
-import { MOTIFS, answersSwapped, plainText } from './designModel';
+import { LOGO_H, MOTIFS, answersSwapped, plainText } from './designModel';
 import type { ButtonOpts, IconStyle, KindDesign, KindId, SectionState, ShadowId } from './designModel';
 import { FONT_FACES } from './fontFaces';
 
@@ -266,7 +266,18 @@ export function renderEmail(input: RenderInput): RenderResult {
       const src = icon('lightning', col.accent, 'duo');
       return src ? `<img src="${src}" width="22" height="22" alt="" style="display:inline-block;width:22px;height:22px;border:0;vertical-align:-4px;margin-right:6px">` : '';
     })()}${nameOut}</span>`;
-  const logo = kd.logo ? `<img src="${photoUrl(kd.logo)}" alt="${nameOut}" height="40" style="display:${id === 'motiv4' ? 'inline-block' : 'block'};height:40px;width:auto;border:0">` : logoTxt;
+  const lh = Math.max(16, Math.min(160, Math.round(kd.logoH ?? LOGO_H)));
+  const lImg = (block: boolean) => `<img src="${photoUrl(kd.logo ?? '')}" alt="${nameOut}" height="${lh}" style="display:${block ? 'block' : 'inline-block'};height:${lh}px;width:auto;${block ? 'max-width:100%;' : ''}border:0">`;
+  /* The bare name in the motif's type, without the lightning mark: it stands beside or below a real logo. */
+  const nameTxt = (size: number) => `<span class="f-header" style="font:${id === 'motiv4' ? `600 ${size - 3}px/1.15 ${H};letter-spacing:4px;text-transform:uppercase` : id === 'motiv2' ? `600 ${size + 1}px/1.15 ${H}` : `800 ${size}px/1.15 ${H};letter-spacing:-.4px`};color:${hfg}">${nameOut}</span>`;
+  const nameSize = Math.max(15, Math.min(26, Math.round(lh * 0.48)));
+  const how = kd.logoName ?? 'hide';
+  const logo = !kd.logo ? logoTxt
+    : how === 'beside'
+      ? `<table role="presentation" cellpadding="0" cellspacing="0"${id === 'motiv4' ? ' align="center" style="margin:0 auto"' : ''}><tr><td style="vertical-align:middle;padding-right:12px">${lImg(false)}</td><td style="vertical-align:middle">${nameTxt(nameSize)}</td></tr></table>`
+      : how === 'below'
+        ? `${lImg(id !== 'motiv4')}<div style="margin-top:8px">${nameTxt(nameSize)}</div>`
+        : lImg(id !== 'motiv4');
   if (id === 'motiv4') {
     r.push(sec('header', `<div class="px" style="padding:44px 48px 0;text-align:center">${logo}<div ${mu('header')};font:500 11px ${B};letter-spacing:2.6px;text-transform:uppercase;margin-top:12px">${F('header', 'place')}</div>
       <div class="hl" style="width:56px;border-top:1px solid ${col.accent};margin:26px auto 0;line-height:0;font-size:0">&nbsp;</div></div>`));

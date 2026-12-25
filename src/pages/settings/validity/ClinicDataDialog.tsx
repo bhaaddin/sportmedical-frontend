@@ -7,7 +7,7 @@ import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { saveSettings } from '../../../api/clinicSettings';
+import { OPENING_HOURS_MAX_LENGTH, saveSettings } from '../../../api/clinicSettings';
 import { errorText } from '../../../components/booking/errorText';
 import { useIsPhone } from '../../../layout/useDevice';
 import { TARGET_SX } from '../../../ui/shelf';
@@ -15,6 +15,13 @@ import { CLINIC_FIELDS } from './clinicGaps';
 import type { ClinicField } from './clinicGaps';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const PLACEHOLDER: Partial<Record<ClinicField, string>> = {
+  address: 'Ulice 12, 140 00 Praha 4',
+  city: 'Praha 4 · Michle',
+  hours: 'Po–Pá 8:00–18:00 · So 8:00–12:00',
+  parking: 'Parkování v garážích · metro C 5 minut pěšky',
+};
 
 export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicField[]; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
@@ -24,12 +31,15 @@ export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicF
   const [values, setValues] = useState<Record<string, string>>({});
   const value = (field: ClinicField) => values[field] ?? '';
   const emailBad = fields.includes('email') && value('email').trim() !== '' && !EMAIL.test(value('email').trim());
-  const ready = shown.every((f) => value(f.field).trim() !== '') && !emailBad;
+  /* Whatever is filled is saved; an empty field stays missing and is still listed afterwards. */
+  const filled = shown.filter((f) => value(f.field).trim() !== '');
+  const ready = filled.length > 0 && !emailBad;
 
   const save = useMutation({
-    mutationFn: () => saveSettings(Object.fromEntries(shown.map((f) => [f.settingKey, value(f.field).trim()]))),
+    mutationFn: () => saveSettings(Object.fromEntries(filled.map((f) => [f.settingKey, value(f.field).trim()]))),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['public-clinic'] });
+      await queryClient.invalidateQueries({ queryKey: ['validity', 'clinic-extra'] });
       onSaved();
     },
   });
@@ -47,6 +57,8 @@ export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicF
               value={value(f.field)}
               onChange={(e) => setValues((v) => ({ ...v, [f.field]: e.target.value }))}
               type={f.field === 'email' ? 'email' : f.field === 'phone' ? 'tel' : 'text'}
+              placeholder={PLACEHOLDER[f.field]}
+              slotProps={f.field === 'hours' ? { htmlInput: { maxLength: OPENING_HOURS_MAX_LENGTH } } : undefined}
               error={f.field === 'email' && emailBad}
               helperText={f.field === 'email' && emailBad ? 'Zadejte celý e-mail, např. info@ordinace.cz' : ' '}
               autoFocus={f === shown[0]}

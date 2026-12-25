@@ -17,16 +17,17 @@ import { useIsDesktop } from '../../../../layout/useDevice';
 import { MUTED_SX, TARGET_SX } from '../../../../ui/shelf';
 import { ClinicDataDialog } from '../ClinicDataDialog';
 import { LogoPickerDialog } from '../../../../components/brand/LogoPickerDialog';
-import { CLINIC_FIELDS, missingClinicFields } from '../clinicGaps';
+import { CLINIC_FIELDS, missingClinicFields, missingText } from '../clinicGaps';
 import type { ClinicField } from '../clinicGaps';
 import { createBrowserImages, readImageFile } from './browserImages';
 import { clinicInfoOf, mapsUrlOf, sampleData } from './clinicInfo';
 import type { ClinicExtra, Gender } from './clinicInfo';
-import { ColorField, Disclosure, Group, Hint, RichField, Seg, Swatch } from './controls';
+import { ColorField, Disclosure, Group, Hint, RangeRow, RichField, Seg, Swatch } from './controls';
 import {
   ICON_STYLES, KIND_ABOUT, KIND_DAYS, KIND_IDS, KIND_TAB, MOTIFS, copyLookToAll, freshKind,
 } from './designModel';
-import type { DesignDoc, IconStyle, KindId, MotifId, MotifState } from './designModel';
+import type { DesignDoc, IconStyle, KindDesign, KindId, MotifId, MotifState } from './designModel';
+import { LOGO_H } from './designModel';
 import { buildTemplate, planOffsetsOf } from './emailBuild';
 import { renderEmail } from './emailRender';
 import { SectionBody } from './sectionPanels';
@@ -90,7 +91,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
     void tick; // a finished picture asks for a new drawing
     const planOffsets = offsetsKey === '' ? [-30, -7, 14] : offsetsKey.split(',').map(Number);
     return renderEmail({
-      kind, design: kd, mode: 'preview', data: sampleData(gender, now, info), clinicName: info.name, hours: info.hours, mapsUrl: mapsUrlOf(info.address),
+      kind, design: kd, mode: 'preview', data: sampleData(gender, now, info), clinicName: info.name, hours: info.hours.length > 0 ? info.hours : [[missingText('hours'), '']], mapsUrl: mapsUrlOf(info.address),
       origin: window.location.origin, images, planOffsets, nowOffset: now, dark: darkMode, outline,
     });
   }, [kind, kd, gender, now, info, images, offsetsKey, darkMode, outline, tick]);
@@ -142,11 +143,31 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
     readImageFile(file, job.maxSide, job.type).then(job.done).catch(() => onToast('Obrázek se nepodařilo načíst.'));
   };
   const [logoPicker, setLogoPicker] = useState(false);
-  const setLogo = (logo: string | null) => {
+  const setLogo = (logo: string | null) => setLogoOpts({ logo });
+  /** Logo, its size and the name beside it are one choice for all four e-mails. */
+  const setLogoOpts = (opts: Partial<Pick<KindDesign, 'logo' | 'logoH' | 'logoName'>>) => {
     const next = structuredClone(doc);
-    for (const k of KIND_IDS) next[k].logo = logo;
+    for (const k of KIND_IDS) Object.assign(next[k], opts);
     onDoc(next);
   };
+  const logoGroup = (
+    <Group title="Logo">
+      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button variant="outlined" onClick={() => setLogoPicker(true)} sx={TARGET_SX}>Vybrat z knihovny</Button>
+        <Button variant="text" onClick={() => pickImage(400, 'image/png', (url) => setLogo(url))} sx={TARGET_SX}>{kd.logo ? 'Nahrát jiné' : 'Nahrát logo'}</Button>
+        {kd.logo ? <Button onClick={() => setLogo(null)} sx={TARGET_SX}>Odstranit</Button> : null}
+      </Box>
+      {kd.logo ? (
+        <>
+          <RangeRow label="Velikost" value={kd.logoH ?? LOGO_H} min={20} max={120} onChange={(n) => setLogoOpts({ logoH: n })} onReset={() => setLogoOpts({ logoH: LOGO_H })} resetLabel="Původní velikost" />
+          <Seg label="Název ordinace" items={[['hide', 'Jen logo'], ['beside', 'Název vedle'], ['below', 'Název pod']] as const} value={kd.logoName ?? 'hide'} onPick={(v) => setLogoOpts({ logoName: v })} />
+          <Hint>Název ordinace se bere z Údajů ordinace. Když ho logo už obsahuje, nechte „Jen logo“.</Hint>
+        </>
+      ) : <Hint>Bez loga se ukáže název ordinace (z Údajů ordinace) písmem motivu.</Hint>}
+      <Hint>Logo platí pro všechny motivy i všechny čtyři e-maily. Knihovnu log spravujete v Údajích ordinace.</Hint>
+      <LogoPickerDialog open={logoPicker} onClose={() => setLogoPicker(false)} onPick={(url) => setLogo(url)} />
+    </Group>
+  );
 
   const ctx: PanelCtx = { kind, kd, motif, edit, fontBase: result.fontBase, btnDef: result.btnDef, pickImage };
 
@@ -164,7 +185,10 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
     onSuccess: (r) => onToast(`Zkušební e-mail odeslán na ${r.sentTo}.`),
   });
 
-  const missing = missingClinicFields(JSON.stringify(motif.sections) + motif.subject, clinic);
+  /* Only what the e-mail shows counts; the footer's hours block uses the opening hours without a chip. */
+  const shownSections = Object.fromEntries(Object.entries(motif.sections).filter(([, sec]) => sec.show !== false));
+  const usesHours = motif.sections.footer !== undefined && motif.sections.footer.show !== false;
+  const missing = missingClinicFields(JSON.stringify(shownSections) + motif.subject + (usesHours ? '{{klinika.hodiny}}' : ''), clinic, info);
   const fillClinic = () => { if (mayFill) setFilling(missing); };
 
   const sectionKeys = MOTIFS[kd.design].sections.filter((s) => s.key !== 'button');
@@ -210,17 +234,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
         </Group>
       </Disclosure>
 
-      <Disclosure id="g-brand" open={open === 'g-brand'} onToggle={() => setOpen(open === 'g-brand' ? '' : 'g-brand')} head={<><Swatch color={motif.colors.paper} />Logo, barvy a ikonky celého e-mailu</>}>
-        <Group title="Logo">
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Button variant="outlined" onClick={() => setLogoPicker(true)} sx={TARGET_SX}>Vybrat z knihovny</Button>
-            <Button variant="text" onClick={() => pickImage(400, 'image/png', (url) => setLogo(url))} sx={TARGET_SX}>{kd.logo ? 'Nahrát jiné' : 'Nahrát logo'}</Button>
-            {kd.logo ? <Box component="img" src={kd.logo} alt="Logo" sx={{ height: 32, bgcolor: '#ffffff', borderRadius: 1, p: '3px' }} /> : <Typography variant="body2" sx={MUTED_SX}>Bez loga se ukáže název ordinace písmem motivu.</Typography>}
-            {kd.logo ? <Button onClick={() => setLogo(null)} sx={TARGET_SX}>Odstranit</Button> : null}
-          </Box>
-          <Hint>Logo platí pro všechny motivy i všechny čtyři e-maily. Knihovnu log spravujete v Údajích ordinace.</Hint>
-          <LogoPickerDialog open={logoPicker} onClose={() => setLogoPicker(false)} onPick={(url) => setLogo(url)} />
-        </Group>
+      <Disclosure id="g-brand" open={open === 'g-brand'} onToggle={() => setOpen(open === 'g-brand' ? '' : 'g-brand')} head={<><Swatch color={motif.colors.paper} />Barvy a ikonky celého e-mailu</>}>
         <Group title="Základní barvy">
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <ColorField label="Okolí" value={motif.colors.page} onChange={(v) => edit((_, m) => { m.colors.page = v; })} />
@@ -262,6 +276,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
               />
             )}
           >
+            {s.key === 'header' ? logoGroup : null}
             <SectionBody ctx={ctx} secKey={s.key} />
           </Disclosure>
         );
@@ -354,7 +369,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
           <DialogContent><DialogContentText>Všechny vaše úpravy tohoto e-mailu se zahodí a vrátí se výchozí motivy a texty. Ostatní e-maily zůstanou.</DialogContentText></DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <Button onClick={() => setResetting(false)} sx={TARGET_SX}>Ponechat</Button>
-            <Button variant="contained" onClick={() => { onDoc({ ...doc, [kind]: freshKind(kind, doc[kind].logo) }); setResetting(false); }} sx={TARGET_SX}>Vrátit původní</Button>
+            <Button variant="contained" onClick={() => { onDoc({ ...doc, [kind]: { ...freshKind(kind, doc[kind].logo), logoH: doc[kind].logoH, logoName: doc[kind].logoName } }); setResetting(false); }} sx={TARGET_SX}>Vrátit původní</Button>
           </DialogActions>
         </Dialog>
       ) : null}
