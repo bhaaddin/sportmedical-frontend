@@ -16,6 +16,7 @@ import { errorText } from '../../../../components/booking/errorText';
 import { useIsDesktop } from '../../../../layout/useDevice';
 import { MUTED_SX, TARGET_SX } from '../../../../ui/shelf';
 import { ClinicDataDialog } from '../ClinicDataDialog';
+import { LogoPickerDialog } from '../../../../components/brand/LogoPickerDialog';
 import { CLINIC_FIELDS, missingClinicFields } from '../clinicGaps';
 import type { ClinicField } from '../clinicGaps';
 import { createBrowserImages, readImageFile } from './browserImages';
@@ -140,6 +141,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
     if (file === undefined || job === null) return;
     readImageFile(file, job.maxSide, job.type).then(job.done).catch(() => onToast('Obrázek se nepodařilo načíst.'));
   };
+  const [logoPicker, setLogoPicker] = useState(false);
   const setLogo = (logo: string | null) => {
     const next = structuredClone(doc);
     for (const k of KIND_IDS) next[k].logo = logo;
@@ -211,11 +213,13 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
       <Disclosure id="g-brand" open={open === 'g-brand'} onToggle={() => setOpen(open === 'g-brand' ? '' : 'g-brand')} head={<><Swatch color={motif.colors.paper} />Logo, barvy a ikonky celého e-mailu</>}>
         <Group title="Logo">
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Button variant="outlined" onClick={() => pickImage(400, 'image/png', (url) => setLogo(url))} sx={TARGET_SX}>{kd.logo ? 'Změnit logo' : 'Nahrát logo'}</Button>
+            <Button variant="outlined" onClick={() => setLogoPicker(true)} sx={TARGET_SX}>Vybrat z knihovny</Button>
+            <Button variant="text" onClick={() => pickImage(400, 'image/png', (url) => setLogo(url))} sx={TARGET_SX}>{kd.logo ? 'Nahrát jiné' : 'Nahrát logo'}</Button>
             {kd.logo ? <Box component="img" src={kd.logo} alt="Logo" sx={{ height: 32, bgcolor: '#ffffff', borderRadius: 1, p: '3px' }} /> : <Typography variant="body2" sx={MUTED_SX}>Bez loga se ukáže název ordinace písmem motivu.</Typography>}
             {kd.logo ? <Button onClick={() => setLogo(null)} sx={TARGET_SX}>Odstranit</Button> : null}
           </Box>
-          <Hint>Logo platí pro všechny motivy i všechny čtyři e-maily.</Hint>
+          <Hint>Logo platí pro všechny motivy i všechny čtyři e-maily. Knihovnu log spravujete v Údajích ordinace.</Hint>
+          <LogoPickerDialog open={logoPicker} onClose={() => setLogoPicker(false)} onPick={(url) => setLogo(url)} />
         </Group>
         <Group title="Základní barvy">
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>

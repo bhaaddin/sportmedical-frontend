@@ -30,6 +30,7 @@ vi.mock('../api/clinicSettings', () => ({
   OPENING_HOURS_MAX_LENGTH: 200,
 }));
 vi.mock('../components/CompanySettingsCard', () => ({ default: () => null }));
+vi.mock('../components/brand/LogoLibraryCard', () => ({ default: () => null }));
 
 const { default: Admin } = await import('./Admin');
 

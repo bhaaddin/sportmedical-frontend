@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { Email, ContactPhone, LocationOn } from '@mui/icons-material';
 import CompanySettingsCard from '../components/CompanySettingsCard';
+import LogoLibraryCard from '../components/brand/LogoLibraryCard';
 import { OPENING_HOURS_MAX_LENGTH, PUBLIC_CLINIC_KEYS, readSettings, saveSettings } from '../api/clinicSettings';
 import { normalizeBase, resetPublicSiteBase } from '../components/clubs/orders/absoluteLink';
 import { SettingsScreen } from './settings/SettingsFrame';
@@ -257,6 +258,11 @@ export default function Admin() {
           </Grid>
         </Grid>
       </SettingsBoard>
+      </Box>
+
+      {/* — Section: Logos — saved on their own, each change at once */}
+      <Box sx={{ mt: 3 }}>
+        <LogoLibraryCard />
       </Box>
 
       {/* — Section: Online booking — */}

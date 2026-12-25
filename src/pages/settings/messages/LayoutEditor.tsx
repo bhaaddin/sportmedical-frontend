@@ -13,6 +13,7 @@ import { errorText } from '../../../components/booking/errorText';
 import { HtmlPreview } from '../../../components/messages/HtmlPreview';
 import { TARGET_SX } from '../../../ui/shelf';
 import { isNotDeployed } from './messagesModel';
+import { LogoPickerDialog } from '../../../components/brand/LogoPickerDialog';
 
 const LAYOUT_KEY = ['email-templates', 'layout'] as const;
 const PREVIEW_DELAY_MS = 600;
@@ -22,6 +23,7 @@ export function LayoutEditor({ onToast }: { onToast: (text: string) => void }) {
   const queryClient = useQueryClient();
   const layoutQuery = useQuery({ queryKey: LAYOUT_KEY, queryFn: emailLayoutApi.get, retry: false });
   const [draft, setDraft] = useState<EmailLayout | null>(null);
+  const [logoPicker, setLogoPicker] = useState(false);
 
   useEffect(() => {
     if (layoutQuery.data && draft === null) setDraft(layoutQuery.data);
@@ -73,13 +75,17 @@ export function LayoutEditor({ onToast }: { onToast: (text: string) => void }) {
           onChange={(e) => set({ headerTagline: e.target.value })}
           fullWidth
         />
-        <TextField
-          label="Logo (odkaz na obrázek)"
-          placeholder="https://… (nepovinné)"
-          value={draft.logoUrl}
-          onChange={(e) => set({ logoUrl: e.target.value })}
-          fullWidth
-        />
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <TextField
+            label="Logo (odkaz na obrázek)"
+            placeholder="https://… (nepovinné)"
+            value={draft.logoUrl}
+            onChange={(e) => set({ logoUrl: e.target.value })}
+            sx={{ flex: '1 1 260px' }}
+          />
+          <Button variant="outlined" onClick={() => setLogoPicker(true)} sx={{ ...TARGET_SX, minHeight: 56 }}>Vybrat z knihovny</Button>
+        </Box>
+        <LogoPickerDialog open={logoPicker} onClose={() => setLogoPicker(false)} onPick={(url) => set({ logoUrl: url })} />
 
         <Typography sx={{ fontWeight: 700, pt: 1 }}>Patička</Typography>
         <FormControlLabel
