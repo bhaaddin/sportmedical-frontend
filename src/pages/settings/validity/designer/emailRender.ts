@@ -16,7 +16,8 @@ export interface ImageSource {
   /** A PNG data URL of the icon, or null while it is still being drawn (the caller renders again when ready). */
   icon: (name: string, color: string, style: IconStyle) => string | null;
   monogram: (text: string, bg: string, fg: string, font: string) => string;
-  map: (accent: string, dark: boolean, w: number, h: number, pinX: number, pinY: number) => string;
+  /** The clinic's map: the real one of `address` when it is ready, else a drawn illustration. */
+  map: (accent: string, dark: boolean, w: number, h: number, pinX: number, pinY: number, address?: string) => string;
 }
 
 export interface RenderInput {
@@ -32,6 +33,11 @@ export interface RenderInput {
   hours: ReadonlyArray<readonly [string, string]>;
   /** A Google Maps search address built from the clinic address. */
   mapsUrl: string;
+  /**
+   * The clinic's address. Empty: the e-mail leaves out the map, the address line and the Navigovat button (they would
+   * point nowhere). Left out (older callers, tests): treated as known.
+   */
+  address?: string;
   /** The web's address (photos and fonts are fetched from `${origin}/email/...`). */
   origin: string;
   images: ImageSource;
@@ -531,31 +537,38 @@ export function renderEmail(input: RenderInput): RenderResult {
   const addr = (k: string, size = 16): string => `<div style="font:600 ${size}px/1.5 ${B}">${smallIco(k, 'address', ac, 20)}${F(k, 'address')}</div>`;
   const park = (k: string): string => `<div ${mu(k)};font:400 13.5px/1.6 ${B};margin-top:12px">${smallIco(k, 'parking', ac, 18)}${F(k, 'parking')}</div>`;
   const mapAlt = preview ? esc(`Mapa – ${plainF('footer', 'address')}`) : 'Mapa – {{klinika.adresa}}';
+  /* Without an address there is nothing to show on a map or to navigate to: map, address line and button are left out. */
+  const hasAddr = input.address === undefined || input.address.trim() !== '';
+  const mapImg = (w: number, h: number, px: number, py: number, dk = !!input.dark): string => images.map(ac, dk, w, h, px, py, input.address);
+  const addrIf = (k: string, size?: number): string => (hasAddr ? addr(k, size) : '');
+  const navIf = (onDark: boolean, wrap: (b: string) => string): string => (hasAddr ? wrap(navBtn(onDark)) : '');
   let foot = '';
   if (fl === 1) {
-    foot = `<a href="${links.maps}"><img src="${images.map(ac, !!input.dark, 1360, 560, 0.5, 0.56)}" width="680" alt="${mapAlt}" style="display:block;width:100%;max-width:680px;height:auto;border:0"></a>
+    foot = `${hasAddr ? `<a href="${links.maps}"><img src="${mapImg(1360, 560, 0.5, 0.56)}" width="680" alt="${mapAlt}" style="display:block;width:100%;max-width:680px;height:auto;border:0"></a>` : ''}
       <div class="px" style="padding:40px 48px 44px">${title2('footer', false, 28)}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px"><tr>
-        <td class="stack" width="52%" valign="top" style="padding-right:28px">${addr('footer')}${park('footer')}<div style="margin-top:20px">${navBtn(false)}</div></td>
+        <td class="stack" width="52%" valign="top" style="padding-right:28px">${addrIf('footer')}${park('footer')}${navIf(false, (b) => `<div style="margin-top:20px">${b}</div>`)}</td>
         <td class="stack" width="48%" valign="top" style="padding-top:4px">${hoursBlock('footer', 16, S('footer').fg, '', 'margin-bottom:6px')}</td></tr></table>${legal()}</div>`;
   }
   if (fl === 2) {
-    const mp = images.map(ac, !!input.dark, 1360, 920, 0.74, 0.5);
+    const mp = hasAddr ? mapImg(1360, 920, 0.74, 0.5) : '';
     dark.push('.c-footer{box-shadow:0 18px 40px rgba(0,0,0,.45)!important}');
     const cardHtml = `<table role="presentation" class="stack c-footer" width="330" cellpadding="0" cellspacing="0" bgcolor="${fcard}" style="background-color:${fcard};border-radius:${Math.min(d.radius, 18)}px;box-shadow:0 18px 40px rgba(20,20,20,.18);border-collapse:separate"><tr><td style="padding:28px 28px 26px">
-      ${capsLabel('footer', F('footer', 'title'), `color:${ac};margin-bottom:12px`)}${addr('footer', 15)}
+      ${capsLabel('footer', F('footer', 'title'), `color:${ac};margin-bottom:12px`)}${addrIf('footer', 15)}
       <div style="margin-top:18px">${hoursBlock('footer', 15, S('footer').fg)}</div>${park('footer')}
-      <div style="margin-top:18px">${navBtn(false)}</div></td></tr></table>`;
-    foot = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="mapbg" background="${mp}" bgcolor="${fs.bg}" valign="middle" style="background-image:url('${mp}');background-size:cover;background-position:center;background-color:${fs.bg};padding:40px 40px">
-      ${vmlBg(mp, 460, fs.bg, cardHtml)}</td></tr></table><div class="px" style="padding:0 48px 44px">${legal()}</div>`;
+      ${navIf(false, (b) => `<div style="margin-top:18px">${b}</div>`)}</td></tr></table>`;
+    foot = hasAddr
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="mapbg" background="${mp}" bgcolor="${fs.bg}" valign="middle" style="background-image:url('${mp}');background-size:cover;background-position:center;background-color:${fs.bg};padding:40px 40px">
+      ${vmlBg(mp, 460, fs.bg, cardHtml)}</td></tr></table><div class="px" style="padding:0 48px 44px">${legal()}</div>`
+      : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${fs.bg}" valign="middle" style="background-color:${fs.bg};padding:40px 40px">${cardHtml}</td></tr></table><div class="px" style="padding:0 48px 44px">${legal()}</div>`;
   }
   if (fl === 3) {
     foot = `<div class="px" style="padding:52px 48px 44px">${title2('footer', false, 28)}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-footer" bgcolor="${fcard}" style="background-color:${fcard};border-radius:${Math.min(d.radius, 18)}px;margin-top:22px;border:1px solid ${line('footer')};border-collapse:separate"><tr>
-      <td class="stack" width="50%" valign="top" style="padding:10px"><a href="${links.maps}"><img src="${images.map(ac, !!input.dark, 600, 720, 0.5, 0.5)}" width="290" alt="Mapa" style="display:block;width:100%;max-width:290px;height:auto;border:0;border-radius:${Math.min(d.radius, 12)}px"></a></td>
-      <td class="stack" width="50%" valign="top" style="padding:22px 24px 22px 14px">${addr('footer', 15)}
+      ${hasAddr ? `<td class="stack" width="50%" valign="top" style="padding:10px"><a href="${links.maps}"><img src="${mapImg(600, 720, 0.5, 0.5)}" width="290" alt="Mapa" style="display:block;width:100%;max-width:290px;height:auto;border:0;border-radius:${Math.min(d.radius, 12)}px"></a></td>` : ''}
+      <td class="stack" width="${hasAddr ? '50%' : '100%'}" valign="top" style="padding:22px 24px 22px ${hasAddr ? '14px' : '24px'}">${addrIf('footer', 15)}
         <div style="margin-top:18px">${hoursBlock('footer', 15, S('footer').fg)}</div>${park('footer')}
-        <div style="margin-top:16px">${navBtn(false)}</div></td></tr></table>${legal()}</div>`;
+        ${navIf(false, (b) => `<div style="margin-top:16px">${b}</div>`)}</td></tr></table>${legal()}</div>`;
   }
   if (fl === 4) {
     const band = fs.band ?? '#10242e';
@@ -563,11 +576,11 @@ export function renderEmail(input: RenderInput): RenderResult {
     const wIco = (slot: string, w: number): string => smallIco('footer', slot, ac, w);
     foot = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${band}" style="background-color:${band};color:#ffffff"><div class="px" style="padding:60px 48px 44px;text-align:center">
       <div style="font:600 11px ${B};letter-spacing:2.6px;text-transform:uppercase;color:${ac}">${F('footer', 'title')}</div>
-      <div style="font:${serifHead ? `500 30px/1.3 ${H}` : `700 24px/1.35 ${H};letter-spacing:-.4px`};margin:14px auto 0;max-width:480px">${F('footer', 'address')}</div>
-      <div style="padding:30px 0 0"><a href="${links.maps}"><img src="${images.map(ac, true, 1120, 480, 0.5, 0.56)}" width="560" alt="Mapa" style="display:block;width:100%;max-width:560px;height:auto;border:0;margin:0 auto;border-radius:${Math.min(d.radius, 16)}px"></a></div>
+      ${hasAddr ? `<div style="font:${serifHead ? `500 30px/1.3 ${H}` : `700 24px/1.35 ${H};letter-spacing:-.4px`};margin:14px auto 0;max-width:480px">${F('footer', 'address')}</div>
+      <div style="padding:30px 0 0"><a href="${links.maps}"><img src="${mapImg(1120, 480, 0.5, 0.56, true)}" width="560" alt="Mapa" style="display:block;width:100%;max-width:560px;height:auto;border:0;margin:0 auto;border-radius:${Math.min(d.radius, 16)}px"></a></div>` : ''}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:30px;text-align:left"><tr>
         <td class="stack" width="50%" valign="top" style="padding:0 22px 0 0">${input.hours.length === 0 ? '' : `<div style="font:600 10.5px ${B};letter-spacing:2px;text-transform:uppercase;color:${soft};margin-bottom:4px">${wIco('hours', 15)}${F('footer', 'hoursTitle')}</div>${hoursTable('#ffffff', `color:${soft}`)}`}</td>
-        <td class="stack" width="50%" valign="top" style="padding:0 0 0 22px"><div style="font:400 13.5px/1.6 ${B};color:${soft}">${wIco('parking', 18)}${F('footer', 'parking')}</div><div style="margin-top:16px">${navBtn(true)}</div></td></tr></table>
+        <td class="stack" width="50%" valign="top" style="padding:0 0 0 22px"><div style="font:400 13.5px/1.6 ${B};color:${soft}">${wIco('parking', 18)}${F('footer', 'parking')}</div>${navIf(true, (b) => `<div style="margin-top:16px">${b}</div>`)}</td></tr></table>
       <div style="border-top:1px solid rgba(255,255,255,.14);margin:40px 0 18px;line-height:0;font-size:0">&nbsp;</div>
       <div style="font:400 12px/1.65 ${B};color:${soft}"><b style="color:#ffffff">${F('footer', 'company')}</b><br>${F('footer', 'legal')}<br><a href="${links.unsub}" style="color:${soft};text-decoration:underline">${F('footer', 'unsub')}</a></div></div></td></tr></table>`;
   }

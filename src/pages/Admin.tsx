@@ -15,6 +15,7 @@ import { OPENING_HOURS_MAX_LENGTH, PUBLIC_CLINIC_KEYS, readSettings, saveSetting
 import { normalizeBase, resetPublicSiteBase } from '../components/clubs/orders/absoluteLink';
 import { SettingsScreen } from './settings/SettingsFrame';
 import { SettingsBoard } from './settings/SettingsBoard';
+import { usePermission } from '../auth/usePermission';
 
 /* ─────────────────────────────────────────── */
 /*  TOGGLE COMPONENT                           */
@@ -62,6 +63,11 @@ export default function Admin() {
     enableBooking: true,
   });
 
+  /* The address as it was read: when a save changes it, the validity e-mails get the map of the new one. */
+  const [loadedAddress, setLoadedAddress] = useState<string | null>(null);
+  const [mapNote, setMapNote] = useState<{ severity: 'success' | 'warning' | 'info' | 'error'; text: string } | null>(null);
+  const mayRedrawEmails = usePermission('communication.manage');
+
   const updatePub = <K extends keyof typeof pub>(key: K, val: (typeof pub)[K]) =>
     setPub(p => ({ ...p, [key]: val }));
 
@@ -100,6 +106,7 @@ export default function Admin() {
           siteUrl: stored[PUBLIC_CLINIC_KEYS.siteUrl] ?? previous.siteUrl,
           enableBooking: (stored[PUBLIC_CLINIC_KEYS.bookingEnabled] ?? 'true') !== 'false',
         }));
+        setLoadedAddress(stored[PUBLIC_CLINIC_KEYS.address] ?? '');
         setLoaded(true);
       })
       .catch(() => {
@@ -146,6 +153,19 @@ export default function Admin() {
       resetPublicSiteBase();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
+      const address = pub.contactAddress.trim();
+      if (loadedAddress !== null && address.replace(/\s+/g, ' ') !== loadedAddress.trim().replace(/\s+/g, ' ')) {
+        setLoadedAddress(address);
+        if (mayRedrawEmails) {
+          setMapNote({ severity: 'info', text: 'Adresa se změnila – kreslím novou mapu do e-mailů o platnosti prohlídky…' });
+          try {
+            const { refreshEmailMap, mapOutcomeText } = await import('./settings/validity/refreshMap');
+            setMapNote(mapOutcomeText((await refreshEmailMap()).map));
+          } catch {
+            setMapNote({ severity: 'error', text: 'Adresa je uložená, ale e-maily o platnosti se nepodařilo překreslit s novou mapou. Stane se to samo při dalším otevření Nastavení → Platnost prohlídek.' });
+          }
+        }
+      }
     } catch {
       // Said out loud. The whole fault this replaces was a success message for
       // something that never happened.
@@ -272,6 +292,10 @@ export default function Admin() {
           label="Rezervace online" description="Klienti mohou rezervovat termíny online" />
       </SettingsBoard>
       </Box>
+
+      {mapNote !== null ? (
+        <Alert severity={mapNote.severity} onClose={() => setMapNote(null)} sx={{ mt: 3 }} data-testid="admin-map-note">{mapNote.text}</Alert>
+      ) : null}
 
       {/* Snackbar */}
       <Snackbar open={saved} autoHideDuration={3000} onClose={() => setSaved(false)}

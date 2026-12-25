@@ -23,7 +23,7 @@ import { isNotDeployed, NOT_DEPLOYED_TEXT, NOT_DEPLOYED_TITLE, offsetText } from
 import { SettingsBoard } from '../SettingsBoard';
 import { SettingsScreen } from '../SettingsFrame';
 import { CLINIC_EXTRA_KEYS, clinicExtraOf } from './designer/clinicInfo';
-import { fallbackBody, KIND_IDS, parseKind, serializeKind, subjectOf } from './designer/designModel';
+import { docFromTemplates, fallbackBody, KIND_IDS, serializeKind, subjectOf } from './designer/designModel';
 import type { DesignDoc } from './designer/designModel';
 import {
   amountOf, bookingChoice, directionOf, followUpOf, KIND_LABEL, kindOf, MAX_OFFSET, MAX_STEPS, MIN_STEPS, newStep, normalised, offsetFrom, sameJson, sortedSteps,
@@ -48,13 +48,6 @@ const asNumber = (text: string): number => (text.trim() === '' ? Number.NaN : Nu
 const shown = (n: number): string | number => (Number.isNaN(n) ? '' : n);
 const stripKey = ({ key: _key, ...step }: Row): ValidityStep => step;
 
-/** The designs of the four e-mails as the server holds them (a kind it has none for starts from the fresh design). */
-function docFromTemplates(items: readonly ValidityTemplate[]): DesignDoc {
-  const doc = Object.fromEntries(KIND_IDS.map((kind) => [kind, parseKind(kind, items.find((t) => t.kind === kind)?.designJson)])) as DesignDoc;
-  const logo = KIND_IDS.map((k) => doc[k].logo).find((l) => l !== null) ?? null;
-  for (const kind of KIND_IDS) doc[kind].logo = logo;
-  return doc;
-}
 const docJson = (doc: DesignDoc): string => KIND_IDS.map((k) => serializeKind(doc[k])).join('\n');
 /** The texts of the four designs, for the checks and for the steps' own copy of their kind's text. */
 const textsOf = (doc: DesignDoc): ValidityTemplate[] =>
@@ -109,6 +102,25 @@ export default function ValiditySettingsPage() {
   const extraQuery = useQuery({ queryKey: CLINIC_EXTRA_KEY, queryFn: readClinicExtra, retry: false, staleTime: 60_000 });
 
   const stepOffsets = useMemo(() => (rows ?? []).map((r) => r.offsetDays), [rows]);
+
+  /*
+   * Safety net for the map in the saved e-mails: when they were drawn for another address (it changed somewhere this
+   * page did not see) or the last try failed, they are drawn again once, in the background, for the current address.
+   */
+  const mapChecked = useRef(false);
+  const clinicAddress = clinicQuery.data?.address;
+  useEffect(() => {
+    if (mapChecked.current || loadedTemplates === undefined || clinicAddress === undefined) return;
+    if (!loadedTemplates.items.some((t) => (t.html ?? '') !== '')) return;
+    mapChecked.current = true;
+    void (async () => {
+      const { mapOutcomeText, needsRefresh, readEmailMapRecord, refreshEmailMap } = await import('./refreshMap');
+      if (!needsRefresh(await readEmailMapRecord().catch(() => null), clinicAddress)) return;
+      const outcome = await refreshEmailMap();
+      void queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY });
+      if (outcome.rebuilt) setToast(outcome.map.state === 'ok' ? 'Mapa v uložených e-mailech je obnovená pro aktuální adresu ordinace.' : mapOutcomeText(outcome.map).text);
+    })().catch(() => undefined);
+  }, [loadedTemplates, clinicAddress, queryClient]);
   const problems = useMemo(
     () => (settings !== null && rows !== null && doc !== null ? validate(settings, rows, textsOf(doc)) : { fields: {}, any: false }),
     [settings, rows, doc],

@@ -1,0 +1,105 @@
+/*
+ * When the clinic's address changes, the saved validity e-mails get the map of the new address.
+ *
+ * The e-mails carry their map as a picture (e-mail programs show nothing live), so a new address means drawing the
+ * saved designs again with the new map and saving them. This runs on its own after the address is saved in
+ * Údaje ordinace or in the designer's "doplnit", and once more when the validity settings are opened and the saved
+ * e-mails were made for another address (an address changed elsewhere). The drafts on screen are not touched: only
+ * what the server holds is drawn again.
+ *
+ * What happened is kept in the setting `pub.emailMap` ({ address, state, reason?, at }), so every screen can say why
+ * the e-mails show the drawn illustration instead of the real map.
+ */
+import { PUBLIC_CLINIC_KEYS, readSettings, saveSettings } from '../../../api/clinicSettings';
+import { validityApi } from '../../../api/validity';
+import { buildAllTemplates } from './designer/emailBuild';
+import { createBrowserImages } from './designer/browserImages';
+import { CLINIC_EXTRA_KEYS, clinicExtraOf, clinicInfoOf } from './designer/clinicInfo';
+import { docFromTemplates } from './designer/designModel';
+import { ensureMap, normAddress } from './designer/realMap';
+import type { MapState } from './designer/realMap';
+
+export const EMAIL_MAP_KEY = 'pub.emailMap';
+
+export interface EmailMapRecord {
+  address: string;
+  state: MapState['state'];
+  reason?: string;
+  at: string;
+}
+
+export const readEmailMapRecord = async (): Promise<EmailMapRecord | null> => {
+  const raw = (await readSettings([EMAIL_MAP_KEY]))[EMAIL_MAP_KEY];
+  if (raw === undefined || raw.trim() === '') return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<EmailMapRecord>;
+    return typeof parsed.address === 'string' && typeof parsed.state === 'string' ? (parsed as EmailMapRecord) : null;
+  } catch {
+    return null;
+  }
+};
+
+export interface RefreshOutcome {
+  /** False when no e-mail is designed yet: nothing to draw again (the designer uses the new map when it is saved). */
+  rebuilt: boolean;
+  map: MapState;
+}
+
+/** Whether the saved e-mails need drawing again for this address (another address, or the last try failed). */
+export function needsRefresh(record: EmailMapRecord | null, address: string): boolean {
+  if (record === null) return true;
+  return record.address !== normAddress(address) || record.state === 'failed' || record.state === 'loading';
+}
+
+/** Draws the saved e-mails again with the map of the clinic's current address and saves them. */
+export async function refreshEmailMap(): Promise<RefreshOutcome> {
+  // The stored settings, not the public card: the browser may still hold the card from before the address was saved.
+  const K = PUBLIC_CLINIC_KEYS;
+  const [stored, templates, steps] = await Promise.all([
+    readSettings([K.name, K.email, K.phone, K.address, K.openingHours, CLINIC_EXTRA_KEYS.city, CLINIC_EXTRA_KEYS.parking]),
+    validityApi.templates(),
+    validityApi.steps(),
+  ]);
+  const hours = (stored[K.openingHours] ?? '').trim();
+  const clinic = clinicInfoOf({
+    name: stored[K.name] ?? '', email: stored[K.email] ?? '', phone: stored[K.phone] ?? '', address: stored[K.address] ?? '', bookingEnabled: true,
+    ...(hours !== '' ? { openingHours: hours } : {}),
+  }, clinicExtraOf(stored));
+  const map = await ensureMap(clinic.address);
+  const record: EmailMapRecord = {
+    address: normAddress(clinic.address),
+    state: map.state,
+    ...(map.state === 'failed' ? { reason: map.reason } : {}),
+    at: new Date().toISOString(),
+  };
+  const designed = templates.items.some((t) => (t.designJson ?? '') !== '' && (t.html ?? '') !== '');
+  if (designed) {
+    const built = await buildAllTemplates({
+      doc: docFromTemplates(templates.items),
+      clinic,
+      stepOffsets: steps.items.map((s) => s.offsetDays),
+      origin: window.location.origin,
+      images: createBrowserImages(() => undefined),
+      upload: validityApi.uploadAsset,
+    });
+    await validityApi.saveTemplates(built);
+  }
+  await saveSettings({ [EMAIL_MAP_KEY]: JSON.stringify(record) });
+  return { rebuilt: designed, map };
+}
+
+/** One sentence for the person in the clinic about what the e-mails now show. */
+export function mapOutcomeText(map: MapState): { severity: 'success' | 'warning' | 'info'; text: string } {
+  switch (map.state) {
+    case 'ok':
+      return { severity: 'success', text: 'Mapa v e-mailech o platnosti prohlídky je vyrobena pro aktuální adresu ordinace.' };
+    case 'notFound':
+      return { severity: 'warning', text: `Adresu „${map.address}“ se na mapě nepodařilo najít. Zkontrolujte ulici, číslo popisné a město (např. Ulice 12, 140 00 Praha 4). Do té doby je v e-mailech kreslená ilustrační mapa.` };
+    case 'failed':
+      return { severity: 'warning', text: `Skutečnou mapu se nepodařilo vyrobit: ${map.reason} Do té doby je v e-mailech kreslená ilustrační mapa.` };
+    case 'noAddress':
+      return { severity: 'info', text: 'Adresa ordinace je prázdná: e-maily o platnosti teď nezobrazí mapu, adresu ani tlačítko Navigovat.' };
+    default:
+      return { severity: 'info', text: 'Mapa se ještě připravuje.' };
+  }
+}

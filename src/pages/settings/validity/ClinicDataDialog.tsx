@@ -23,7 +23,7 @@ const PLACEHOLDER: Partial<Record<ClinicField, string>> = {
   parking: 'Parkování v garážích · metro C 5 minut pěšky',
 };
 
-export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicField[]; onClose: () => void; onSaved: () => void }) {
+export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicField[]; onClose: () => void; onSaved: (message?: string) => void }) {
   const { t } = useTranslation();
   const phone = useIsPhone();
   const queryClient = useQueryClient();
@@ -36,11 +36,22 @@ export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicF
   const ready = filled.length > 0 && !emailBad;
 
   const save = useMutation({
-    mutationFn: () => saveSettings(Object.fromEntries(filled.map((f) => [f.settingKey, value(f.field).trim()]))),
-    onSuccess: async () => {
+    mutationFn: async (): Promise<string | undefined> => {
+      await saveSettings(Object.fromEntries(filled.map((f) => [f.settingKey, value(f.field).trim()])));
+      if (!filled.some((f) => f.field === 'address')) return undefined;
+      // A new address: the saved e-mails get the map of it (see refreshMap.ts). A failure here does not undo the save.
+      try {
+        const { refreshEmailMap, mapOutcomeText } = await import('./refreshMap');
+        const outcome = await refreshEmailMap();
+        return `Údaje ordinace uloženy. ${mapOutcomeText(outcome.map).text}`;
+      } catch {
+        return 'Údaje ordinace uloženy. Uložené e-maily se ale nepodařilo překreslit s novou mapou – stane se to při dalším otevření této stránky.';
+      }
+    },
+    onSuccess: async (message) => {
       await queryClient.invalidateQueries({ queryKey: ['public-clinic'] });
       await queryClient.invalidateQueries({ queryKey: ['validity', 'clinic-extra'] });
-      onSaved();
+      onSaved(message);
     },
   });
 
@@ -72,7 +83,7 @@ export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicF
       <DialogActions sx={{ px: 3, py: 2 }}>
         <Button onClick={onClose} sx={TARGET_SX}>Zrušit</Button>
         <Button variant="contained" disabled={!ready || save.isPending} onClick={() => save.mutate()} sx={TARGET_SX}>
-          {save.isPending ? 'Ukládám…' : 'Uložit'}
+          {save.isPending ? (filled.some((f) => f.field === 'address') ? 'Ukládám a kreslím mapu…' : 'Ukládám…') : 'Uložit'}
         </Button>
       </DialogActions>
     </Dialog>

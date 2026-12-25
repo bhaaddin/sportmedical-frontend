@@ -81,12 +81,13 @@ export async function buildTemplate(kind: KindId, ctx: BuildContext): Promise<Va
   const design = ctx.doc[kind];
   const offsets = planOffsetsOf(ctx.stepOffsets);
   const draw = () => renderEmail({
-    kind, design, mode: 'template', data: {}, clinicName: ctx.clinic.name, hours: ctx.clinic.hours, mapsUrl: mapsUrlOf(ctx.clinic.address),
+    kind, design, mode: 'template', data: {}, clinicName: ctx.clinic.name, hours: ctx.clinic.hours, mapsUrl: mapsUrlOf(ctx.clinic.address), address: ctx.clinic.address,
     origin: ctx.origin, images: ctx.images, planOffsets: offsets, nowOffset: offsets[0] ?? 0,
   });
   let result = draw();
-  // Icons are drawn asynchronously: ask again until they are all there (a name that does not exist never will be).
-  for (let i = 0; i < 6 && result.missing > 0; i += 1) {
+  // Icons and the real map are made asynchronously: wait once for the real map (the first drawing has the drawn
+  // illustration in its place), then again until every icon is there (a name that does not exist never will be).
+  for (let i = 0; i < 6 && (i === 0 || result.missing > 0); i += 1) {
     await ctx.images.settled();
     result = draw();
   }

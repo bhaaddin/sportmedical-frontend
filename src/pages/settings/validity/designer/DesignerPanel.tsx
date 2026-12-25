@@ -29,6 +29,9 @@ import {
 import type { DesignDoc, IconStyle, KindDesign, KindId, MotifId, MotifState } from './designModel';
 import { LOGO_H } from './designModel';
 import { buildTemplate, planOffsetsOf } from './emailBuild';
+import { ensureMap, mapStateFor } from './realMap';
+import type { MapState } from './realMap';
+import { mapOutcomeText } from '../refreshMap';
 import { renderEmail } from './emailRender';
 import { SectionBody } from './sectionPanels';
 import type { Edit, PanelCtx } from './sectionPanels';
@@ -56,6 +59,27 @@ function dayOptions(kind: KindId, offsets: readonly number[]): number[] {
   return own.length > 0 ? own : KIND_DAYS[kind];
 }
 
+/** What the e-mail's map is, and why it is not the real one when it is not. */
+function MapNotice({ state, mayFill, onRetry, onFix }: { state: MapState; mayFill: boolean; onRetry: () => void; onFix: () => void }) {
+  if (state.state === 'ok') return null;
+  if (state.state === 'loading') {
+    return <Alert severity="info" sx={{ mt: 1 }} data-testid="map-notice">{`Kreslím skutečnou mapu z OpenStreetMap pro adresu „${state.address}“…`}</Alert>;
+  }
+  const fix = mayFill
+    ? <Button size="small" variant="outlined" color="inherit" onClick={onFix} sx={TARGET_SX}>{state.state === 'noAddress' ? 'Doplnit adresu' : 'Upravit adresu'}</Button>
+    : null;
+  const retry = state.state === 'noAddress' ? null : <Button size="small" variant="outlined" color="inherit" onClick={onRetry} sx={TARGET_SX}>Zkusit znovu</Button>;
+  const text = state.state === 'noAddress'
+    ? `Adresa ordinace není nastavená – e-mail proto nezobrazí mapu, adresu ani tlačítko Navigovat. Ostatní (hodiny, parkování, kontakty) zůstává.${mayFill ? '' : ' Adresu doplní majitel nebo správce v Údajích ordinace.'}`
+    : mapOutcomeText(state).text;
+  return (
+    <Alert severity="warning" sx={{ mt: 1 }} data-testid="map-notice">
+      <Typography variant="body2">{text}</Typography>
+      {retry !== null || fix !== null ? <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1 }}>{retry}{fix}</Box> : null}
+    </Alert>
+  );
+}
+
 export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, errors, onToast }: DesignerPanelProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -79,6 +103,14 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
 
   // A picture that finishes drawing asks for a new drawing of the e-mail (several at once make one).
   const [images] = useState(() => createBrowserImages(() => setTick((n) => n + 1)));
+  /* The real map of the clinic's address: made once per address, the preview is drawn again when it is ready. */
+  useEffect(() => {
+    let gone = false;
+    void ensureMap(info.address).then(() => { if (!gone) setTick((n) => n + 1); });
+    return () => { gone = true; };
+  }, [info.address]);
+  const mapState = mapStateFor(info.address);
+  const retryMap = () => { void ensureMap(info.address, true).then(() => setTick((n) => n + 1)); setTick((n) => n + 1); };
 
   const kd = doc[kind];
   const motif: MotifState = kd.designs[kd.design];
@@ -91,7 +123,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
     void tick; // a finished picture asks for a new drawing
     const planOffsets = offsetsKey === '' ? [-30, -7, 14] : offsetsKey.split(',').map(Number);
     return renderEmail({
-      kind, design: kd, mode: 'preview', data: sampleData(gender, now, info), clinicName: info.name, hours: info.hours.length > 0 ? info.hours : [[missingText('hours'), '']], mapsUrl: mapsUrlOf(info.address),
+      kind, design: kd, mode: 'preview', data: sampleData(gender, now, info), clinicName: info.name, hours: info.hours.length > 0 ? info.hours : [[missingText('hours'), '']], mapsUrl: mapsUrlOf(info.address), address: info.address,
       origin: window.location.origin, images, planOffsets, nowOffset: now, dark: darkMode, outline,
     });
   }, [kind, kd, gender, now, info, images, offsetsKey, darkMode, outline, tick]);
@@ -277,6 +309,9 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
             )}
           >
             {s.key === 'header' ? logoGroup : null}
+            {s.key === 'footer' && mapState.state === 'ok' ? (
+              <Hint>{`Mapa: skutečná mapa z OpenStreetMap pro „${mapState.label}“. Když se změní adresa ordinace, vyrobí se nová sama.`}</Hint>
+            ) : null}
             <SectionBody ctx={ctx} secKey={s.key} />
           </Disclosure>
         );
@@ -333,6 +368,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
           </Stack>
         </Alert>
       ) : null}
+      {usesHours ? <MapNotice state={mapState} mayFill={mayFill} onRetry={retryMap} onFix={() => setFilling(['address'])} /> : null}
       {test.error != null ? <Alert severity="error" sx={{ mt: 1 }}>{errorText(test.error, t)}</Alert> : null}
       <Button variant="outlined" disabled={test.isPending} onClick={() => test.mutate()} sx={{ ...TARGET_SX, mt: 1.5 }}>
         {test.isPending ? 'Připravuji a odesílám…' : 'Poslat zkušební e-mail'}
@@ -375,7 +411,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
       ) : null}
 
       {filling !== null ? (
-        <ClinicDataDialog fields={filling} onClose={() => setFilling(null)} onSaved={() => { setFilling(null); onToast('Údaje ordinace uloženy.'); }} />
+        <ClinicDataDialog fields={filling} onClose={() => setFilling(null)} onSaved={(message) => { setFilling(null); onToast(message ?? 'Údaje ordinace uloženy.'); }} />
       ) : null}
     </Stack>
   );

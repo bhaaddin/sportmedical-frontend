@@ -41,16 +41,21 @@ const publicClient = axios.create({
 const CLINIC_TTL_MS = 5 * 60_000;
 let clinicInFlight: Promise<PublicClinic> | null = null;
 let clinicCached: { at: number; value: PublicClinic } | null = null;
+/* After a save the browser may still hold the old answer (the server allows 30 s): the next read skips that copy. */
+let clinicBust = false;
 
 /** Forgets the shared answer (tests, and after the clinic's own settings are saved). */
 export const resetPublicClinicCache = (): void => {
   clinicInFlight = null;
   clinicCached = null;
+  clinicBust = true;
 };
 
 const fetchPublicClinicOnce = async (): Promise<PublicClinic> => {
   try {
-    const { data } = await publicClient.get<PublicClinic>('/api/public/clinic');
+    const fresh = clinicBust;
+    clinicBust = false;
+    const { data } = await publicClient.get<PublicClinic>('/api/public/clinic', fresh ? { params: { fresh: Date.now() } } : undefined);
 
     const value: PublicClinic = {
       name: data.name ?? '',

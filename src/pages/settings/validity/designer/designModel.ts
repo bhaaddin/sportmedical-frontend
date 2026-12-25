@@ -7,6 +7,7 @@
  */
 import { lum, mixHex } from './colorMath';
 
+import type { ValidityTemplate } from '../../../../api/validity';
 export type KindId = 'before' | 'on' | 'after' | 'check';
 export const KIND_IDS: readonly KindId[] = ['before', 'on', 'after', 'check'];
 export const KIND_TAB: Record<KindId, string> = { before: 'Před koncem', on: 'V den konce', after: 'Po konci', check: 'Kontrola' };
@@ -458,4 +459,12 @@ export function fallbackBody(design: KindDesign): string {
   const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   if (intro === undefined) return '<p>{{klient.osloveni}},</p>';
   return `<p>${escapeHtml(plainText(intro.fields.title ?? ''))}</p><p>${escapeHtml(plainText(intro.fields.text ?? ''))}</p>`;
+}
+
+/** The designs of the four e-mails as the server holds them (a kind it has none for starts from the fresh design). */
+export function docFromTemplates(items: readonly ValidityTemplate[]): DesignDoc {
+  const doc = Object.fromEntries(KIND_IDS.map((kind) => [kind, parseKind(kind, items.find((t) => t.kind === kind)?.designJson)])) as DesignDoc;
+  const logo = KIND_IDS.map((k) => doc[k].logo).find((l) => l !== null) ?? null;
+  for (const kind of KIND_IDS) doc[kind].logo = logo;
+  return doc;
 }

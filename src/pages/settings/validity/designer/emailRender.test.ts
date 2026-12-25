@@ -257,3 +257,22 @@ describe('clinic details', () => {
     expect(iconSvg('does-not-exist', '#112233', 'duo')).toBeNull();
   });
 });
+
+describe('without a clinic address', () => {
+  it.each([1, 2, 3, 4])('footer layout %i leaves out the map, the address and the Navigovat button', (layout) => {
+    const design = freshKind('before');
+    const footer = design.designs[design.design].sections.footer;
+    if (footer === undefined) throw new Error('no footer');
+    footer.layout = layout;
+    const withAddr = renderEmail(input('before', design, { address: clinic.address })).html;
+    const without = renderEmail(input('before', design, { address: '' })).html;
+    const MAP = btoa('map:').slice(0, 5); // the stub map picture
+    expect(withAddr).toContain(MAP);
+    expect(without).not.toContain(MAP);
+    expect(without).not.toContain('google.com/maps');
+    expect(without).not.toContain('Navigovat');
+    expect(without).not.toContain('{{klinika.adresa}}');
+    expect(without).toContain('Po–Pá');
+    expect(without).toContain('{{odkaz.odhlasit}}');
+  });
+});
