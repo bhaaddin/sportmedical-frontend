@@ -19,6 +19,7 @@ const LITERAL = /(#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|'white'|'black'|"white
 
 /** file (relative to src, forward slashes) -> number of literals allowed, with the reason. */
 const ALLOW: Record<string, { count: number; why: string }> = {
+  'pages/settings/validity/designer/DesignerPanel.tsx': { count: 9, why: 'the preview imitates a mail inbox row and the e-mail page behind it (Gmail-like white/grey); these show what the patient sees, not app chrome' },
   'components/booking/ClubScheduleReport.tsx': { count: 6, why: 'the CSS of a printed report window: paper is white by definition' },
   'planner/components/board/BoardSurface.tsx': { count: 3, why: 'the lunch default colour (data a person can change) and the prototype ghost tone passed through accentLiteral' },
 };

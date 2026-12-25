@@ -137,6 +137,10 @@ export const PUBLIC_CLINIC_KEYS = {
   email: 'pub.contactEmail',
   phone: 'pub.contactPhone',
   address: 'pub.contactAddress',
+  /** Town / quarter for the validity e-mails' header. */
+  city: 'pub.contactCity',
+  /** Parking / public transport line for the validity e-mails' footer. */
+  parking: 'pub.parkingInfo',
   bookingEnabled: 'pub.bookingEnabled',
   openingHours: 'pub.openingHours',
   /** The public address of the web (an origin such as https://www.example.cz): club links are made from it. */

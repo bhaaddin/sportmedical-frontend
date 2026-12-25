@@ -54,6 +54,8 @@ export default function Admin() {
     contactEmail: '',
     contactPhone: '',
     contactAddress: '',
+    contactCity: '',
+    parkingInfo: '',
     openingHours: '',
     siteUrl: '',
     enableBooking: true,
@@ -91,6 +93,8 @@ export default function Admin() {
           contactEmail: stored[PUBLIC_CLINIC_KEYS.email] ?? previous.contactEmail,
           contactPhone: stored[PUBLIC_CLINIC_KEYS.phone] ?? previous.contactPhone,
           contactAddress: stored[PUBLIC_CLINIC_KEYS.address] ?? previous.contactAddress,
+          contactCity: stored[PUBLIC_CLINIC_KEYS.city] ?? previous.contactCity,
+          parkingInfo: stored[PUBLIC_CLINIC_KEYS.parking] ?? previous.parkingInfo,
           openingHours: stored[PUBLIC_CLINIC_KEYS.openingHours] ?? previous.openingHours,
           siteUrl: stored[PUBLIC_CLINIC_KEYS.siteUrl] ?? previous.siteUrl,
           enableBooking: (stored[PUBLIC_CLINIC_KEYS.bookingEnabled] ?? 'true') !== 'false',
@@ -131,6 +135,8 @@ export default function Admin() {
         [PUBLIC_CLINIC_KEYS.email]: pub.contactEmail.trim(),
         [PUBLIC_CLINIC_KEYS.phone]: pub.contactPhone.trim(),
         [PUBLIC_CLINIC_KEYS.address]: pub.contactAddress.trim(),
+        [PUBLIC_CLINIC_KEYS.city]: pub.contactCity.trim(),
+        [PUBLIC_CLINIC_KEYS.parking]: pub.parkingInfo.trim(),
         [PUBLIC_CLINIC_KEYS.openingHours]: pub.openingHours.trim(),
         [PUBLIC_CLINIC_KEYS.siteUrl]: normalizeBase(pub.siteUrl),
         [PUBLIC_CLINIC_KEYS.bookingEnabled]: pub.enableBooking ? 'true' : 'false',
@@ -219,6 +225,18 @@ export default function Admin() {
             <TextField fullWidth label="Adresa" value={pub.contactAddress}
               onChange={e => updatePub('contactAddress', e.target.value)}
               slotProps={{ input: { startAdornment: adornment(<LocationOn fontSize="small" />) } }} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField fullWidth label="Město / čtvrť" value={pub.contactCity}
+              onChange={e => updatePub('contactCity', e.target.value)}
+              placeholder="Praha 4 · Michle"
+              helperText="Krátce do hlavičky e-mailů o platnosti prohlídky." />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField fullWidth label="Parkování / MHD" value={pub.parkingInfo}
+              onChange={e => updatePub('parkingInfo', e.target.value)}
+              placeholder="Parkování v garážích · metro C 5 minut pěšky"
+              helperText="Zobrazí se v patičce e-mailů vedle mapy." />
           </Grid>
           <Grid size={{ xs: 12 }}>
             <TextField fullWidth label="Otevírací doba (text pro web)" value={pub.openingHours}

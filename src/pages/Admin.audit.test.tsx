@@ -20,7 +20,7 @@ vi.mock('../api/clinicSettings', () => ({
   readSettings,
   saveSettings,
   PUBLIC_CLINIC_KEYS: {
-    name: 'pub.siteName', email: 'pub.contactEmail', phone: 'pub.contactPhone', address: 'pub.contactAddress',
+    name: 'pub.siteName', email: 'pub.contactEmail', phone: 'pub.contactPhone', address: 'pub.contactAddress', city: 'pub.contactCity', parking: 'pub.parkingInfo',
     bookingEnabled: 'pub.bookingEnabled', openingHours: 'pub.openingHours', siteUrl: 'pub.siteUrl',
   },
   OPENING_HOURS_MAX_LENGTH: 200,
@@ -85,7 +85,7 @@ describe('the booking switch', () => {
 });
 
 describe('saving', () => {
-  it('sends all seven keys in one request, trimmed, with the web address reduced to its origin', async () => {
+  it('sends all nine keys in one request, trimmed, with the web address reduced to its origin', async () => {
     const user = userEvent.setup();
     renderScreen(<Admin />, '/admin');
     const name = await screen.findByLabelText('Název webu');
@@ -96,6 +96,7 @@ describe('saving', () => {
     await waitFor(() => expect(saveSettings).toHaveBeenCalledTimes(1));
     expect(saveSettings).toHaveBeenCalledWith({
       'pub.siteName': 'Nová ordinace', 'pub.contactEmail': STORED['pub.contactEmail'], 'pub.contactPhone': STORED['pub.contactPhone'], 'pub.contactAddress': STORED['pub.contactAddress'],
+      'pub.contactCity': '', 'pub.parkingInfo': '',
       'pub.openingHours': STORED['pub.openingHours'], 'pub.siteUrl': 'https://www.priklad.cz', 'pub.bookingEnabled': 'true',
     });
   });
