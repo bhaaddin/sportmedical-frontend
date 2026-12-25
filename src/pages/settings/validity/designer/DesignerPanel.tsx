@@ -24,7 +24,7 @@ import { clinicInfoOf, mapsUrlOf, sampleData } from './clinicInfo';
 import type { ClinicExtra, Gender } from './clinicInfo';
 import { ColorField, Disclosure, Group, Hint, RangeRow, RichField, Seg, Swatch } from './controls';
 import {
-  ICON_STYLES, KIND_ABOUT, KIND_DAYS, KIND_IDS, KIND_TAB, MOTIFS, copyLookToAll, freshKind,
+  ICON_STYLES, KIND_ABOUT, KIND_DAYS, KIND_IDS, KIND_TAB, MOTIFS, SUBJECT_DATE, copyLookToAll, freshKind, subjectHasOwnDate,
 } from './designModel';
 import type { DesignDoc, IconStyle, KindDesign, KindId, MotifId, MotifState } from './designModel';
 import { LOGO_H } from './designModel';
@@ -257,6 +257,13 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
       <Disclosure id="g-subject" open={open === 'g-subject'} onToggle={() => setOpen(open === 'g-subject' ? '' : 'g-subject')} head="Předmět a náhled v e-mailové schránce">
         <Group title="Předmět e-mailu">
           <RichField key={`${kind}-${kd.design}-subject`} label="Předmět e-mailu" value={motif.subject} accent={motif.colors.accent} onChange={(v) => edit((_, m) => { m.subject = v; })} />
+          {SUBJECT_DATE[kind] !== undefined ? (
+            <Box sx={{ mt: 1.5 }}>
+              <Typography variant="body2" sx={{ mb: 0.75 }}>Datum konce platnosti v předmětu</Typography>
+              <Seg label="Datum konce platnosti v předmětu" items={[['on', 'S datem'], ['off', 'Bez data']] as const} value={kd.subjectDate === false ? 'off' : 'on'} onPick={(v) => edit((k) => { k.subjectDate = v === 'on'; })} />
+              <Hint>{subjectHasOwnDate(kd) ? 'Datum už máte přímo v textu předmětu, podruhé se nepřidá.' : `Pacient uvidí: ${result.subject}`}</Hint>
+            </Box>
+          ) : null}
         </Group>
         <Group title="Text náhledu v schránce">
           <Hint>Šedý řádek, který pacient vidí v seznamu e-mailů hned za předmětem.</Hint>

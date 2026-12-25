@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clinicExtraOf, clinicInfoOf, hoursRows, mapsUrlOf, sampleData } from './clinicInfo';
 import { DATA_URL, buildAllTemplates, buildTemplate, contentHash, replaceDataUrls, resetUploadCache } from './emailBuild';
 import type { BuildImages } from './emailBuild';
-import { KIND_IDS, MOTIF_IDS, SECTION_LAYOUTS, copyLookToAll, freshDoc, freshKind, parseKind, serializeKind } from './designModel';
+import { KIND_IDS, MOTIF_IDS, SECTION_LAYOUTS, copyLookToAll, freshDoc, freshKind, parseKind, serializeKind, subjectOf } from './designModel';
 import type { DesignDoc, KindDesign, KindId } from './designModel';
 import { renderEmail } from './emailRender';
 import type { RenderInput } from './emailRender';
@@ -274,5 +274,32 @@ describe('without a clinic address', () => {
     expect(without).not.toContain('{{klinika.adresa}}');
     expect(without).toContain('Po–Pá');
     expect(without).toContain('{{odkaz.odhlasit}}');
+  });
+});
+
+describe('the end of validity in the subject', () => {
+  const DATE = '{{prohlidka.platnost_do}}';
+  it('is written before the end and on the day, and can be switched off', () => {
+    const before = freshKind('before');
+    expect(subjectOf('before', before)).toBe(`Platnost do ${DATE} · Blíží se čas pravidelné sportovní prohlídky`);
+    expect(subjectOf('on', freshKind('on'))).toBe(`Dnes končí platnost Vaší sportovní prohlídky (${DATE})`);
+    before.subjectDate = false;
+    expect(subjectOf('before', before)).toBe('Blíží se čas pravidelné sportovní prohlídky');
+    expect(subjectOf('before', parseKind('before', serializeKind(before)))).toBe('Blíží se čas pravidelné sportovní prohlídky');
+  });
+
+  it('is never in the other two e-mails, never twice, and never makes an empty subject look filled', () => {
+    expect(subjectOf('after', freshKind('after'))).not.toContain(DATE);
+    expect(subjectOf('check', freshKind('check'))).not.toContain(DATE);
+    const own = freshKind('before');
+    own.designs.motiv1.subject = `Končí ${DATE}`;
+    expect(subjectOf('before', own)).toBe(`Končí ${DATE}`);
+    own.designs.motiv1.subject = '';
+    expect(subjectOf('before', own)).toBe('');
+  });
+
+  it('the preview shows the date itself', () => {
+    const { subject } = renderEmail(input('before', freshKind('before'), { mode: 'preview', data: { 'prohlidka.platnost_do': '24. 1. 2027' } }));
+    expect(subject).toBe('Platnost do 24. 1. 2027 · Blíží se čas pravidelné sportovní prohlídky');
   });
 });

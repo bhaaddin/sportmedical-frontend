@@ -51,7 +51,7 @@ const stripKey = ({ key: _key, ...step }: Row): ValidityStep => step;
 const docJson = (doc: DesignDoc): string => KIND_IDS.map((k) => serializeKind(doc[k])).join('\n');
 /** The texts of the four designs, for the checks and for the steps' own copy of their kind's text. */
 const textsOf = (doc: DesignDoc): ValidityTemplate[] =>
-  KIND_IDS.map((kind) => ({ kind, subject: subjectOf(doc[kind]), bodyHtml: fallbackBody(doc[kind]), designJson: null, html: null, plan: null }));
+  KIND_IDS.map((kind) => ({ kind, subject: subjectOf(kind, doc[kind]), bodyHtml: fallbackBody(doc[kind]), designJson: null, html: null, plan: null }));
 
 function NumberField({ label, value, onChange, error, suffix, width = 160, min, max }: {
   label: string; value: number; onChange: (n: number) => void; error?: string; suffix?: string; width?: number; min?: number; max?: number;

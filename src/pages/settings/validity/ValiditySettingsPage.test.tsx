@@ -7,6 +7,7 @@ import ValiditySettingsPage from './ValiditySettingsPage';
 import { freshKind, KIND_IDS, serializeKind } from './designer/designModel';
 import { mock, SETTINGS, STEPS, TEMPLATES } from '../../validity/testSupport';
 import { setViewport, VIEWPORTS } from '../../../test/viewport';
+import { resetUploadCache } from './designer/emailBuild';
 
 vi.mock('../../../api/client', async () => (await import('../../validity/testSupport')).mockedClientModule());
 const clinic = vi.hoisted(() => vi.fn());
@@ -56,6 +57,7 @@ const serve = (templates: unknown = DESIGNED, settings: unknown = SETTINGS_V2) =
 };
 
 beforeEach(() => {
+  resetUploadCache();
   [mock.get, mock.post, mock.put].forEach((m) => m.mockReset());
   clinic.mockReset();
   clinic.mockResolvedValue({ name: 'ZZ test klinika', email: 'zz@example.invalid', phone: '+420 000 000 000', address: 'ZZ ulice 1, Praha', bookingEnabled: true, openingHours: 'Po–Pá 8:00–16:00' });
@@ -297,6 +299,20 @@ describe('e-mailový designer', () => {
     expect(screen.getByTestId('inbox-line')).toHaveTextContent('Blíží se čas pravidelné sportovní prohlídky');
   });
 
+  it('the date in the subject can be switched off, and that is what is saved', async () => {
+    renderPage();
+    await waitReady();
+    await userEvent.click(screen.getByRole('button', { name: /Předmět a náhled v e-mailové schránce/ }));
+    expect(screen.getByTestId('inbox-line')).toHaveTextContent('Platnost do 24. 1. 2027 · Blíží se čas');
+    await userEvent.click(screen.getByRole('button', { name: 'Bez data' }));
+    expect(screen.getByTestId('inbox-line')).not.toHaveTextContent('24. 1. 2027');
+    await userEvent.click(saveButton());
+    await waitFor(() => expect(mock.put).toHaveBeenCalledTimes(3));
+    const items = templatesPut();
+    expect(items[0]!.subject).toBe('Blíží se čas pravidelné sportovní prohlídky');
+    expect(items[1]!.subject).toBe('Dnes končí platnost Vaší sportovní prohlídky ({{prohlidka.platnost_do}})');
+  });
+
   it('a change of a text makes the page dirty and is saved as designJson, subject and the rendered html', async () => {
     renderPage();
     await waitReady();
@@ -311,14 +327,14 @@ describe('e-mailový designer', () => {
     const items = templatesPut();
     expect(items.map((i) => i.kind)).toEqual(['before', 'on', 'after', 'check']);
     const before = items[0]!;
-    expect(before.subject).toBe('Zkouška {{klient.jmeno}}');
+    expect(before.subject).toBe('Platnost do {{prohlidka.platnost_do}} · Zkouška {{klient.jmeno}}');
     expect(String(before.html)).toContain('{{odkaz.odhlasit}}');
     expect(String(before.html)).not.toContain('data:');
     expect(String(before.html)).toContain(AFTER_ASSET);
     expect(JSON.parse(String(before.designJson)).designs.motiv1.subject).toContain('{{klient.jmeno}}');
     expect((before.plan as Array<{ offsetDays: number }>).map((p) => p.offsetDays)).toEqual([-30, 14]);
     // the steps carry the plain text of their kind
-    expect(body(mock.put.mock.calls[1]).items).toMatchObject([{ subject: 'Zkouška {{klient.jmeno}}' }, { subject: 'Platnost Vaší prohlídky skončila – rádi Vás opět uvidíme' }]);
+    expect(body(mock.put.mock.calls[1]).items).toMatchObject([{ subject: 'Platnost do {{prohlidka.platnost_do}} · Zkouška {{klient.jmeno}}' }, { subject: 'Platnost Vaší prohlídky skončila – rádi Vás opět uvidíme' }]);
     // the pictures were uploaded, once each
     const uploads = mock.post.mock.calls.filter((c) => c[0] === `${U}/assets`);
     expect(uploads.length).toBeGreaterThan(3);

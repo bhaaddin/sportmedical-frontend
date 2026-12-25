@@ -8,7 +8,7 @@
  * come from the owner-approved prototype (Platnost/prototyp/zdroj/editor.template.html) and are kept as they are.
  */
 import { hexA, lum, mixHex } from './colorMath';
-import { LOGO_H, MOTIFS, answersSwapped, plainText } from './designModel';
+import { LOGO_H, MOTIFS, answersSwapped, plainText, subjectOf } from './designModel';
 import type { ButtonOpts, IconStyle, KindDesign, KindId, SectionState, ShadowId } from './designModel';
 import { FONT_FACES } from './fontFaces';
 
@@ -588,7 +588,8 @@ export function renderEmail(input: RenderInput): RenderResult {
 
   dark.push(`.pg{background-color:${dk.page}!important}.pp{background-color:${dk.paper}!important;color:${dk.ink}!important}`);
   const darkCss = dark.join('');
-  const subjectPlain = plainText(preview ? fillWith(c.subject, input.data) : c.subject);
+  const subjectText = subjectOf(input.kind, input.design);
+  const subjectPlain = preview ? plainText(fillWith(subjectText, input.data)) : subjectText;
   const pre = plainText(preview ? fillWith(c.preheader ?? '', input.data) : (c.preheader ?? ''));
   const pick = input.outline;
   const interactive = pick === undefined ? '' : `[data-sec]{cursor:pointer}[data-sec]:hover{outline:3px dashed ${pick};outline-offset:-3px}[data-sec].sel{outline:3px solid ${pick};outline-offset:-3px}`;

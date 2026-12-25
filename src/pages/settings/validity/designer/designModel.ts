@@ -97,6 +97,8 @@ export interface KindDesign {
   logoH?: number;
   /** Whether the clinic's name is written next to an uploaded logo (default: not, the logo usually holds it). */
   logoName?: LogoName;
+  /** Whether the end of validity is written in the subject (kinds with SUBJECT_DATE only; default: yes). */
+  subjectDate?: boolean;
 }
 export type LogoName = 'hide' | 'beside' | 'below';
 export const LOGO_H = 40;
@@ -381,7 +383,7 @@ export function freshMotif(kind: KindId, id: MotifId): MotifState {
 
 export function freshKind(kind: KindId, logo: string | null = null): KindDesign {
   return {
-    v: 1, design: 'motiv1', logo,
+    v: 1, design: 'motiv1', logo, ...(SUBJECT_DATE[kind] === undefined ? {} : { subjectDate: true }),
     designs: { motiv1: freshMotif(kind, 'motiv1'), motiv2: freshMotif(kind, 'motiv2'), motiv3: freshMotif(kind, 'motiv3'), motiv4: freshMotif(kind, 'motiv4') },
   };
 }
@@ -453,7 +455,25 @@ export function plainText(html: string): string {
 }
 
 /** What a kind's design says as a plain subject / short fallback body (the e-mail itself is the designed `html`). */
-export const subjectOf = (design: KindDesign): string => plainText(design.designs[design.design].subject);
+export const subjectOf = (kind: KindId, design: KindDesign): string => subjectWithDate(kind, design, plainText(design.designs[design.design].subject));
+
+const DUE_DATE = '{{prohlidka.platnost_do}}';
+/**
+ * How the end of validity joins the subject. Before the end it goes first: a phone shows only some 40 characters.
+ * The day itself already says "dnes", so there the date only follows.
+ */
+export const SUBJECT_DATE: Partial<Record<KindId, (subject: string) => string>> = {
+  before: (subject) => `Platnost do ${DUE_DATE} · ${subject}`,
+  on: (subject) => `${subject} (${DUE_DATE})`,
+};
+/** Whether the person has already put the date into the subject's own text (then it is never written twice). */
+export const subjectHasOwnDate = (design: KindDesign): boolean => design.designs[design.design].subject.includes(DUE_DATE);
+function subjectWithDate(kind: KindId, design: KindDesign, subject: string): string {
+  const join = SUBJECT_DATE[kind];
+  // An empty subject stays empty, so the page still says that one is needed.
+  if (join === undefined || design.subjectDate === false || subject.trim() === '' || subjectHasOwnDate(design)) return subject;
+  return join(subject.trim());
+}
 export function fallbackBody(design: KindDesign): string {
   const intro = design.designs[design.design].sections.intro;
   const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

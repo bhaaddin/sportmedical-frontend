@@ -95,7 +95,7 @@ export async function buildTemplate(kind: KindId, ctx: BuildContext): Promise<Va
   const [html, designJson, ...planHtml] = await replaceDataUrls([result.html, serializeKind(design), ...plan.map((p) => p.html)], ctx.upload);
   return {
     kind,
-    subject: subjectOf(design),
+    subject: subjectOf(kind, design),
     bodyHtml: fallbackBody(design),
     designJson: designJson ?? null,
     html: html ?? null,
