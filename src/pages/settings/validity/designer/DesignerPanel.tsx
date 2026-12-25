@@ -20,7 +20,7 @@ import { CLINIC_FIELDS, missingClinicFields } from '../clinicGaps';
 import type { ClinicField } from '../clinicGaps';
 import { createBrowserImages, readImageFile } from './browserImages';
 import { clinicInfoOf, mapsUrlOf, sampleData } from './clinicInfo';
-import type { Gender } from './clinicInfo';
+import type { ClinicExtra, Gender } from './clinicInfo';
 import { ColorField, Disclosure, Group, Hint, RichField, Seg, Swatch } from './controls';
 import {
   ICON_STYLES, KIND_ABOUT, KIND_DAYS, KIND_IDS, KIND_TAB, MOTIFS, copyLookToAll, freshKind,
@@ -35,6 +35,8 @@ export interface DesignerPanelProps {
   doc: DesignDoc;
   onDoc: (doc: DesignDoc) => void;
   clinic: PublicClinic | undefined;
+  /** The town and parking text of Údaje ordinace. */
+  extra?: ClinicExtra;
   /** The days of all reminders (steps): the preview's days and the plan timeline come from them. */
   stepOffsets: number[];
   errors: Record<string, string>;
@@ -52,12 +54,12 @@ function dayOptions(kind: KindId, offsets: readonly number[]): number[] {
   return own.length > 0 ? own : KIND_DAYS[kind];
 }
 
-export default function DesignerPanel({ doc, onDoc, clinic, stepOffsets, errors, onToast }: DesignerPanelProps) {
+export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, errors, onToast }: DesignerPanelProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const desktop = useIsDesktop();
   const mayFill = usePermission('settings.clinic.manage');
-  const info = useMemo(() => clinicInfoOf(clinic), [clinic]);
+  const info = useMemo(() => clinicInfoOf(clinic, extra), [clinic, extra]);
 
   const [kind, setKind] = useState<KindId>('before');
   const [mobile, setMobile] = useState(false);

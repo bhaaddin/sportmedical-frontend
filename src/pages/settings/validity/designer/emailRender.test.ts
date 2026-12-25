@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clinicInfoOf, hoursRows, mapsUrlOf, sampleData } from './clinicInfo';
+import { clinicExtraOf, clinicInfoOf, hoursRows, mapsUrlOf, sampleData } from './clinicInfo';
 import { DATA_URL, buildAllTemplates, buildTemplate, contentHash, replaceDataUrls, resetUploadCache } from './emailBuild';
 import type { BuildImages } from './emailBuild';
 import { KIND_IDS, MOTIF_IDS, SECTION_LAYOUTS, copyLookToAll, freshDoc, freshKind, parseKind, serializeKind } from './designModel';
@@ -15,7 +15,7 @@ const images: BuildImages = {
   map: (accent, dark, w, h) => `data:image/jpeg;base64,${btoa(`map:${accent}:${dark}:${w}x${h}`)}`,
   settled: () => Promise.resolve(),
 };
-const clinic = clinicInfoOf({ name: 'Ordinace Test', phone: '+420 111 222 333', email: 'recepce@test.example', address: 'Ulice 1, Praha 4 – Michle', bookingEnabled: true, openingHours: 'Po–Pá 7:00–18:00; So 8:00–12:00' });
+const clinic = clinicInfoOf({ name: 'Ordinace Test', phone: '+420 111 222 333', email: 'recepce@test.example', address: 'Ulice 1, Praha 4 – Michle', bookingEnabled: true, openingHours: 'Po–Pá 7:00–18:00; So 8:00–12:00' }, { city: 'Praha 4 – Michle', parking: 'Garáže' });
 
 const input = (kind: KindId, design: KindDesign, over: Partial<RenderInput> = {}): RenderInput => ({
   kind, design, mode: 'template', data: {}, clinicName: clinic.name, hours: clinic.hours, mapsUrl: mapsUrlOf(clinic.address), origin: 'https://app.test',
@@ -245,9 +245,11 @@ describe('clinic details', () => {
     expect(hoursRows('')).toEqual([]);
   });
 
-  it('builds the map link from the address and the city from its last part', () => {
+  it('builds the map link from the address, and city and parking come from Údaje ordinace', () => {
     expect(mapsUrlOf('Ulice 1, Praha')).toBe('https://www.google.com/maps/search/?api=1&query=Ulice%201%2C%20Praha');
     expect(clinic.city).toBe('Praha 4 – Michle');
+    expect(clinicInfoOf(undefined).city).toBe('');
+    expect(clinicExtraOf({ 'pub.contactCity': ' Brno ', 'pub.parkingInfo': 'Tramvaj 4' })).toEqual({ city: 'Brno', parking: 'Tramvaj 4' });
   });
 
   it('draws icons as SVG for every style', () => {

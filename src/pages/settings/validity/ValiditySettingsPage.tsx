@@ -14,7 +14,7 @@ import {
 import { Add, DeleteOutlined } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { readPublicClinic } from '../../../api/clinicSettings';
+import { readPublicClinic, readSettings } from '../../../api/clinicSettings';
 import { validityApi } from '../../../api/validity';
 import type { FollowUp, ValiditySettings, ValidityStep, ValidityTemplate } from '../../../api/validity';
 import { errorText } from '../../../components/booking/errorText';
@@ -22,6 +22,7 @@ import { MUTED_SX, TARGET_SX } from '../../../ui/shelf';
 import { isNotDeployed, NOT_DEPLOYED_TEXT, NOT_DEPLOYED_TITLE, offsetText } from '../../validity/validityModel';
 import { SettingsBoard } from '../SettingsBoard';
 import { SettingsScreen } from '../SettingsFrame';
+import { CLINIC_EXTRA_KEYS, clinicExtraOf } from './designer/clinicInfo';
 import { fallbackBody, KIND_IDS, parseKind, serializeKind, subjectOf } from './designer/designModel';
 import type { DesignDoc } from './designer/designModel';
 import {
@@ -35,6 +36,8 @@ const SETTINGS_KEY = ['validity', 'settings'] as const;
 const STEPS_KEY = ['validity', 'steps'] as const;
 const TEMPLATES_KEY = ['validity', 'templates'] as const;
 const CLINIC_KEY = ['public-clinic'] as const;
+const CLINIC_EXTRA_KEY = ['validity', 'clinic-extra'] as const;
+const readClinicExtra = () => readSettings([CLINIC_EXTRA_KEYS.city, CLINIC_EXTRA_KEYS.parking]).then(clinicExtraOf, () => clinicExtraOf(undefined));
 
 /** The designer is a heavy screen of its own: it is fetched only when this page is opened. */
 const DesignerPanel = lazy(() => import('./designer/DesignerPanel'));
@@ -102,6 +105,8 @@ export default function ValiditySettingsPage() {
   const loadedDoc = useMemo(() => (loadedTemplates === undefined ? null : docFromTemplates(loadedTemplates.items)), [loadedTemplates]);
   useEffect(() => { if (loadedDoc !== null && doc === null) setDoc(loadedDoc); }, [loadedDoc, doc]);
   const clinicQuery = useQuery({ queryKey: CLINIC_KEY, queryFn: readPublicClinic, retry: false, staleTime: 60_000 });
+  // The town and the parking text are Údaje ordinace the public endpoint does not carry; a person without the right to read them gets them empty.
+  const extraQuery = useQuery({ queryKey: CLINIC_EXTRA_KEY, queryFn: readClinicExtra, retry: false, staleTime: 60_000 });
 
   const stepOffsets = useMemo(() => (rows ?? []).map((r) => r.offsetDays), [rows]);
   const problems = useMemo(
@@ -123,7 +128,7 @@ export default function ValiditySettingsPage() {
       let savedTemplates = loadedTemplates!;
       if (designChanged || timingChanged || notDesigned) {
         const [{ buildAllTemplates }, { createBrowserImages }, { clinicInfoOf }] = await Promise.all([import('./designer/emailBuild'), import('./designer/browserImages'), import('./designer/clinicInfo')]);
-        const clinic = clinicInfoOf(await readPublicClinic());
+        const clinic = clinicInfoOf(await readPublicClinic(), await readClinicExtra());
         const built = await buildAllTemplates({
           doc: doc!, clinic, stepOffsets: rows!.map((r) => r.offsetDays), origin: window.location.origin, images: createBrowserImages(() => undefined), upload: validityApi.uploadAsset,
         });
@@ -318,6 +323,7 @@ export default function ValiditySettingsPage() {
             doc={doc}
             onDoc={setDoc}
             clinic={clinicQuery.data}
+            extra={extraQuery.data}
             stepOffsets={stepOffsets}
             errors={tried ? problems.fields : {}}
             onToast={setToast}

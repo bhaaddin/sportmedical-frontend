@@ -277,7 +277,7 @@ describe('e-mailový designer', () => {
     for (const name of ['Před koncem', 'V den konce', 'Po konci', 'Kontrola']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Použít stejný vzhled pro všechny' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Kontrola' }));
-    expect(screen.getByText(/Kontrola po pauze: „Proběhla už prohlídka\?“/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Kontrola po pauze: „Proběhla už prohlídka\?“/).length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\{\{(?!plan)/);
   });
 

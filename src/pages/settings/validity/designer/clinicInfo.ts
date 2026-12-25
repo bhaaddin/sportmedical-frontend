@@ -10,13 +10,21 @@ export interface ClinicInfo {
   phone: string;
   email: string;
   address: string;
-  /** The last part of the address ("Praha 4 – Michle"), for the header's right corner. */
+  /** The town / quarter of the header's right corner (setting `pub.contactCity`); empty when not set, as the server then sends it. */
   city: string;
-  /** Parking / public transport: the app has no such setting yet, so it stays empty until the server fills it. */
+  /** Parking / public transport (setting `pub.parkingInfo`); empty when not set. */
   parking: string;
   hoursText: string;
   hours: Array<readonly [string, string]>;
 }
+
+/** Údaje ordinace that the public clinic endpoint does not carry: read with the staff settings (`readSettings`). */
+export const CLINIC_EXTRA_KEYS = { city: 'pub.contactCity', parking: 'pub.parkingInfo' } as const;
+export interface ClinicExtra { city: string; parking: string }
+export const clinicExtraOf = (values: Record<string, string> | undefined): ClinicExtra => ({
+  city: (values?.[CLINIC_EXTRA_KEYS.city] ?? '').trim(),
+  parking: (values?.[CLINIC_EXTRA_KEYS.parking] ?? '').trim(),
+});
 
 /** The server writes this when the clinic's name is empty. */
 export const FALLBACK_CLINIC_NAME = 'SportMedical Diagnostics';
@@ -33,12 +41,7 @@ export function hoursRows(text: string): Array<readonly [string, string]> {
   });
 }
 
-export function cityOf(address: string): string {
-  const parts = address.split(',').map((p) => p.trim()).filter((p) => p !== '');
-  return parts.length > 1 ? (parts[parts.length - 1] ?? '') : '';
-}
-
-export function clinicInfoOf(clinic: PublicClinic | undefined): ClinicInfo {
+export function clinicInfoOf(clinic: PublicClinic | undefined, extra?: ClinicExtra): ClinicInfo {
   const text = (clinic?.openingHours ?? '').trim();
   const address = (clinic?.address ?? '').trim();
   return {
@@ -46,8 +49,8 @@ export function clinicInfoOf(clinic: PublicClinic | undefined): ClinicInfo {
     phone: (clinic?.phone ?? '').trim(),
     email: (clinic?.email ?? '').trim(),
     address,
-    city: cityOf(address),
-    parking: '',
+    city: extra?.city ?? '',
+    parking: extra?.parking ?? '',
     hoursText: text,
     hours: hoursRows(text),
   };
