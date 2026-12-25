@@ -21,6 +21,12 @@ describe('validityModel', () => {
   it('names statuses and history kinds, and never shows a raw code it does not know as a sentence', () => {
     expect(statusLabel('noEmail')).toBe('Bez e-mailu');
     expect(historyLabel('answerExamined')).toContain('absolvoval');
+    expect(statusLabel('bookedElsewhere')).toBe('Objednaný jinde');
+    expect(historyLabel('answerBookedHere')).toBe('Odpověděl(a): termín u nás');
+    expect(historyLabel('answerBookedElsewhere')).toBe('Odpověděl(a): termín jinde');
+    expect(historyLabel('verifyFailed')).toBe('Termín u nás jsme nenašli – připomínky pokračují');
+    expect(historyLabel('elsewhereExamined')).toBe('Prohlídka jinde – nová platnost');
+    expect(historyLabel('checkSent')).toBe('Odeslán kontrolní e-mail');
     expect(rowsWord(1)).toBe('1 řádek');
     expect(rowsWord(3)).toBe('3 řádky');
     expect(rowsWord(40)).toBe('40 řádků');

@@ -27,6 +27,18 @@ describe('validityPublic', () => {
     expect(http.post).toHaveBeenCalledWith('/api/public/validity/tok/answer', { answer: 'booked' });
   });
 
+  it('v2: sends where and date only when given, and reads the gender for word forms', async () => {
+    http.post.mockResolvedValue({ data: { status: 'bookedElsewhere' } });
+    await answerReminder('tok', 'booked', { where: 'elsewhere', date: '2027-01-15' });
+    expect(http.post).toHaveBeenLastCalledWith('/api/public/validity/tok/answer', { answer: 'booked', where: 'elsewhere', date: '2027-01-15' });
+    await answerReminder('tok', 'booked', { where: 'here' });
+    expect(http.post).toHaveBeenLastCalledWith('/api/public/validity/tok/answer', { answer: 'booked', where: 'here' });
+    http.get.mockResolvedValue({ data: { firstName: 'ZZ', gender: 'F' } });
+    expect((await readReminder('t')).gender).toBe('F');
+    http.get.mockResolvedValue({ data: { firstName: 'ZZ', gender: 'X' } });
+    expect((await readReminder('t')).gender).toBeNull();
+  });
+
   it('knows an unknown link and keeps every other failure plain', async () => {
     http.get.mockRejectedValueOnce(status(404));
     await expect(readReminder('x')).rejects.toBeInstanceOf(ReminderLinkUnknownError);

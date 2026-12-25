@@ -9,7 +9,9 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Upload } from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
 import { validityApi } from '../../api/validity';
-import type { ValidityOverview, ValidityPlan } from '../../api/validity';
+import { validityV2Api } from '../../api/validityV2';
+import type { ValidityOverviewV2 } from '../../api/validityV2';
+import type { ValidityPlan } from '../../api/validity';
 import { usePermission } from '../../auth/usePermission';
 import { MetricCard, MUTED_SX, PageFrame, Shelf, TARGET_SX } from '../../ui/shelf';
 import { NotDeployed } from './NotDeployed';
@@ -46,7 +48,7 @@ function PlanList({ plan }: { plan: ValidityPlan }) {
   );
 }
 
-function SendingBanner({ overview, canSettings }: { overview: ValidityOverview; canSettings: boolean }) {
+function SendingBanner({ overview, canSettings }: { overview: ValidityOverviewV2; canSettings: boolean }) {
   if (overview.enabled) return null;
   return (
     <Alert
@@ -64,7 +66,7 @@ function SendingBanner({ overview, canSettings }: { overview: ValidityOverview; 
 
 export default function ValidityOverviewPage() {
   const canImport = usePermission('communication.manage');
-  const overviewQuery = useQuery({ queryKey: ['validity', 'overview'], queryFn: validityApi.overview, retry: false });
+  const overviewQuery = useQuery({ queryKey: ['validity', 'overview'], queryFn: validityV2Api.overview, retry: false });
   const planQuery = useQuery({ queryKey: ['validity', 'plan', 30], queryFn: () => validityApi.plan(30), retry: false, enabled: overviewQuery.isSuccess });
   const overview = overviewQuery.data;
   const plan = planQuery.data;
@@ -90,7 +92,7 @@ export default function ValidityOverviewPage() {
             layout="row"
             minCardWidth={170}
             cardHeight={104}
-            skeletons={7}
+            skeletons={8}
             stagger={false}
             loading={overviewQuery.isPending}
             error={overviewQuery.isError ? 'Přehled se nepodařilo načíst.' : false}
@@ -103,6 +105,7 @@ export default function ValidityOverviewPage() {
                 <MetricCard label="Čeká" value={overview.waiting} hint="Zatím nic neodesláno" to="/platnost/klienti?status=waiting" />
                 <MetricCard label="Odesláno bez reakce" value={overview.sent} tone={overview.sent > 0 ? 'primary' : 'grey'} to="/platnost/klienti?status=sent" />
                 <MetricCard label="Objednaní" value={overview.booked} tone="green" to="/platnost/klienti?status=booked" />
+                <MetricCard label="Objednaní jinde" value={overview.bookedElsewhere} tone="green" to="/platnost/klienti?status=bookedElsewhere" />
                 <MetricCard label="Absolvovali" value={overview.examined} tone="green" to="/platnost/klienti?status=examined" />
                 <MetricCard label="Odhlášení" value={overview.unsubscribed} to="/platnost/klienti?status=unsubscribed" />
                 <MetricCard label="Bez e-mailu" value={overview.noEmail} tone={overview.noEmail > 0 ? 'red' : 'grey'} hint="Nemáme kam psát" to="/platnost/klienti?status=noEmail" />

@@ -10,8 +10,8 @@ import { Search } from '@mui/icons-material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMediaQuery } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import { CLIENT_STATUSES, validityApi } from '../../api/validity';
-import type { ClientFilter, ClientRow } from '../../api/validity';
+import { CLIENT_STATUSES_V2, validityV2Api } from '../../api/validityV2';
+import type { ClientFilterV2 as ClientFilter, ClientRowV2 as ClientRow } from '../../api/validityV2';
 import { usePermission } from '../../auth/usePermission';
 import { FilterChips, StatusChip } from '../../components/ui';
 import type { DataColumn } from '../../components/ui/ResponsiveDataList';
@@ -28,7 +28,7 @@ const PAGE_SIZE = 50;
 const DETAIL_WIDTH = 'clamp(400px, 34%, 560px)';
 
 const asFilter = (value: string | null): ClientFilter =>
-  (CLIENT_STATUSES as readonly string[]).includes(value ?? '') ? (value as ClientFilter) : 'all';
+  (CLIENT_STATUSES_V2 as readonly string[]).includes(value ?? '') ? (value as ClientFilter) : 'all';
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -58,10 +58,10 @@ export default function ValidityClientsPage() {
   };
   useEffect(() => { setPage(1); }, [q]);
 
-  const overview = useQuery({ queryKey: ['validity', 'overview'], queryFn: validityApi.overview, retry: false });
+  const overview = useQuery({ queryKey: ['validity', 'overview'], queryFn: validityV2Api.overview, retry: false });
   const list = useQuery({
     queryKey: ['validity', 'clients', status, q, page],
-    queryFn: () => validityApi.clients({ status, q, page, pageSize: PAGE_SIZE }),
+    queryFn: () => validityV2Api.clients({ status, q, page, pageSize: PAGE_SIZE }),
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -73,7 +73,7 @@ export default function ValidityClientsPage() {
   const count = (key: ClientFilter): number | undefined => (o === undefined ? undefined : key === 'all' ? o.total : o[key]);
   const filtered = status !== 'all' || q !== '';
 
-  const options = (['all', ...CLIENT_STATUSES] as ClientFilter[]).map((key) => ({ key, label: FILTER_LABEL[key], count: count(key) }));
+  const options = (['all', ...CLIENT_STATUSES_V2] as ClientFilter[]).map((key) => ({ key, label: FILTER_LABEL[key], count: count(key) }));
 
   const emailAndName = (c: ClientRow) => (
     <Box sx={{ minWidth: 0 }}>
