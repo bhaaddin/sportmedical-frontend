@@ -1,6 +1,10 @@
-import type { EmailLook, ValiditySettings, ValidityStep, TemplateKind, ValidityTemplate } from '../../../api/validity';
+import { FOLLOW_UP_DEFAULTS } from '../../../api/validity';
+import type { EmailLook, FollowUp, ValiditySettings, ValidityStep, TemplateKind, ValidityTemplate } from '../../../api/validity';
 
 /* Pure rules of the Platnost prohlídek settings screen: step offsets, defaults and what a save may carry. */
+
+/** The text of one e-mail kind, which is all validation and the steps' copy need of a template. */
+export type TemplateText = Pick<ValidityTemplate, 'kind' | 'subject' | 'bodyHtml'>;
 
 export const MAX_STEPS = 8;
 export const MIN_STEPS = 1;
@@ -58,7 +62,7 @@ export interface Problems {
   any: boolean;
 }
 
-export function validate(settings: ValiditySettings, steps: readonly ValidityStep[], templates: readonly ValidityTemplate[] = []): Problems {
+export function validate(settings: ValiditySettings, steps: readonly ValidityStep[], templates: readonly TemplateText[] = []): Problems {
   const fields: Record<string, string> = {};
   const add = (key: string, text: string) => { fields[key] = text; };
 
@@ -80,6 +84,12 @@ export function validate(settings: ValiditySettings, steps: readonly ValiditySte
   }
   if (settings.bookingUrl !== null && !isHttps(settings.bookingUrl)) add('bookingUrl', 'Zadejte celou adresu začínající https://');
 
+  const follow = followUpOf(settings);
+  const inRange = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
+  if (!inRange(follow.verifyHereDays, 1, 90)) add('followUp.verifyHereDays', 'Zadejte 1 až 90 dní.');
+  if (!inRange(follow.pauseElsewhereDays, 1, 180)) add('followUp.pauseElsewhereDays', 'Zadejte 1 až 180 dní.');
+  if (!inRange(follow.elsewhereGraceDays, 0, 30)) add('followUp.elsewhereGraceDays', 'Zadejte 0 až 30 dní.');
+
   const look = settings.look;
   for (const key of ['brandColor', 'backgroundColor', 'textColor', 'buttonColor', 'buttonTextColor'] as const) {
     if (!isHex(look[key])) add(key, 'Barva ve tvaru #RRGGBB.');
@@ -97,11 +107,15 @@ export function validate(settings: ValiditySettings, steps: readonly ValiditySte
   return { fields, any: Object.keys(fields).length > 0 };
 }
 
+/** The timeouts after a client answers; settings saved before v2 have none and read as the defaults. */
+export const followUpOf = (settings: Pick<ValiditySettings, 'followUp'>): FollowUp => settings.followUp ?? { ...FOLLOW_UP_DEFAULTS };
+
 /** What the server gets: a blank logo or test e-mail is "none", a text field's stray spaces are gone. */
 export function normalised(settings: ValiditySettings): ValiditySettings {
   const blank = (v: string | null): string | null => (v === null || v.trim() === '' ? null : v.trim());
   return {
     ...settings,
+    followUp: followUpOf(settings),
     testEmail: blank(settings.testEmail),
     bookingUrl: blank(settings.bookingUrl),
     examTypes: settings.examTypes.map((r) => ({ ...r, name: r.name.trim() })),
@@ -139,6 +153,7 @@ export const KIND_LABEL: Record<TemplateKind, string> = {
   before: 'Před koncem platnosti',
   on: 'V den konce platnosti',
   after: 'Po konci platnosti',
+  check: 'Kontrola po pauze',
 };
 
 /** Which of the three texts a reminder that many days from the end of validity sends. */
@@ -147,11 +162,11 @@ export const kindOf = (offsetDays: number): TemplateKind => (offsetDays < 0 ? 'b
 /** The days the preview of a kind pretends to be at: the first reminder of that kind, else a typical one. */
 export function sampleOffset(kind: TemplateKind, offsets: readonly number[]): number {
   const own = [...offsets].sort((a, b) => a - b).find((o) => kindOf(o) === kind);
-  return own ?? (kind === 'before' ? -30 : kind === 'on' ? 0 : 14);
+  return own ?? (kind === 'before' ? -30 : kind === 'on' ? 0 : kind === 'after' ? 14 : 30);
 }
 
 /** The steps as they are saved: each carries the text of its kind (the server still keeps a text per step). */
-export function withTemplateTexts<T extends ValidityStep>(steps: readonly T[], templates: readonly ValidityTemplate[]): T[] {
+export function withTemplateTexts<T extends ValidityStep>(steps: readonly T[], templates: readonly TemplateText[]): T[] {
   return steps.map((step) => {
     const tpl = templates.find((t) => t.kind === kindOf(step.offsetDays));
     return tpl === undefined ? step : { ...step, subject: tpl.subject, bodyHtml: tpl.bodyHtml };

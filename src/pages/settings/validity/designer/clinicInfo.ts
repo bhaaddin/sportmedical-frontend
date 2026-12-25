@@ -1,0 +1,90 @@
+/*
+ * What the designer knows about the clinic (from Údaje ordinace, `/api/public/clinic`) and the sample client the preview
+ * pretends to write to. The saved e-mail never carries any of the sample: it keeps `{{key}}`; only the opening-hours
+ * table and the map link are baked from the clinic's own details.
+ */
+import type { PublicClinic } from '../../../../api/clinicSettings';
+
+export interface ClinicInfo {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  /** The last part of the address ("Praha 4 – Michle"), for the header's right corner. */
+  city: string;
+  /** Parking / public transport: the app has no such setting yet, so it stays empty until the server fills it. */
+  parking: string;
+  hoursText: string;
+  hours: Array<readonly [string, string]>;
+}
+
+/** The server writes this when the clinic's name is empty. */
+export const FALLBACK_CLINIC_NAME = 'SportMedical Diagnostics';
+
+const TIME = '(?:\\d{1,2}(?:[:.]\\d{2})?\\s*[–—-]\\s*\\d{1,2}(?:[:.]\\d{2})?|zavřeno|zavreno)';
+const HOURS_ROW = new RegExp(`^(.*?)[\\s:,]+(${TIME})\\s*$`, 'i');
+
+/** "Po–Pá 7:00–18:00; So 8:00–12:00" becomes rows of [days, time]; text that is not that stays one row. */
+export function hoursRows(text: string): Array<readonly [string, string]> {
+  const parts = text.split(/\s*(?:;|\n|\|)\s*/).map((p) => p.trim()).filter((p) => p !== '');
+  return parts.map((part) => {
+    const m = HOURS_ROW.exec(part);
+    return m === null || (m[1] ?? '').trim() === '' ? ([part, ''] as const) : ([(m[1] ?? '').trim(), (m[2] ?? '').trim()] as const);
+  });
+}
+
+export function cityOf(address: string): string {
+  const parts = address.split(',').map((p) => p.trim()).filter((p) => p !== '');
+  return parts.length > 1 ? (parts[parts.length - 1] ?? '') : '';
+}
+
+export function clinicInfoOf(clinic: PublicClinic | undefined): ClinicInfo {
+  const text = (clinic?.openingHours ?? '').trim();
+  const address = (clinic?.address ?? '').trim();
+  return {
+    name: (clinic?.name ?? '').trim() || FALLBACK_CLINIC_NAME,
+    phone: (clinic?.phone ?? '').trim(),
+    email: (clinic?.email ?? '').trim(),
+    address,
+    city: cityOf(address),
+    parking: '',
+    hoursText: text,
+    hours: hoursRows(text),
+  };
+}
+
+/** A Google Maps search for the address. Without an address the placeholder stays and the server fills it in. */
+export function mapsUrlOf(address: string): string {
+  return address === ''
+    ? 'https://www.google.com/maps/search/?api=1&query={{klinika.adresa}}'
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+}
+
+export type Gender = 'M' | 'F';
+
+/** The sample client of the preview: invented, with the clinic's own details filled in. */
+export function sampleData(gender: Gender, offset: number, clinic: ClinicInfo): Record<string, string> {
+  const n = Math.abs(offset);
+  const dny = n === 1 ? 'den' : n <= 4 ? 'dny' : 'dní';
+  const kdy = offset === 0 ? 'dnes' : offset < 0 ? (n === 7 ? 'za týden' : `za ${n} ${dny}`) : (n === 14 ? 'před dvěma týdny' : n === 7 ? 'před týdnem' : `před ${n} ${n === 1 ? 'dnem' : 'dny'}`);
+  const F = gender === 'F';
+  return {
+    'klient.osloveni': F ? 'Dobrý den, paní Nováková' : 'Dobrý den, pane Nováku',
+    'klient.jmeno': F ? 'Jana' : 'Jan',
+    'klient.mohl': F ? 'mohla' : 'mohl',
+    'klient.byl': F ? 'byla' : 'byl',
+    'klient.objednal': F ? 'objednala' : 'objednal',
+    'prohlidka.datum': '24. 1. 2026',
+    'prohlidka.datum_slovy': '24. ledna 2026',
+    'prohlidka.platnost_do': '24. 1. 2027',
+    'prohlidka.dni': offset === 0 ? 'dnes' : `${n} ${dny}`,
+    'prohlidka.kdy': kdy,
+    'klinika.nazev': clinic.name,
+    'klinika.telefon': clinic.phone === '' ? '[Telefon ordinace není nastavený]' : clinic.phone,
+    'klinika.email': clinic.email === '' ? '[E-mail ordinace není nastavený]' : clinic.email,
+    'klinika.mesto': clinic.city,
+    'klinika.adresa': clinic.address,
+    'klinika.hodiny': clinic.hoursText,
+    'klinika.parkovani': clinic.parking,
+  };
+}

@@ -2,11 +2,11 @@
    PLATNOST PROHLÍDEK - nastavení  (route: /nastaveni/platnost-prohlidek)
 
    Everything about the reminder e-mails in one place and one save bar: whether they go out at all, when, how long an
-   examination is valid, when the reminders go, the three e-mail texts (before / on the day / after) with their one look,
-   and where "Objednat se" leads. A reminder only says WHEN; the text it sends is the one of its kind.
-   Nothing here is a developer's text: the wording is written like in Word, with chips for the client's details.
+   examination is valid, when the reminders go, what happens after a client answers, the four designed e-mails (before /
+   on the day / after / the check after a pause) and where "Objednat se" leads. A reminder only says WHEN; the e-mail it
+   sends is the one of its kind. Nothing here is a developer's text: the wording is written like in Word, with chips.
    ══════════════════════════════════════════════════════════════ */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControl, FormControlLabel, IconButton, MenuItem,
   Radio, RadioGroup, Snackbar, Stack, Switch, TextField, Typography,
@@ -14,16 +14,18 @@ import {
 import { Add, DeleteOutlined } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { readPublicClinic } from '../../../api/clinicSettings';
 import { validityApi } from '../../../api/validity';
-import type { TemplateKind, ValiditySettings, ValidityStep, ValidityTemplate } from '../../../api/validity';
+import type { FollowUp, ValiditySettings, ValidityStep, ValidityTemplate } from '../../../api/validity';
 import { errorText } from '../../../components/booking/errorText';
 import { MUTED_SX, TARGET_SX } from '../../../ui/shelf';
 import { isNotDeployed, NOT_DEPLOYED_TEXT, NOT_DEPLOYED_TITLE, offsetText } from '../../validity/validityModel';
 import { SettingsBoard } from '../SettingsBoard';
 import { SettingsScreen } from '../SettingsFrame';
-import { EmailDesigner, placeholdersOf } from './EmailDesigner';
+import { fallbackBody, KIND_IDS, parseKind, serializeKind, subjectOf } from './designer/designModel';
+import type { DesignDoc } from './designer/designModel';
 import {
-  amountOf, bookingChoice, directionOf, KIND_LABEL, kindOf, MAX_OFFSET, MAX_STEPS, MIN_STEPS, newStep, normalised, offsetFrom, sameJson, sortedSteps,
+  amountOf, bookingChoice, directionOf, followUpOf, KIND_LABEL, kindOf, MAX_OFFSET, MAX_STEPS, MIN_STEPS, newStep, normalised, offsetFrom, sameJson, sortedSteps,
   timingOf, validate, withTemplateTexts,
 } from './validityModel';
 import type { Direction } from './validityModel';
@@ -32,12 +34,28 @@ import { ValidityTabs } from '../../validity/ValidityTabs';
 const SETTINGS_KEY = ['validity', 'settings'] as const;
 const STEPS_KEY = ['validity', 'steps'] as const;
 const TEMPLATES_KEY = ['validity', 'templates'] as const;
+const CLINIC_KEY = ['public-clinic'] as const;
+
+/** The designer is a heavy screen of its own: it is fetched only when this page is opened. */
+const DesignerPanel = lazy(() => import('./designer/DesignerPanel'));
 
 type Row = ValidityStep & { key: string };
 
 const asNumber = (text: string): number => (text.trim() === '' ? Number.NaN : Number(text));
 const shown = (n: number): string | number => (Number.isNaN(n) ? '' : n);
 const stripKey = ({ key: _key, ...step }: Row): ValidityStep => step;
+
+/** The designs of the four e-mails as the server holds them (a kind it has none for starts from the fresh design). */
+function docFromTemplates(items: readonly ValidityTemplate[]): DesignDoc {
+  const doc = Object.fromEntries(KIND_IDS.map((kind) => [kind, parseKind(kind, items.find((t) => t.kind === kind)?.designJson)])) as DesignDoc;
+  const logo = KIND_IDS.map((k) => doc[k].logo).find((l) => l !== null) ?? null;
+  for (const kind of KIND_IDS) doc[kind].logo = logo;
+  return doc;
+}
+const docJson = (doc: DesignDoc): string => KIND_IDS.map((k) => serializeKind(doc[k])).join('\n');
+/** The texts of the four designs, for the checks and for the steps' own copy of their kind's text. */
+const textsOf = (doc: DesignDoc): ValidityTemplate[] =>
+  KIND_IDS.map((kind) => ({ kind, subject: subjectOf(doc[kind]), bodyHtml: fallbackBody(doc[kind]), designJson: null, html: null, plan: null }));
 
 function NumberField({ label, value, onChange, error, suffix, width = 160, min, max }: {
   label: string; value: number; onChange: (n: number) => void; error?: string; suffix?: string; width?: number; min?: number; max?: number;
@@ -68,7 +86,7 @@ export default function ValiditySettingsPage() {
 
   const [settings, setSettings] = useState<ValiditySettings | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [templates, setTemplates] = useState<ValidityTemplate[] | null>(null);
+  const [doc, setDoc] = useState<DesignDoc | null>(null);
   const [confirmOn, setConfirmOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
@@ -81,24 +99,39 @@ export default function ValiditySettingsPage() {
   useEffect(() => { if (loadedSettings !== undefined && settings === null) setSettings(loadedSettings); }, [loadedSettings, settings]);
   useEffect(() => { if (loadedSteps !== undefined && rows === null) setRows(toRows(loadedSteps.items)); }, [loadedSteps, rows]);
   const loadedTemplates = templatesQuery.data;
-  useEffect(() => { if (loadedTemplates !== undefined && templates === null) setTemplates(loadedTemplates.items); }, [loadedTemplates, templates]);
+  const loadedDoc = useMemo(() => (loadedTemplates === undefined ? null : docFromTemplates(loadedTemplates.items)), [loadedTemplates]);
+  useEffect(() => { if (loadedDoc !== null && doc === null) setDoc(loadedDoc); }, [loadedDoc, doc]);
+  const clinicQuery = useQuery({ queryKey: CLINIC_KEY, queryFn: readPublicClinic, retry: false, staleTime: 60_000 });
 
-  const placeholders = useMemo(() => placeholdersOf(loadedTemplates?.placeholders ?? []), [loadedTemplates]);
+  const stepOffsets = useMemo(() => (rows ?? []).map((r) => r.offsetDays), [rows]);
   const problems = useMemo(
-    () => (settings !== null && rows !== null && templates !== null ? validate(settings, rows, templates) : { fields: {}, any: false }),
-    [settings, rows, templates],
+    () => (settings !== null && rows !== null && doc !== null ? validate(settings, rows, textsOf(doc)) : { fields: {}, any: false }),
+    [settings, rows, doc],
   );
-  const dirty = settings !== null && rows !== null && templates !== null && loadedSettings !== undefined && loadedSteps !== undefined && loadedTemplates !== undefined
-    && (!sameJson(normalised(settings), normalised(loadedSettings))
-      || !sameJson(timingOf(rows.map(stripKey)), timingOf(loadedSteps.items))
-      || !sameJson(templates, loadedTemplates.items));
+  // The designed e-mails are saved with their rendered html; until every kind has one the server still sends the old text.
+  const notDesigned = loadedTemplates !== undefined && KIND_IDS.some((kind) => (loadedTemplates.items.find((t) => t.kind === kind)?.html ?? '') === '');
+  const designChanged = doc !== null && loadedDoc !== null && docJson(doc) !== docJson(loadedDoc);
+  const timingChanged = rows !== null && loadedSteps !== undefined && !sameJson(timingOf(rows.map(stripKey)), timingOf(loadedSteps.items));
+  const dirty = settings !== null && rows !== null && doc !== null && loadedSettings !== undefined && loadedSteps !== undefined && loadedTemplates !== undefined
+    && (!sameJson(normalised(settings), normalised(loadedSettings)) || timingChanged || designChanged || notDesigned);
 
   const save = useMutation({
     mutationFn: async () => {
       // Texts and steps first: if they are refused, sending must not have been switched on with the old ones.
-      const savedTemplates = await validityApi.saveTemplates(templates!);
-      queryClient.setQueryData(TEMPLATES_KEY, savedTemplates);
-      setTemplates(savedTemplates.items);
+      // The e-mails are drawn again whenever their design or the days of the reminders changed (the plan timeline has one
+      // cell for every reminder); the pictures they carry are uploaded and replaced by https addresses on the way.
+      let savedTemplates = loadedTemplates!;
+      if (designChanged || timingChanged || notDesigned) {
+        const [{ buildAllTemplates }, { createBrowserImages }, { clinicInfoOf }] = await Promise.all([import('./designer/emailBuild'), import('./designer/browserImages'), import('./designer/clinicInfo')]);
+        const clinic = clinicInfoOf(await readPublicClinic());
+        const built = await buildAllTemplates({
+          doc: doc!, clinic, stepOffsets: rows!.map((r) => r.offsetDays), origin: window.location.origin, images: createBrowserImages(() => undefined), upload: validityApi.uploadAsset,
+        });
+        const answer = await validityApi.saveTemplates(built);
+        savedTemplates = { ...answer, items: answer.items.map((it) => { const b = built.find((x) => x.kind === it.kind); return { ...it, designJson: it.designJson ?? b?.designJson ?? null, html: it.html ?? b?.html ?? null, plan: it.plan ?? b?.plan ?? null }; }) };
+        queryClient.setQueryData(TEMPLATES_KEY, savedTemplates);
+        setDoc(docFromTemplates(savedTemplates.items));
+      }
       const savedSteps = await validityApi.saveSteps(withTemplateTexts(rows!.map(stripKey), savedTemplates.items));
       queryClient.setQueryData(STEPS_KEY, savedSteps);
       setRows(toRows(savedSteps.items));
@@ -117,7 +150,7 @@ export default function ValiditySettingsPage() {
   const onDiscard = () => {
     if (loadedSettings !== undefined) setSettings(loadedSettings);
     if (loadedSteps !== undefined) setRows(toRows(loadedSteps.items));
-    if (loadedTemplates !== undefined) setTemplates(loadedTemplates.items);
+    if (loadedDoc !== null) setDoc(loadedDoc);
     setTried(false);
     save.reset();
   };
@@ -125,18 +158,16 @@ export default function ValiditySettingsPage() {
   const queries = [settingsQuery, stepsQuery, templatesQuery];
   const notDeployed = queries.some((q) => q.isError && isNotDeployed(q.error));
   const failed = queries.some((q) => q.isError) && !notDeployed;
-  const waiting = !notDeployed && !failed && (settings === null || rows === null || templates === null);
+  const waiting = !notDeployed && !failed && (settings === null || rows === null || doc === null);
   const err = (key: string): string | undefined => (tried ? problems.fields[key] : undefined);
 
   const patch = (change: Partial<ValiditySettings>) => setSettings((s) => (s === null ? s : { ...s, ...change }));
-  const patchLook = (change: Partial<ValiditySettings['look']>) => setSettings((s) => (s === null ? s : { ...s, look: { ...s.look, ...change } }));
+  const patchFollow = (change: Partial<FollowUp>) => setSettings((s) => (s === null ? s : { ...s, followUp: { ...followUpOf(s), ...change } }));
   /** Steps are always shown in time order: the most days before the anniversary first, the latest after it last. */
   const sortRows = () => setRows((r) => (r === null ? r : sortedSteps(r)));
   const patchRow = (key: string, change: Partial<ValidityStep>) => setRows((r) => (r === null ? r : r.map((x) => (x.key === key ? { ...x, ...change } : x))));
-  const patchTemplate = (kind: TemplateKind, change: Partial<Pick<ValidityTemplate, 'subject' | 'bodyHtml'>>) =>
-    setTemplates((list) => (list === null ? list : list.map((x) => (x.kind === kind ? { ...x, ...change } : x))));
 
-  const body = settings !== null && rows !== null && templates !== null ? (
+  const body = settings !== null && rows !== null && doc !== null ? (
     <Stack spacing={3}>
       {tried && problems.any ? <Alert severity="warning">Než půjde uložit, opravte označená místa.</Alert> : null}
       {save.error != null ? <Alert severity="error">{errorText(save.error, t)}</Alert> : null}
@@ -214,7 +245,7 @@ export default function ValiditySettingsPage() {
       <SettingsBoard
         id="validity-steps"
         title="Připomínky"
-        hint="Kolik e-mailů a kdy. Text každé připomínky je ten z části E-maily podle toho, zda jde před koncem platnosti, v den, nebo po něm."
+        hint="Kolik e-mailů a kdy. E-mail každé připomínky je ten z části E-maily podle toho, zda jde před koncem platnosti, v den, nebo po něm."
         count={rows.length}
         controls={(
           <Button startIcon={<Add />} variant="outlined" disabled={rows.length >= MAX_STEPS} onClick={() => setRows(sortedSteps([...rows, { ...newStep(rows.map((r) => r.offsetDays)), key: `new-${(counter.current += 1)}` }]))} sx={TARGET_SX}>
@@ -277,18 +308,21 @@ export default function ValiditySettingsPage() {
         </Stack>
       </SettingsBoard>
 
-      <SettingsBoard id="validity-look" title="E-maily" hint="Tři texty – před koncem platnosti, v den konce a po konci – a jeden vzhled. Náhled ukazuje přesně ten vybraný.">
-        <EmailDesigner
-          templates={templates}
-          onTemplate={patchTemplate}
-          placeholders={placeholders}
-          look={settings.look}
-          originalLook={loadedSettings?.look ?? settings.look}
-          onLook={patchLook}
-          offsets={rows.filter((r) => r.enabled).map((r) => r.offsetDays)}
-          errors={tried ? problems.fields : {}}
-          onToast={setToast}
-        />
+      <SettingsBoard id="validity-followup" title="Když pacient odpoví" hint="Co se stane, když v e-mailu klepne na „Termín už mám“ nebo „Prohlídku mám za sebou“">
+        <FollowUpBlock value={followUpOf(settings)} onChange={patchFollow} err={err} />
+      </SettingsBoard>
+
+      <SettingsBoard id="validity-look" title="E-maily" hint="Čtyři e-maily – před koncem platnosti, v den konce, po konci a kontrola po pauze. Náhled ukazuje přesně ten, který odejde.">
+        <Suspense fallback={<Typography sx={MUTED_SX}>Načítám editor e-mailů…</Typography>}>
+          <DesignerPanel
+            doc={doc}
+            onDoc={setDoc}
+            clinic={clinicQuery.data}
+            stepOffsets={stepOffsets}
+            errors={tried ? problems.fields : {}}
+            onToast={setToast}
+          />
+        </Suspense>
       </SettingsBoard>
 
       <SettingsBoard id="validity-booking" title="Objednání" hint="Kam vede tlačítko „Objednat se“">
@@ -381,5 +415,48 @@ function DaysField({ amount, disabled, onAmount, onDone }: { amount: number; dis
       slotProps={{ htmlInput: { min: 1, max: MAX_OFFSET, 'aria-label': 'Počet dní' } }}
       sx={{ '& .MuiInputBase-root': { minHeight: 44 } }}
     />
+  );
+}
+
+const dayWord = (n: number): string => (n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní');
+
+/** A number typed inside a sentence. */
+function InlineDays({ label, value, min, max, onChange, error }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; error?: string }) {
+  return (
+    <TextField
+      type="number"
+      size="small"
+      value={shown(value)}
+      onChange={(e) => onChange(asNumber(e.target.value))}
+      error={error !== undefined}
+      title={error}
+      slotProps={{ htmlInput: { min, max, inputMode: 'numeric', 'aria-label': label } }}
+      sx={{ width: 92, mx: 0.75, '& .MuiInputBase-root': { minHeight: 44 } }}
+    />
+  );
+}
+
+/** What happens after a client answers: three deadlines, each as one clear sentence with its number inside. */
+function FollowUpBlock({ value, onChange, err }: { value: FollowUp; onChange: (change: Partial<FollowUp>) => void; err: (key: string) => string | undefined }) {
+  const line = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 0.5, minHeight: 44 } as const;
+  return (
+    <Stack spacing={1.25} data-testid="follow-up">
+      <Box sx={line}>
+        <Typography component="span"><b>Termín u vás:</b> když ho do</Typography>
+        <InlineDays label="Dní na ověření termínu u vás" value={value.verifyHereDays} min={1} max={90} onChange={(n) => onChange({ verifyHereDays: n })} error={err('followUp.verifyHereDays')} />
+        <Typography component="span">{`${dayWord(value.verifyHereDays)} nenajdeme v našem kalendáři, připomínky pokračují.`}</Typography>
+      </Box>
+      <Box sx={line}>
+        <Typography component="span"><b>Termín jinde bez data:</b> připomínky pozastavíme na</Typography>
+        <InlineDays label="Dní pauzy při termínu jinde bez data" value={value.pauseElsewhereDays} min={1} max={180} onChange={(n) => onChange({ pauseElsewhereDays: n })} error={err('followUp.pauseElsewhereDays')} />
+        <Typography component="span">{`${dayWord(value.pauseElsewhereDays)}, pak pošleme jeden kontrolní e-mail (vzor Kontrola).`}</Typography>
+      </Box>
+      <Box sx={line}>
+        <Typography component="span"><b>Termín jinde s datem:</b></Typography>
+        <InlineDays label="Dní po termínu jinde" value={value.elsewhereGraceDays} min={0} max={30} onChange={(n) => onChange({ elsewhereGraceDays: n })} error={err('followUp.elsewhereGraceDays')} />
+        <Typography component="span">{`${dayWord(value.elsewhereGraceDays)} po termínu bereme prohlídku jako absolvovanou – nová platnost od toho dne.`}</Typography>
+      </Box>
+      {(['verifyHereDays', 'pauseElsewhereDays', 'elsewhereGraceDays'] as const).map((k) => (err(`followUp.${k}`) !== undefined ? <Alert key={k} severity="warning">{err(`followUp.${k}`)}</Alert> : null))}
+    </Stack>
   );
 }

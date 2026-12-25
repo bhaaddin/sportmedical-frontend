@@ -27,6 +27,8 @@ const overviewSchema = z.object({
   examined: count,
   unsubscribed: count,
   noEmail: count,
+  /** v2: answered "booked elsewhere" (Objednaný jinde). */
+  bookedElsewhere: count,
   dueNext30Days: count,
   sentLast30Days: count,
   enabled: z.boolean().default(false),
@@ -49,6 +51,10 @@ const clientRowSchema = z.object({
   lastSentAtUtc: text,
   nextStep: nextStepSchema.nullish().transform((v) => v ?? null),
   homeOffice: text,
+  /** v2 deadlines (YYYY-MM-DD): check the booking here by / the exam elsewhere is dated / reminders resume on. */
+  verifyUntil: text,
+  elsewhereDate: text,
+  resumeOn: text,
 });
 export type ClientRow = z.infer<typeof clientRowSchema>;
 
@@ -128,6 +134,15 @@ export const emailLookSchema = z.object({
 });
 export type EmailLook = z.infer<typeof emailLookSchema>;
 
+/** v2: what happens after a client answers (docs/CONTRACT.md "followUp"). A missing block means these defaults. */
+export const FOLLOW_UP_DEFAULTS = { verifyHereDays: 14, pauseElsewhereDays: 30, elsewhereGraceDays: 1 } as const;
+export const followUpSchema = z.object({
+  verifyHereDays: z.number().default(FOLLOW_UP_DEFAULTS.verifyHereDays),
+  pauseElsewhereDays: z.number().default(FOLLOW_UP_DEFAULTS.pauseElsewhereDays),
+  elsewhereGraceDays: z.number().default(FOLLOW_UP_DEFAULTS.elsewhereGraceDays),
+});
+export type FollowUp = z.infer<typeof followUpSchema>;
+
 export const validitySettingsSchema = z.object({
   enabled: z.boolean().default(false),
   testEmail: text,
@@ -138,6 +153,8 @@ export const validitySettingsSchema = z.object({
   sendToHour: z.number().default(18),
   dailyLimit: z.number().default(100),
   look: emailLookSchema,
+  /** Absent in settings saved before v2: read it as `settings.followUp ?? FOLLOW_UP_DEFAULTS`. */
+  followUp: followUpSchema.optional(),
 });
 export type ValiditySettings = z.infer<typeof validitySettingsSchema>;
 
@@ -156,9 +173,24 @@ const stepsSchema = z.object({
 });
 export type ValiditySteps = z.infer<typeof stepsSchema>;
 
-export const TEMPLATE_KINDS = ['before', 'on', 'after'] as const;
+/** The four e-mail texts: before / on / after the end of validity, and `check` ("Proběhla už prohlídka?") after a pause. */
+export const TEMPLATE_KINDS = ['before', 'on', 'after', 'check'] as const;
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
-const templateSchema = z.object({ kind: z.enum(TEMPLATE_KINDS), subject: z.string().default(''), bodyHtml: z.string().default('') });
+
+/** The timeline of the "plan" block of one reminder, as HTML (it replaces `{{plan.casova_osa}}`). */
+const planFragmentSchema = z.object({ offsetDays: z.number(), html: z.string() });
+export type PlanFragment = z.infer<typeof planFragmentSchema>;
+
+const templateSchema = z.object({
+  kind: z.enum(TEMPLATE_KINDS),
+  subject: z.string().default(''),
+  bodyHtml: z.string().default(''),
+  /** The designer's state of this kind (the server only keeps it). */
+  designJson: text,
+  /** The whole e-mail document with `{{key}}` left in. When set, it is what is sent. */
+  html: text,
+  plan: z.array(planFragmentSchema).nullish().transform((v) => v ?? null),
+});
 export type ValidityTemplate = z.infer<typeof templateSchema>;
 const templatesSchema = z.object({
   items: z.array(templateSchema),
@@ -169,6 +201,15 @@ export type ValidityTemplates = z.infer<typeof templatesSchema>;
 const renderedSchema = z.object({ subject: z.string(), html: z.string() });
 export type RenderedStep = z.infer<typeof renderedSchema>;
 const sentSchema = z.object({ sentTo: z.string() });
+const assetSchema = z.object({ url: z.string() });
+
+/** An unsaved design, as preview and test-send take it (v2). */
+export interface DesignDraft {
+  kind: TemplateKind;
+  subject: string;
+  html: string;
+  plan: PlanFragment[];
+}
 
 async function request<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -240,9 +281,13 @@ export const validityApi = {
   saveTemplates: (items: ValidityTemplate[]): Promise<ValidityTemplates> =>
     request(async () => parseResponse(templatesSchema, (await client.put(`${BASE}/templates`, { items })).data)),
 
-  preview: (step: ValidityStep, look?: EmailLook): Promise<RenderedStep> =>
-    request(async () => parseResponse(renderedSchema, (await client.post(`${BASE}/preview`, { step, look })).data)),
+  preview: (step: ValidityStep, look?: EmailLook, draft?: DesignDraft): Promise<RenderedStep> =>
+    request(async () => parseResponse(renderedSchema, (await client.post(`${BASE}/preview`, { step, look, ...draft })).data)),
 
-  testSend: (step: ValidityStep, look?: EmailLook, to?: string): Promise<{ sentTo: string }> =>
-    request(async () => parseResponse(sentSchema, (await client.post(`${BASE}/steps/test-send`, { step, look, to })).data)),
+  testSend: (step: ValidityStep, look?: EmailLook, to?: string, draft?: DesignDraft): Promise<{ sentTo: string }> =>
+    request(async () => parseResponse(sentSchema, (await client.post(`${BASE}/steps/test-send`, { step, look, to, ...draft })).data)),
+
+  /** Uploads one image (a data URL, png or jpeg, up to 1.5 MB) for use in e-mails; the same picture gives the same https URL. */
+  uploadAsset: (dataUrl: string): Promise<string> =>
+    request(async () => parseResponse(assetSchema, (await client.post(`${BASE}/assets`, { dataUrl })).data).url),
 };
