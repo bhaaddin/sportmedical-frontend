@@ -19,7 +19,8 @@ const pattern = (placeholder: string) => new RegExp(`\\{\\{\\s*${placeholder.rep
 /** The clinic details the text uses that Údaje ordinace leave empty, in a fixed order. */
 export function missingClinicFields(text: string, clinic: PublicClinic | undefined): ClinicField[] {
   if (clinic === undefined) return [];
-  return CLINIC_FIELDS.filter((f) => uses(text, f.placeholder) && clinic[f.field].trim() === '').map((f) => f.field);
+  // An empty name is never a gap: the server writes "SportMedical Diagnostics" then.
+  return CLINIC_FIELDS.filter((f) => f.field !== 'name' && uses(text, f.placeholder) && clinic[f.field].trim() === '').map((f) => f.field);
 }
 
 /** The draft as the preview is asked for it: each missing detail becomes a red, clickable "… není nastavený". */
