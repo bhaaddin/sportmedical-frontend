@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { missingClinicFields, missingText } from './clinicGaps';
+import { missingClinicFields, missingText, redMissing, splitMissing } from './clinicGaps';
 
 const clinic = { name: '', email: 'zz@example.invalid', phone: '', address: '', bookingEnabled: true, openingHours: null };
 
@@ -14,5 +14,16 @@ describe('missing clinic details', () => {
   it('writes the marker the preview shows', () => {
     expect(missingText('city')).toBe('[Město / čtvrť není nastavené]');
     expect(missingText('phone')).toBe('[Telefon ordinace není nastavený]');
+  });
+  it('paints the marker red in the text, never inside an attribute', () => {
+    const m = missingText('city');
+    const out = redMissing(`<img alt="${m}"><b>${m}</b> [jiný text]`);
+    expect(out).toContain(`<img alt="${m}">`);
+    expect(out).toMatch(/<b><span data-missing="" style="color:#C62828[^"]*">\[Město \/ čtvrť není nastavené\]<\/span><\/b> \[jiný text\]$/);
+  });
+  it('cuts a plain line at the markers', () => {
+    expect(splitMissing(`Volejte ${missingText('phone')}.`)).toEqual([
+      { text: 'Volejte ', missing: false }, { text: missingText('phone'), missing: true }, { text: '.', missing: false },
+    ]);
   });
 });

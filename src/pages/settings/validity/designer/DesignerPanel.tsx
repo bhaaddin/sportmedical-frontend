@@ -17,7 +17,7 @@ import { useIsDesktop } from '../../../../layout/useDevice';
 import { MUTED_SX, TARGET_SX } from '../../../../ui/shelf';
 import { ClinicDataDialog } from '../ClinicDataDialog';
 import { LogoPickerDialog } from '../../../../components/brand/LogoPickerDialog';
-import { CLINIC_FIELDS, missingClinicFields, missingText } from '../clinicGaps';
+import { CLINIC_FIELDS, MISSING_STYLE, missingClinicFields, missingText, splitMissing } from '../clinicGaps';
 import type { ClinicField } from '../clinicGaps';
 import { createBrowserImages, readImageFile } from './browserImages';
 import { clinicInfoOf, mapsUrlOf, sampleData } from './clinicInfo';
@@ -60,6 +60,11 @@ function dayOptions(kind: KindId, offsets: readonly number[]): number[] {
 }
 
 /** What the e-mail's map is, and why it is not the real one when it is not. */
+/** One line of text with the details the clinic has not filled in shown in red. */
+function WithMissing({ text }: { text: string }) {
+  return <>{splitMissing(text).map((p, i) => (p.missing ? <span key={i} data-missing="" style={MISSING_STYLE}>{p.text}</span> : p.text))}</>;
+}
+
 function MapNotice({ state, mayFill, onRetry, onFix }: { state: MapState; mayFill: boolean; onRetry: () => void; onFix: () => void }) {
   if (state.state === 'ok') return null;
   if (state.state === 'loading') {
@@ -347,7 +352,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
       >
         <Box sx={{ width: 36, height: 36, borderRadius: '50%', flex: 'none', backgroundSize: 'cover' }} style={{ backgroundImage: `url(${avatar})` }} />
         <Box sx={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', flex: 1, minWidth: 0 }}>
-          <b>{info.name}</b><br /><b>{result.subject}</b> <Box component="span" sx={{ opacity: 0.65 }}>{`– ${result.preheader}`}</Box>
+          <b>{info.name}</b><br /><b><WithMissing text={result.subject} /></b> <Box component="span" sx={{ opacity: 0.65 }}>– <WithMissing text={result.preheader} /></Box>
         </Box>
         <Box component="span" sx={{ opacity: 0.6 }}>9:41</Box>
       </Box>

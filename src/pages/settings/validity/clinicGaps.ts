@@ -33,7 +33,6 @@ const valueOf = (field: ClinicField, clinic: PublicClinic, extra?: ClinicGapExtr
 };
 
 const uses = (text: string, placeholder: string) => new RegExp(`\\{\\{\\s*${placeholder.replace('.', '\\.')}\\s*\\}\\}`).test(text);
-const pattern = (placeholder: string) => new RegExp(`\\{\\{\\s*${placeholder.replace('.', '\\.')}\\s*\\}\\}`, 'g');
 
 /** The clinic details the text uses that Údaje ordinace leave empty, in a fixed order. */
 export function missingClinicFields(text: string, clinic: PublicClinic | undefined, extra?: ClinicGapExtra): ClinicField[] {
@@ -42,16 +41,15 @@ export function missingClinicFields(text: string, clinic: PublicClinic | undefin
   return CLINIC_FIELDS.filter((f) => f.field !== 'name' && uses(text, f.placeholder) && valueOf(f.field, clinic, extra).trim() === '').map((f) => f.field);
 }
 
-/** The draft as the preview is asked for it: each missing detail becomes a red, clickable "… není nastavený". */
-export function markMissing(subject: string, body: string, missing: ClinicField[]): { subject: string; body: string } {
-  let s = subject;
-  let b = body;
-  for (const f of CLINIC_FIELDS.filter((x) => missing.includes(x.field))) {
-    s = s.replace(pattern(f.placeholder), `[${f.missing}]`);
-    b = b.replace(
-      pattern(f.placeholder),
-      `<span data-missing="${f.field}" style="color:#C62828;font-weight:700;text-decoration:underline;cursor:pointer">${f.missing}</span>`,
-    );
-  }
-  return { subject: s, body: b };
-}
+/** Red on a light chip: readable on a white card, on a photo, on an orange button and in the dark mode alike. */
+export const MISSING_STYLE = { color: '#C62828', backgroundColor: '#FDECEA', fontWeight: 700, borderRadius: '4px', padding: '0 4px' } as const;
+const MISSING_CSS = 'color:#C62828;background-color:#FDECEA;font-weight:700;border-radius:4px;padding:0 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone';
+const MARKERS = CLINIC_FIELDS.map((f) => missingText(f.field).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+
+/** The live preview's html with every "[… není nastavený]" in red. Only text is touched, never an attribute (alt, href). */
+export const redMissing = (html: string): string =>
+  html.replace(new RegExp(`<[^>]*>|${MARKERS}`, 'g'), (m) => (m.startsWith('<') ? m : `<span data-missing="" style="${MISSING_CSS}">${m}</span>`));
+
+/** A plain text (the inbox line) cut into pieces, so that the missing details can be shown in red. */
+export const splitMissing = (text: string): Array<{ text: string; missing: boolean }> =>
+  text.split(new RegExp(`(${MARKERS})`)).map((part, i) => ({ text: part, missing: i % 2 === 1 })).filter((p) => p.text !== '');

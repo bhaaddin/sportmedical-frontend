@@ -11,6 +11,7 @@ import { hexA, lum, mixHex } from './colorMath';
 import { LOGO_H, MOTIFS, answersSwapped, plainText, subjectOf } from './designModel';
 import type { ButtonOpts, IconStyle, KindDesign, KindId, SectionState, ShadowId } from './designModel';
 import { FONT_FACES } from './fontFaces';
+import { redMissing } from '../clinicGaps';
 
 export interface ImageSource {
   /** A PNG data URL of the icon, or null while it is still being drawn (the caller renders again when ready). */
@@ -593,6 +594,7 @@ export function renderEmail(input: RenderInput): RenderResult {
   const pre = plainText(preview ? fillWith(c.preheader ?? '', input.data) : (c.preheader ?? ''));
   const pick = input.outline;
   const interactive = pick === undefined ? '' : `[data-sec]{cursor:pointer}[data-sec]:hover{outline:3px dashed ${pick};outline-offset:-3px}[data-sec].sel{outline:3px solid ${pick};outline-offset:-3px}`;
+  const rows = preview ? redMissing(r.join('')) : r.join(''); // the marks are for the clinic's eyes, never in the saved e-mail
   const html = `<!doctype html><html lang="cs" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"${input.dark ? ' class="force-dark"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
 <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subjectPlain)}</title>
 <!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><style>*{font-family:Arial,Helvetica,sans-serif!important}</style><![endif]-->
@@ -606,7 +608,7 @@ ${darkCss.replace(/(^|\})\s*\./g, '$1[data-ogsb] .')}</style></head>
 <body class="pg" style="margin:0;padding:0;background-color:${col.page}"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(pre)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="pg" bgcolor="${col.page}" style="background-color:${col.page}"><tr><td align="center" style="padding:28px 10px">
 <!--[if mso]><table role="presentation" width="680" cellpadding="0" cellspacing="0" align="center"><tr><td><![endif]-->
-<table role="presentation" width="680" cellpadding="0" cellspacing="0" class="pp" style="width:100%;max-width:680px;background-color:${col.paper};color:${col.ink};font-family:${B};border-radius:4px;overflow:hidden">${r.join('')}</table>
+<table role="presentation" width="680" cellpadding="0" cellspacing="0" class="pp" style="width:100%;max-width:680px;background-color:${col.paper};color:${col.ink};font-family:${B};border-radius:4px;overflow:hidden">${rows}</table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`;
   return { subject: subjectPlain, preheader: pre, html, fontBase, btnDef, planCells: planCellsFn, missing };

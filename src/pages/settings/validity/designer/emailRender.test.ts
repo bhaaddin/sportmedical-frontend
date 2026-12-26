@@ -42,6 +42,22 @@ describe('the saved e-mail keeps every client detail as {{key}}', () => {
     expect(html).toContain('https://app.test/email/fonts/');
   });
 
+  it('shows the details the clinic has not filled in red in the preview, and never in the saved e-mail', () => {
+    const empty = clinicInfoOf({ name: '', phone: '', email: '', address: '', bookingEnabled: true }, { city: '', parking: '' });
+    for (const kind of KIND_IDS) {
+      for (const motif of MOTIF_IDS) {
+        const design = freshKind(kind);
+        design.design = motif;
+        const live = renderEmail(input(kind, design, { mode: 'preview', data: sampleData('M', -30, empty), hours: [['[Otevírací doba není nastavená]', '']], address: '' })).html;
+        const body = live.slice(live.indexOf('<table'));
+        const inText = body.replace(/<span data-missing=""[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '');
+        expect(body).toMatch(/<span data-missing=""[^>]*>\[Otevírací doba není nastavená\]/);
+        expect(inText).not.toContain('není nastaven');
+        expect(renderEmail(input(kind, design, { address: '' })).html).not.toContain('data-missing');
+      }
+    }
+  });
+
   it('draws every layout of the three variable sections', () => {
     for (const [section, layouts] of Object.entries(SECTION_LAYOUTS)) {
       for (const n of Object.keys(layouts).map(Number)) {
