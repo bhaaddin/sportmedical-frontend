@@ -225,7 +225,9 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
   /* Only what the e-mail shows counts; the footer's hours block uses the opening hours without a chip. */
   const shownSections = Object.fromEntries(Object.entries(motif.sections).filter(([, sec]) => sec.show !== false));
   const usesHours = motif.sections.footer !== undefined && motif.sections.footer.show !== false;
-  const missing = missingClinicFields(JSON.stringify(shownSections) + motif.subject + (usesHours ? '{{klinika.hodiny}}' : ''), clinic, info);
+  /* The header writes the clinic's name itself when there is no logo, or when the name stands beside or below it. */
+  const headerNames = motif.sections.header?.show !== false && (!kd.logo || (kd.logoName ?? 'hide') !== 'hide');
+  const missing = missingClinicFields(JSON.stringify(shownSections) + motif.subject + (usesHours ? '{{klinika.hodiny}}' : '') + (headerNames ? '{{klinika.nazev}}' : ''), clinic, info);
   const fillClinic = () => { if (mayFill) setFilling(missing); };
 
   const sectionKeys = MOTIFS[kd.design].sections.filter((s) => s.key !== 'button');
@@ -340,7 +342,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
     </Box>
   );
 
-  const initials = info.name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase();
+  const initials = info.name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase() || '?';
   const avatar = images.monogram(initials, motif.colors.accent, '#ffffff', MOTIFS[kd.design].fonts.mono);
   const preview = (
     <Box sx={{ minWidth: 0, ...(desktop ? { position: 'sticky', top: 0, alignSelf: 'start' } : {}) }}>
@@ -352,7 +354,7 @@ export default function DesignerPanel({ doc, onDoc, clinic, extra, stepOffsets, 
       >
         <Box sx={{ width: 36, height: 36, borderRadius: '50%', flex: 'none', backgroundSize: 'cover' }} style={{ backgroundImage: `url(${avatar})` }} />
         <Box sx={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', flex: 1, minWidth: 0 }}>
-          <b>{info.name}</b><br /><b><WithMissing text={result.subject} /></b> <Box component="span" sx={{ opacity: 0.65 }}>– <WithMissing text={result.preheader} /></Box>
+          <b><WithMissing text={info.name === '' ? missingText('name') : info.name} /></b><br /><b><WithMissing text={result.subject} /></b> <Box component="span" sx={{ opacity: 0.65 }}>– <WithMissing text={result.preheader} /></Box>
         </Box>
         <Box component="span" sx={{ opacity: 0.6 }}>9:41</Box>
       </Box>

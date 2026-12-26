@@ -11,12 +11,13 @@ import { OPENING_HOURS_MAX_LENGTH, saveSettings } from '../../../api/clinicSetti
 import { errorText } from '../../../components/booking/errorText';
 import { useIsPhone } from '../../../layout/useDevice';
 import { TARGET_SX } from '../../../ui/shelf';
-import { CLINIC_FIELDS } from './clinicGaps';
+import { BAKED_FIELDS, CLINIC_FIELDS } from './clinicGaps';
 import type { ClinicField } from './clinicGaps';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const PLACEHOLDER: Partial<Record<ClinicField, string>> = {
+  name: 'Ordinace Příklad',
   address: 'Ulice 12, 140 00 Praha 4',
   city: 'Praha 4 · Michle',
   hours: 'Po–Pá 8:00–18:00 · So 8:00–12:00',
@@ -34,18 +35,21 @@ export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicF
   /* Whatever is filled is saved; an empty field stays missing and is still listed afterwards. */
   const filled = shown.filter((f) => value(f.field).trim() !== '');
   const ready = filled.length > 0 && !emailBad;
+  const newAddress = filled.some((f) => f.field === 'address');
+  const redraws = filled.some((f) => BAKED_FIELDS.includes(f.field));
 
   const save = useMutation({
     mutationFn: async (): Promise<string | undefined> => {
       await saveSettings(Object.fromEntries(filled.map((f) => [f.settingKey, value(f.field).trim()])));
-      if (!filled.some((f) => f.field === 'address')) return undefined;
-      // A new address: the saved e-mails get the map of it (see refreshMap.ts). A failure here does not undo the save.
+      if (!redraws) return undefined;
+      // The saved e-mails carry the map, the initials and the hours of the clinic as they were: they are drawn again
+      // (see refreshMap.ts). A failure here does not undo the save.
       try {
         const { refreshEmailMap, mapOutcomeText } = await import('./refreshMap');
         const outcome = await refreshEmailMap();
-        return `Údaje ordinace uloženy. ${mapOutcomeText(outcome.map).text}`;
+        return `Údaje ordinace uloženy. ${newAddress ? mapOutcomeText(outcome.map).text : 'Uložené e-maily je už mají.'}`;
       } catch {
-        return 'Údaje ordinace uloženy. Uložené e-maily se ale nepodařilo překreslit s novou mapou – stane se to při dalším otevření této stránky.';
+        return 'Údaje ordinace uloženy. Uložené e-maily se ale nepodařilo překreslit – stane se to při dalším otevření této stránky.';
       }
     },
     onSuccess: async (message) => {
@@ -83,7 +87,7 @@ export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicF
       <DialogActions sx={{ px: 3, py: 2 }}>
         <Button onClick={onClose} sx={TARGET_SX}>Zrušit</Button>
         <Button variant="contained" disabled={!ready || save.isPending} onClick={() => save.mutate()} sx={TARGET_SX}>
-          {save.isPending ? (filled.some((f) => f.field === 'address') ? 'Ukládám a kreslím mapu…' : 'Ukládám…') : 'Uložit'}
+          {save.isPending ? (newAddress ? 'Ukládám a kreslím mapu…' : 'Ukládám…') : 'Uložit'}
         </Button>
       </DialogActions>
     </Dialog>

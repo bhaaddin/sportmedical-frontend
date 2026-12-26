@@ -104,23 +104,25 @@ export default function ValiditySettingsPage() {
   const stepOffsets = useMemo(() => (rows ?? []).map((r) => r.offsetDays), [rows]);
 
   /*
-   * Safety net for the map in the saved e-mails: when they were drawn for another address (it changed somewhere this
-   * page did not see) or the last try failed, they are drawn again once, in the background, for the current address.
+   * Safety net for the saved e-mails: when they were drawn for another address, name or opening hours (changed somewhere
+   * this page did not see) or the last map failed, they are drawn again once, in the background.
    */
   const mapChecked = useRef(false);
-  const clinicAddress = clinicQuery.data?.address;
+  const clinicCard = clinicQuery.data;
+  /* The server sends no reminder until the clinic has a name (reason "clinic-name-missing"). */
+  const nameless = clinicCard !== undefined && clinicCard.name.trim() === '';
   useEffect(() => {
-    if (mapChecked.current || loadedTemplates === undefined || clinicAddress === undefined) return;
+    if (mapChecked.current || loadedTemplates === undefined || clinicCard === undefined) return;
     if (!loadedTemplates.items.some((t) => (t.html ?? '') !== '')) return;
     mapChecked.current = true;
     void (async () => {
       const { mapOutcomeText, needsRefresh, readEmailMapRecord, refreshEmailMap } = await import('./refreshMap');
-      if (!needsRefresh(await readEmailMapRecord().catch(() => null), clinicAddress)) return;
+      if (!needsRefresh(await readEmailMapRecord().catch(() => null), { address: clinicCard.address, name: clinicCard.name, hours: clinicCard.openingHours ?? '' })) return;
       const outcome = await refreshEmailMap();
       void queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY });
-      if (outcome.rebuilt) setToast(outcome.map.state === 'ok' ? 'Mapa v uložených e-mailech je obnovená pro aktuální adresu ordinace.' : mapOutcomeText(outcome.map).text);
+      if (outcome.rebuilt) setToast(outcome.map.state === 'ok' ? 'Uložené e-maily jsou obnovené podle aktuálních údajů ordinace.' : mapOutcomeText(outcome.map).text);
     })().catch(() => undefined);
-  }, [loadedTemplates, clinicAddress, queryClient]);
+  }, [loadedTemplates, clinicCard, queryClient]);
   const problems = useMemo(
     () => (settings !== null && rows !== null && doc !== null ? validate(settings, rows, textsOf(doc)) : { fields: {}, any: false }),
     [settings, rows, doc],
@@ -203,8 +205,13 @@ export default function ValiditySettingsPage() {
               sx={{ minHeight: 44 }}
             />
             <Typography variant="body2" sx={MUTED_SX}>
-              {settings.enabled ? 'Zapnuto: e-maily odcházejí klientům podle plánu.' : 'Vypnuto: nikomu se nic neposílá, dokud to nezapnete.'}
+              {settings.enabled ? (nameless ? 'Zapnuto, ale odesílání čeká na název ordinace.' : 'Zapnuto: e-maily odcházejí klientům podle plánu.') : 'Vypnuto: nikomu se nic neposílá, dokud to nezapnete.'}
             </Typography>
+            {nameless ? (
+              <Alert severity="error" sx={{ mt: 1 }} data-testid="validity-no-name">
+                Název ordinace není nastavený. Dokud ho nevyplníte v Údajích ordinace, klientům se žádný e-mail neodešle. Ve zkušebním e-mailu bude „Zkušební název ordinace“.
+              </Alert>
+            ) : null}
           </Box>
           <TextField
             type="email"

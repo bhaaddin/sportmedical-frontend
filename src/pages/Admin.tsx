@@ -39,6 +39,9 @@ function Toggle({ checked, onChange, label, description }: {
 /* ─────────────────────────────────────────── */
 /*  PUBLIC DETAILS PAGE                        */
 /* ─────────────────────────────────────────── */
+/** Text compared without regard to extra spaces. */
+const squeeze = (v: string): string => v.trim().replace(/\s+/g, ' ');
+
 export default function Admin() {
   const [saved, setSaved] = useState(false);
 
@@ -63,8 +66,8 @@ export default function Admin() {
     enableBooking: true,
   });
 
-  /* The address as it was read: when a save changes it, the validity e-mails get the map of the new one. */
-  const [loadedAddress, setLoadedAddress] = useState<string | null>(null);
+  /* What the validity e-mails carry drawn in, as it was read: when a save changes it, they are drawn again. */
+  const [loadedCard, setLoadedCard] = useState<{ address: string; other: string } | null>(null);
   const [mapNote, setMapNote] = useState<{ severity: 'success' | 'warning' | 'info' | 'error'; text: string } | null>(null);
   const mayRedrawEmails = usePermission('communication.manage');
 
@@ -106,7 +109,7 @@ export default function Admin() {
           siteUrl: stored[PUBLIC_CLINIC_KEYS.siteUrl] ?? previous.siteUrl,
           enableBooking: (stored[PUBLIC_CLINIC_KEYS.bookingEnabled] ?? 'true') !== 'false',
         }));
-        setLoadedAddress(stored[PUBLIC_CLINIC_KEYS.address] ?? '');
+        setLoadedCard({ address: squeeze(stored[PUBLIC_CLINIC_KEYS.address] ?? ''), other: squeeze(`${stored[PUBLIC_CLINIC_KEYS.name] ?? ''}|${stored[PUBLIC_CLINIC_KEYS.openingHours] ?? ''}`) });
         setLoaded(true);
       })
       .catch(() => {
@@ -153,16 +156,18 @@ export default function Admin() {
       resetPublicSiteBase();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
-      const address = pub.contactAddress.trim();
-      if (loadedAddress !== null && address.replace(/\s+/g, ' ') !== loadedAddress.trim().replace(/\s+/g, ' ')) {
-        setLoadedAddress(address);
+      const card = { address: squeeze(pub.contactAddress), other: squeeze(`${pub.siteName}|${pub.openingHours}`) };
+      const newAddress = loadedCard !== null && card.address !== loadedCard.address;
+      if (newAddress || (loadedCard !== null && card.other !== loadedCard.other)) {
+        setLoadedCard(card);
         if (mayRedrawEmails) {
-          setMapNote({ severity: 'info', text: 'Adresa se změnila – kreslím novou mapu do e-mailů o platnosti prohlídky…' });
+          setMapNote({ severity: 'info', text: newAddress ? 'Adresa se změnila – kreslím novou mapu do e-mailů o platnosti prohlídky…' : 'Obnovuji e-maily o platnosti prohlídky podle nových údajů…' });
           try {
             const { refreshEmailMap, mapOutcomeText } = await import('./settings/validity/refreshMap');
-            setMapNote(mapOutcomeText((await refreshEmailMap()).map));
+            const outcome = await refreshEmailMap();
+            setMapNote(newAddress ? mapOutcomeText(outcome.map) : outcome.rebuilt ? { severity: 'success', text: 'E-maily o platnosti prohlídky mají nové údaje ordinace.' } : null);
           } catch {
-            setMapNote({ severity: 'error', text: 'Adresa je uložená, ale e-maily o platnosti se nepodařilo překreslit s novou mapou. Stane se to samo při dalším otevření Nastavení → Platnost prohlídek.' });
+            setMapNote({ severity: 'error', text: 'Údaje jsou uložené, ale e-maily o platnosti se nepodařilo překreslit. Stane se to samo při dalším otevření Nastavení → Platnost prohlídek.' });
           }
         }
       }
@@ -227,8 +232,9 @@ export default function Admin() {
         </Typography>
         <Grid container spacing={2.5}>
           <Grid size={{ xs: 12 }}>
-            <TextField fullWidth label="Název webu" value={pub.siteName}
-              onChange={e => updatePub('siteName', e.target.value)} />
+            <TextField fullWidth label="Název ordinace" value={pub.siteName}
+              onChange={e => updatePub('siteName', e.target.value)}
+              helperText="Vidí ho pacienti v e-mailech a při online objednání. Název firmy výše jde jen na faktury." />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             <TextField fullWidth label="Email" value={pub.contactEmail}

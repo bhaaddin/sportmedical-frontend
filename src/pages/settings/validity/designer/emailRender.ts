@@ -346,8 +346,9 @@ export function renderEmail(input: RenderInput): RenderResult {
   r.push('');
   const pt = S('end').portrait;
   const signText = plainF('end', 'sign');
-  const initials = (id === 'motiv4' ? signText.replace(/^MUDr\.\s*/, '') : input.clinicName).split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase();
-  const ptSrc = pt === 'none' ? null : !pt || pt === 'mono' ? images.monogram(initials, id === 'motiv4' ? '#1d1b18' : col.accent, id === 'motiv4' ? '#e9dcc7' : '#ffffff', d.fonts.mono) : photoUrl(pt);
+  const initials = (id === 'motiv4' ? signText.replace(/^MUDr\.\s*/, '') : input.clinicName).split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase() || (preview ? '?' : '');
+  /* Without a clinic name there are no initials: the preview shows "?", the saved e-mail leaves the round picture out. */
+  const ptSrc = pt === 'none' || (initials === '' && (!pt || pt === 'mono')) ? null : !pt || pt === 'mono' ? images.monogram(initials, id === 'motiv4' ? '#1d1b18' : col.accent, id === 'motiv4' ? '#e9dcc7' : '#ffffff', d.fonts.mono) : photoUrl(pt);
   const sign = `<table role="presentation" cellpadding="0" cellspacing="0" ${center ? 'align="center"' : ''}><tr>${ptSrc ? `<td valign="middle" style="padding-right:16px"><img src="${ptSrc}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border-radius:50%;border:0;object-fit:cover"></td>` : ''}
     <td valign="middle" style="text-align:left"><div style="font:${id === 'motiv4' ? `italic 500 22px/1.2 ${H}` : `600 15px/1.3 ${B}`}">${F('end', 'sign')}</div><div ${mu('end')};font:400 13px/1.4 ${B};margin-top:3px">${F('end', 'role')}</div></td></tr></table>`;
   const endTitle = id === 'motiv4' ? `font:italic 500 30px/1.25 ${H}` : id === 'motiv2' ? `font:400 32px/1.2 ${H};letter-spacing:-.6px` : `font:${id === 'motiv3' ? 800 : 700} 32px/1.15 ${H};letter-spacing:-.8px`;

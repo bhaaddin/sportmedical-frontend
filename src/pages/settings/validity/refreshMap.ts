@@ -1,13 +1,13 @@
 /*
- * When the clinic's address changes, the saved validity e-mails get the map of the new address.
+ * When the clinic's address, name or opening hours change, the saved validity e-mails are drawn again.
  *
- * The e-mails carry their map as a picture (e-mail programs show nothing live), so a new address means drawing the
- * saved designs again with the new map and saving them. This runs on its own after the address is saved in
+ * The e-mails carry their map and the initials of the clinic as pictures (e-mail programs show nothing live) and the
+ * opening hours as a ready table, so a change means drawing the saved designs again and saving them. This runs on its own after the address is saved in
  * Údaje ordinace or in the designer's "doplnit", and once more when the validity settings are opened and the saved
  * e-mails were made for another address (an address changed elsewhere). The drafts on screen are not touched: only
  * what the server holds is drawn again.
  *
- * What happened is kept in the setting `pub.emailMap` ({ address, state, reason?, at }), so every screen can say why
+ * What happened is kept in the setting `pub.emailMap` ({ address, name, hours, state, reason?, at }), so every screen can say why
  * the e-mails show the drawn illustration instead of the real map.
  */
 import { PUBLIC_CLINIC_KEYS, readSettings, saveSettings } from '../../../api/clinicSettings';
@@ -21,8 +21,14 @@ import type { MapState } from './designer/realMap';
 
 export const EMAIL_MAP_KEY = 'pub.emailMap';
 
+/** The clinic details that are drawn into the saved e-mails. */
+export interface DrawnDetails { address: string; name: string; hours: string }
+
 export interface EmailMapRecord {
   address: string;
+  /** Missing in a record written before the name and the hours were followed too: the e-mails are drawn once more. */
+  name?: string;
+  hours?: string;
   state: MapState['state'];
   reason?: string;
   at: string;
@@ -45,13 +51,13 @@ export interface RefreshOutcome {
   map: MapState;
 }
 
-/** Whether the saved e-mails need drawing again for this address (another address, or the last try failed). */
-export function needsRefresh(record: EmailMapRecord | null, address: string): boolean {
+/** Whether the saved e-mails need drawing again (they were made for other details, or the last map failed). */
+export function needsRefresh(record: EmailMapRecord | null, now: DrawnDetails): boolean {
   if (record === null) return true;
-  return record.address !== normAddress(address) || record.state === 'failed' || record.state === 'loading';
+  return record.address !== normAddress(now.address) || record.name !== normAddress(now.name) || record.hours !== normAddress(now.hours) || record.state === 'failed' || record.state === 'loading';
 }
 
-/** Draws the saved e-mails again with the map of the clinic's current address and saves them. */
+/** Draws the saved e-mails again with the clinic's current details and saves them. */
 export async function refreshEmailMap(): Promise<RefreshOutcome> {
   // The stored settings, not the public card: the browser may still hold the card from before the address was saved.
   const K = PUBLIC_CLINIC_KEYS;
@@ -68,6 +74,8 @@ export async function refreshEmailMap(): Promise<RefreshOutcome> {
   const map = await ensureMap(clinic.address);
   const record: EmailMapRecord = {
     address: normAddress(clinic.address),
+    name: normAddress(clinic.name),
+    hours: normAddress(clinic.hoursText),
     state: map.state,
     ...(map.state === 'failed' ? { reason: map.reason } : {}),
     at: new Date().toISOString(),

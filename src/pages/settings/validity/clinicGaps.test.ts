@@ -4,9 +4,9 @@ import { missingClinicFields, missingText, redMissing, splitMissing } from './cl
 const clinic = { name: '', email: 'zz@example.invalid', phone: '', address: '', bookingEnabled: true, openingHours: null };
 
 describe('missing clinic details', () => {
-  it('lists every empty detail the text uses, the name never', () => {
+  it('lists every empty detail the text uses, the name too', () => {
     const text = '{{klinika.nazev}} {{klinika.telefon}} {{klinika.email}} {{klinika.adresa}} {{klinika.mesto}} {{klinika.hodiny}} {{klinika.parkovani}}';
-    expect(missingClinicFields(text, clinic, { city: '', parking: '' })).toEqual(['phone', 'address', 'city', 'hours', 'parking']);
+    expect(missingClinicFields(text, clinic, { city: '', parking: '' })).toEqual(['name', 'phone', 'address', 'city', 'hours', 'parking']);
   });
   it('ignores details the text does not use and details that are filled', () => {
     expect(missingClinicFields('{{klinika.mesto}} {{klinika.parkovani}}', clinic, { city: 'Praha 4', parking: '' })).toEqual(['parking']);

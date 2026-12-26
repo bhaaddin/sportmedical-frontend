@@ -412,6 +412,20 @@ describe('e-mailový designer', () => {
     await waitFor(() => expect(mock.put).toHaveBeenCalledWith('/api/settings/bulk', { 'pub.contactPhone': '+420 111 222 333' }));
   });
 
+  it('says that the clinic has no name, makes none up and says that sending waits', async () => {
+    localStorage.setItem('permissions', JSON.stringify(['patients.view', 'communication.manage', 'settings.clinic.manage']));
+    clinic.mockResolvedValue({ name: '', email: 'zz@example.invalid', phone: '+420 111 222 333', address: '', bookingEnabled: true });
+    mock.put.mockImplementation(() => Promise.resolve({ data: {} }));
+    renderPage();
+    await waitReady();
+    expect(await screen.findByTestId('validity-no-name')).toHaveTextContent('klientům se žádný e-mail neodešle');
+    expect(await screen.findByTestId('inbox-line')).toHaveTextContent('[Název ordinace není nastavený]');
+    const list = await screen.findByTestId('clinic-data-missing');
+    expect(within(list).getByRole('button', { name: /Název ordinace není nastavený/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTitle('Náhled e-mailu').getAttribute('srcdoc')).toContain('[Název ordinace není nastavený]'));
+    expect(screen.getByTitle('Náhled e-mailu').getAttribute('srcdoc')).not.toContain('SportMedical Diagnostics');
+  });
+
   it('lists a missing clinic phone without a fill button for staff who may not change Údaje ordinace', async () => {
     clinic.mockResolvedValue({ name: 'ZZ test klinika', email: 'zz@example.invalid', phone: '', address: '', bookingEnabled: true });
     renderPage();

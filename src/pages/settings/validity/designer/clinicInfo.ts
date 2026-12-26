@@ -7,6 +7,7 @@ import type { PublicClinic } from '../../../../api/clinicSettings';
 import { missingText } from '../clinicGaps';
 
 export interface ClinicInfo {
+  /** Empty when the clinic has not filled it in: the preview says so, and the server sends no reminder until it is there. */
   name: string;
   phone: string;
   email: string;
@@ -27,9 +28,6 @@ export const clinicExtraOf = (values: Record<string, string> | undefined): Clini
   parking: (values?.[CLINIC_EXTRA_KEYS.parking] ?? '').trim(),
 });
 
-/** The server writes this when the clinic's name is empty. */
-export const FALLBACK_CLINIC_NAME = 'SportMedical Diagnostics';
-
 const TIME = '(?:\\d{1,2}(?:[:.]\\d{2})?\\s*[–—-]\\s*\\d{1,2}(?:[:.]\\d{2})?|zavřeno|zavreno)';
 const HOURS_ROW = new RegExp(`^(.*?)[\\s:,]+(${TIME})\\s*$`, 'i');
 
@@ -46,7 +44,7 @@ export function clinicInfoOf(clinic: PublicClinic | undefined, extra?: ClinicExt
   const text = (clinic?.openingHours ?? '').trim();
   const address = (clinic?.address ?? '').trim();
   return {
-    name: (clinic?.name ?? '').trim() || FALLBACK_CLINIC_NAME,
+    name: (clinic?.name ?? '').trim(),
     phone: (clinic?.phone ?? '').trim(),
     email: (clinic?.email ?? '').trim(),
     address,
@@ -83,7 +81,7 @@ export function sampleData(gender: Gender, offset: number, clinic: ClinicInfo): 
     'prohlidka.platnost_do': '24. 1. 2027',
     'prohlidka.dni': offset === 0 ? 'dnes' : `${n} ${dny}`,
     'prohlidka.kdy': kdy,
-    'klinika.nazev': clinic.name,
+    'klinika.nazev': clinic.name === '' ? missingText('name') : clinic.name,
     'klinika.telefon': clinic.phone === '' ? missingText('phone') : clinic.phone,
     'klinika.email': clinic.email === '' ? missingText('email') : clinic.email,
     'klinika.mesto': clinic.city === '' ? missingText('city') : clinic.city,

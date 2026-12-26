@@ -88,7 +88,7 @@ describe('saving', () => {
   it('sends all nine keys in one request, trimmed, with the web address reduced to its origin', async () => {
     const user = userEvent.setup();
     renderScreen(<Admin />, '/admin');
-    const name = await screen.findByLabelText('Název webu');
+    const name = await screen.findByLabelText('Název ordinace');
     await user.clear(name);
     await user.type(name, '  Nová ordinace  ');
     await user.type(screen.getByLabelText('Veřejná adresa webu'), 'www.priklad.cz/rezervace/');

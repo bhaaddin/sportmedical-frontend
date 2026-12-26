@@ -20,6 +20,9 @@ export const CLINIC_FIELDS: ReadonlyArray<{ field: ClinicField; placeholder: str
   { field: 'parking', placeholder: 'klinika.parkovani', label: 'Parkování / MHD', missing: 'Parkování / MHD není nastavené', settingKey: PUBLIC_CLINIC_KEYS.parking },
 ];
 
+/** What the saved e-mails carry drawn or written in (the map, the initials, the hours table); the rest the server fills in when it sends. */
+export const BAKED_FIELDS: readonly ClinicField[] = ['address', 'name', 'hours'];
+
 /** The "[… není nastavený]" text the live preview shows in place of an empty detail. */
 export const missingText = (field: ClinicField): string => `[${CLINIC_FIELDS.find((f) => f.field === field)?.missing ?? ''}]`;
 
@@ -37,8 +40,7 @@ const uses = (text: string, placeholder: string) => new RegExp(`\\{\\{\\s*${plac
 /** The clinic details the text uses that Údaje ordinace leave empty, in a fixed order. */
 export function missingClinicFields(text: string, clinic: PublicClinic | undefined, extra?: ClinicGapExtra): ClinicField[] {
   if (clinic === undefined) return [];
-  // An empty name is never a gap: the server writes "SportMedical Diagnostics" then.
-  return CLINIC_FIELDS.filter((f) => f.field !== 'name' && uses(text, f.placeholder) && valueOf(f.field, clinic, extra).trim() === '').map((f) => f.field);
+  return CLINIC_FIELDS.filter((f) => uses(text, f.placeholder) && valueOf(f.field, clinic, extra).trim() === '').map((f) => f.field);
 }
 
 /** Red on a light chip: readable on a white card, on a photo, on an orange button and in the dark mode alike. */
