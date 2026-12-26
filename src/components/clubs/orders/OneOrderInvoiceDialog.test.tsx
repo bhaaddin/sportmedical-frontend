@@ -5,9 +5,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { combinedSchema } from '../../../api/clubOneOrder';
 import { toInvoiceDraft, toCreatedInvoice } from '../../../api/clubOrders';
+import { normalizeCompanySettings } from '../../../api/companySettings';
 import { setViewport, VIEWPORTS } from '../../../test/viewport';
 
-const { invoiceDraft, createInvoice } = vi.hoisted(() => ({ invoiceDraft: vi.fn(), createInvoice: vi.fn() }));
+const { invoiceDraft, createInvoice, getCompany } = vi.hoisted(() => ({ invoiceDraft: vi.fn(), createInvoice: vi.fn(), getCompany: vi.fn() }));
+vi.mock('../../../api/companySettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/companySettings')>();
+  return { ...actual, companySettingsApi: { get: getCompany, put: vi.fn() } };
+});
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../../api/clubOrders', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/clubOrders')>();
@@ -19,6 +24,8 @@ const day = (orderId: string, date: string, over: Record<string, unknown> = {}) 
 const combined = combinedSchema.parse({ rootId: 'r', reference: 'KO-r', days: [day('r', '2026-11-05'), day('a', '2026-11-20'), day('b', '2026-12-02'), day('inv', '2026-11-01', { invoiceId: 'i' })] });
 const draft = toInvoiceDraft({ lines: [{ orderId: 'a', serviceName: 'Prohlídka', activityName: 'Spiro', quantity: 5, unitPriceCzk: 100, totalCzk: 500 }], totalCzk: 500, listTotalCzk: 500, headcount: 5 });
 
+const company = (over: Record<string, unknown> = {}) => normalizeCompanySettings({ legalName: 'ZZ test s.r.o.', ico: '27082440', address: 'Testovací 1', city: 'Testov', postalCode: '111 11', iban: 'CZ6508000000192000145399', ...over });
+
 const mount = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter><OneOrderInvoiceDialog combined={combined} onClose={() => {}} /></MemoryRouter>
@@ -29,9 +36,16 @@ const choose = async (testId: string, option: RegExp) => {
   await userEvent.click(await screen.findByRole('option', { name: option }));
 };
 
-beforeEach(() => { invoiceDraft.mockReset().mockResolvedValue(draft); createInvoice.mockReset(); setViewport(VIEWPORTS.desktop); });
+beforeEach(() => { invoiceDraft.mockReset().mockResolvedValue(draft); createInvoice.mockReset(); getCompany.mockReset().mockResolvedValue(company()); setViewport(VIEWPORTS.desktop); });
 
 describe('OneOrderInvoiceDialog', () => {
+  it('cannot be issued without the company data, and says which are missing', async () => {
+    getCompany.mockResolvedValue(company({ legalName: '' }));
+    mount();
+    expect(await screen.findByTestId('invoice-company-missing')).toHaveTextContent('název firmy');
+    expect(await screen.findByTestId('invoice-create')).toBeDisabled();
+  });
+
   it('starts on "Vše zbývající" with no subset and shows lines and total', async () => {
     mount();
     expect(await screen.findByTestId('invoice-draft-total')).toBeInTheDocument();

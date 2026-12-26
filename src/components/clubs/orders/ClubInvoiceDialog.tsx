@@ -19,6 +19,8 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { clubOrdersApi } from '../../../api/clubOrders';
 import type { AlreadyInvoiced, CreatedInvoice } from '../../../api/clubOrders';
+import InvoiceCompanyNotice from '../../billing/InvoiceCompanyNotice';
+import { useInvoiceCompany } from '../../billing/invoiceCompany';
 import { useIsPhone } from '../../../layout/useDevice';
 import { formatCzk } from '../../../pages/clubs/clubOrders';
 
@@ -52,6 +54,7 @@ export function ClubInvoiceDialog({ orderId, onClose, onChanged }: {
     retry: false,
   });
   const draft = draftQuery.data;
+  const company = useInvoiceCompany();
   const supplementary = draft !== undefined && draft.supplementary && draft.lines.length > 0;
   const nothingLeft = draft !== undefined && draft.lines.length === 0;
 
@@ -126,6 +129,7 @@ export function ClubInvoiceDialog({ orderId, onClose, onChanged }: {
     }
     return (
       <Stack spacing={1.5} data-testid="invoice-draft">
+        <InvoiceCompanyNotice company={company} />
         {supplementary ? (
           <Alert severity="info" data-testid="invoice-supplementary">
             <Stack spacing={0.75}>
@@ -191,7 +195,7 @@ export function ClubInvoiceDialog({ orderId, onClose, onChanged }: {
       <DialogActions>
         <Button variant="outlined" onClick={onClose} disabled={creating}>Zavřít</Button>
         {created === null && draft !== undefined && !nothingLeft ? (
-          <Button variant="contained" onClick={() => void create()} disabled={creating}>{supplementary ? 'Vystavit dodatečnou fakturu' : 'Vystavit fakturu'}</Button>
+          <Button variant="contained" onClick={() => void create()} disabled={creating || company.missing.length > 0}>{supplementary ? 'Vystavit dodatečnou fakturu' : 'Vystavit fakturu'}</Button>
         ) : null}
       </DialogActions>
     </Dialog>

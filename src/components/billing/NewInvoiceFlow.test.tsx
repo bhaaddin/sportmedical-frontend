@@ -6,6 +6,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { normalizeCompanySettings } from '../../api/companySettings';
 import { setViewport, VIEWPORTS } from '../../test/viewport';
 
 const priceQuote = vi.fn();
@@ -14,6 +17,13 @@ const getClubBlock = vi.fn();
 vi.mock('../../api/billing', () => ({
   billingApi: { priceQuote, createInvoice, getClubBlock },
 }));
+const getCompany = vi.hoisted(() => vi.fn());
+vi.mock('../../api/companySettings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/companySettings')>();
+  return { ...actual, companySettingsApi: { get: getCompany, put: vi.fn() } };
+});
+const mayFill = vi.hoisted(() => ({ value: true }));
+vi.mock('../../auth/usePermission', () => ({ usePermission: () => mayFill.value }));
 const getPatient = vi.fn();
 vi.mock('../../api/patients', () => ({ patientsApi: { getById: getPatient } }));
 const getClub = vi.fn();
@@ -62,11 +72,17 @@ const baseQuote = {
   requiresApproval: false,
 };
 
+const COMPANY = { legalName: 'ZZ test s.r.o.', ico: '27082440', address: 'Testovací 1', city: 'Testov', postalCode: '111 11', bankAccount: '19-2000145399/0800' };
+
 const onClose = vi.fn();
 const onCreated = vi.fn();
 
 function renderFlow(nav: Record<string, unknown> | null = null) {
-  return render(<NewInvoiceFlow open nav={nav} onClose={onClose} onCreated={onCreated} />);
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter><NewInvoiceFlow open nav={nav} onClose={onClose} onCreated={onCreated} /></MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 const choose = (name: RegExp) => fireEvent.click(screen.getByRole('radio', { name }));
@@ -80,6 +96,8 @@ beforeEach(() => {
   setViewport(VIEWPORTS.desktop);
   priceQuote.mockReset().mockResolvedValue(baseQuote);
   createInvoice.mockReset().mockResolvedValue({ id: 'new', status: 'Issued' });
+  getCompany.mockReset().mockResolvedValue(normalizeCompanySettings(COMPANY));
+  mayFill.value = true;
   getClubBlock.mockReset();
   getPatient.mockReset();
   getClub.mockReset();
@@ -92,6 +110,52 @@ beforeEach(() => {
   listServices.mockReset().mockResolvedValue([]);
   onClose.mockReset();
   onCreated.mockReset();
+});
+
+describe('the company that issues it', () => {
+  const readyPerson = async () => {
+    choose(/^Osoba/);
+    fireEvent.click(screen.getByRole('button', { name: 'Vybrat pacienta' }));
+    await pickActivity('Komplexní');
+    await screen.findByText('Celkem k úhradě');
+    await waitFor(() => expect(screen.queryByLabelText('Počítám cenu')).not.toBeInTheDocument());
+  };
+
+  it('blocks the document and names exactly what is missing, with the way to fill it in', async () => {
+    getCompany.mockResolvedValue(normalizeCompanySettings({ ...COMPANY, ico: '', postalCode: ' ' }));
+    renderFlow();
+    const alert = await screen.findByTestId('invoice-company-missing');
+    expect(alert).toHaveTextContent('Chybí firemní údaje: IČO, PSČ.');
+    expect(within(alert).getByRole('button', { name: 'Doplnit firemní údaje' })).toBeInTheDocument();
+
+    await readyPerson();
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it('says who can fill it in to a person who may not', async () => {
+    mayFill.value = false;
+    getCompany.mockResolvedValue(normalizeCompanySettings({}));
+    renderFlow();
+    const alert = await screen.findByTestId('invoice-company-missing');
+    expect(alert).toHaveTextContent('Doplní je vedení ordinace');
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('only warns when the bank account is missing', async () => {
+    getCompany.mockResolvedValue(normalizeCompanySettings({ ...COMPANY, bankAccount: '' }));
+    renderFlow();
+    expect(await screen.findByTestId('invoice-company-no-account')).toHaveTextContent('nebude QR platba');
+    await readyPerson();
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+  });
+
+  it('says nothing for a complete company, or for one that could not be read', async () => {
+    getCompany.mockRejectedValue(new Error('500'));
+    renderFlow();
+    await readyPerson();
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    expect(screen.queryByTestId(/^invoice-company/)).not.toBeInTheDocument();
+  });
 });
 
 describe('recipient type', () => {

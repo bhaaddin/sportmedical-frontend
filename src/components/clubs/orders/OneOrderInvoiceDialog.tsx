@@ -11,6 +11,8 @@ import toast from 'react-hot-toast';
 import { clubOrdersApi } from '../../../api/clubOrders';
 import type { CreatedInvoice } from '../../../api/clubOrders';
 import type { CombinedOrder } from '../../../api/clubOneOrder';
+import InvoiceCompanyNotice from '../../billing/InvoiceCompanyNotice';
+import { useInvoiceCompany } from '../../billing/invoiceCompany';
 import { useIsPhone } from '../../../layout/useDevice';
 import { formatCzk } from '../../../pages/clubs/clubOrders';
 import { invalidateClubWorld } from '../clubWorld';
@@ -47,6 +49,7 @@ export function OneOrderInvoiceDialog({ combined, onClose, onChanged }: {
     retry: false,
   });
   const draft = draftQuery.data;
+  const company = useInvoiceCompany();
   const hasLines = draft !== undefined && draft.lines.length > 0;
 
   const create = async () => {
@@ -93,6 +96,7 @@ export function OneOrderInvoiceDialog({ combined, onClose, onChanged }: {
     if (days.length === 0) return <Alert severity="info" data-testid="invoice-nothing">Všechno je už vyfakturované.</Alert>;
     return (
       <Stack spacing={1.5}>
+        <InvoiceCompanyNotice company={company} />
         <ToggleButtonGroup
           exclusive
           fullWidth
@@ -155,7 +159,7 @@ export function OneOrderInvoiceDialog({ combined, onClose, onChanged }: {
       <DialogActions>
         <Button variant="outlined" onClick={onClose} disabled={creating} sx={{ minHeight: 44 }}>Zavřít</Button>
         {created === null && hasLines ? (
-          <Button variant="contained" onClick={() => void create()} disabled={creating} data-testid="invoice-create" sx={{ minHeight: 44 }}>Vystavit fakturu</Button>
+          <Button variant="contained" onClick={() => void create()} disabled={creating || company.missing.length > 0} data-testid="invoice-create" sx={{ minHeight: 44 }}>Vystavit fakturu</Button>
         ) : null}
       </DialogActions>
     </Dialog>

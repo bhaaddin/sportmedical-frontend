@@ -492,16 +492,16 @@ const RAW_SECTIONS: RawSection[] = [
         description: 'Fakturační údaje firmy, bankovní účet, datová schránka a splatnost faktur',
         to: '/nastaveni/firma-a-faktury',
         scope: 'company',
-        keywords: ['firma', 'faktura', 'faktury', 'ičo', 'dič', 'bankovní účet', 'iban', 'splatnost', 'datová schránka', 'sídlo'],
+        keywords: ['firma', 'faktura', 'faktury', 'firemní údaje', 'fakturační údaje', 'ičo', 'dič', 'plátce dph', 'bankovní účet', 'iban', 'splatnost', 'datová schránka', 'sídlo'],
         requires: 'settings.clinic.manage',
       },
       {
         /* Who the clinic is: name, contacts, what the public sees. */
         id: 'verejny-web',
         label: 'Údaje ordinace',
-        description: 'Název, adresa, telefon, firemní údaje a co se ukazuje pacientům',
+        description: 'Název, adresa, telefon, otevírací doba a co se ukazuje pacientům',
         to: '/admin',
-        keywords: ['ordinace', 'název', 'adresa', 'telefon', 'faktura', 'ičo', 'dič', 'plátce dph', 'firemní údaje', 'fakturační údaje', 'web', 'veřejný web', 'logo', 'kontakt'],
+        keywords: ['ordinace', 'název', 'adresa', 'telefon', 'web', 'veřejný web', 'logo', 'kontakt'],
         requires: 'settings.clinic.manage',
       },
       {

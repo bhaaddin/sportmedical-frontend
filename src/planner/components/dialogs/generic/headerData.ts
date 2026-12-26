@@ -13,12 +13,12 @@
  * is not asked, and sees the clinic's name from the planner catalogue.
  */
 import { useQuery } from '@tanstack/react-query';
-import { COMPANY_SETTINGS_QUERY_KEY, companySettingsApi } from '../../../../api/companySettings';
+import { COMPANY_SETTINGS_PATH, COMPANY_SETTINGS_QUERY_KEY, companySettingsApi } from '../../../../api/companySettings';
 import { userAccountsApi } from '../../../../api/userAccounts';
 import { usePermission } from '../../../../auth/usePermission';
 import type { ClubProfile } from '../../../model';
 
-export const COMPANY_SETTINGS_PATH = '/nastaveni/firma-a-faktury';
+export { COMPANY_SETTINGS_PATH };
 export const SETTINGS_PATH = '/settings';
 
 export interface ClinicHeaderProfile {

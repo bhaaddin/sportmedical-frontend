@@ -192,6 +192,17 @@ describe('download', () => {
     expect(toastError).toHaveBeenCalledWith(EXPORT_FORBIDDEN_MESSAGE);
   });
 
+  it('says why in the server words when the file cannot be made now (409)', async () => {
+    const body = new Blob([JSON.stringify({ success: false, message: 'Chybí firemní údaje: IČO.' })]);
+
+    await download(
+      { kind: 'invoice-pdf', fileName: 'f.pdf', failureMessage: 'PDF se nepodařilo načíst' },
+      { kind: 'fetch', fetch: async () => Promise.reject({ response: { status: 409, data: body } }) },
+    );
+
+    expect(toastError).toHaveBeenCalledWith('Chybí firemní údaje: IČO.');
+  });
+
   it('opens a PDF in a tab when asked and the browser allows it, else saves it', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     const pdf = new Blob(['x'], { type: 'application/pdf' });

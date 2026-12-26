@@ -119,16 +119,27 @@ export function typedBlob(blob: Blob, fileName: string): Blob {
 /** Whether an error is the server's `export.forbidden` (the body may be a Blob when a file was asked for). */
 export async function isExportForbidden(error: unknown): Promise<boolean> {
   if (error instanceof ExportForbiddenError) return true;
+  return (await problemOf(error, 403))?.code === EXPORT_FORBIDDEN_CODE;
+}
+
+/** The answer of a refused download with this status; the body is a Blob when a file was asked for. */
+async function problemOf(error: unknown, status: number): Promise<{ code?: unknown; message?: unknown } | null> {
   const response = (error as { response?: { status?: number; data?: unknown } } | undefined)?.response;
-  if (response?.status !== 403) return false;
+  if (response?.status !== status) return null;
   let data = response.data;
   try {
     if (typeof Blob !== 'undefined' && data instanceof Blob) data = JSON.parse(await data.text());
     else if (typeof data === 'string') data = JSON.parse(data);
   } catch {
-    return false;
+    return null;
   }
-  return (data as { code?: unknown } | null | undefined)?.code === EXPORT_FORBIDDEN_CODE;
+  return data !== null && typeof data === 'object' ? data : null;
+}
+
+/** Why the server will not make the file now (409: an invoice without the company's data), in its own words. */
+async function conflictMessageOf(error: unknown): Promise<string | null> {
+  const message = (await problemOf(error, 409))?.message;
+  return typeof message === 'string' && message.trim() !== '' ? message : null;
 }
 
 /* ── the impure edge ── */
@@ -182,7 +193,8 @@ export async function download(spec: DownloadSpec, source: DownloadSource): Prom
     saveBlob(blob, fileName, spec.open === true);
     return true;
   } catch (error) {
-    toast.error((await isExportForbidden(error)) ? EXPORT_FORBIDDEN_MESSAGE : (spec.failureMessage ?? 'Soubor se nepodařilo stáhnout.'));
+    const reason = (await isExportForbidden(error)) ? EXPORT_FORBIDDEN_MESSAGE : await conflictMessageOf(error);
+    toast.error(reason ?? spec.failureMessage ?? 'Soubor se nepodařilo stáhnout.');
     return false;
   }
 }

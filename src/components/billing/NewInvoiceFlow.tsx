@@ -40,6 +40,8 @@ import type { BillingNavState } from '../../pages/billing/invoicePrefill';
 import { formatPercent } from '../../pages/billing/invoiceView';
 import ClubRecipientPicker from './ClubRecipientPicker';
 import GroupRecipientForm from './GroupRecipientForm';
+import InvoiceCompanyNotice from './InvoiceCompanyNotice';
+import { useInvoiceCompany } from './invoiceCompany';
 import InvoiceLinesEditor, { MAX_QUANTITY } from './InvoiceLinesEditor';
 import QuotePanel from './QuotePanel';
 import RecipientTypeButtons from './RecipientTypeButtons';
@@ -205,7 +207,9 @@ export default function NewInvoiceFlow({
   const manual = parseManualPercent(draft.manualPercent);
   const overLimit = status === 'ready' && quote !== null && quote.requiresApproval;
 
+  const company = useInvoiceCompany(open);
   const problems = draftProblems(draft, patient !== null);
+  if (company.missing.length > 0) problems.unshift('Nejdřív doplňte firemní údaje.');
   if (overLimit && draft.manualReason.trim() === '') problems.push('Uveďte důvod ruční slevy.');
   const ready = problems.length === 0 && status === 'ready' && quote !== null && !submitting;
 
@@ -351,6 +355,7 @@ export default function NewInvoiceFlow({
     >
       <DialogTitle id="new-invoice-title">Nový doklad</DialogTitle>
       <DialogContent>
+        <InvoiceCompanyNotice company={company} />
         {open && (
           <Box sx={{ mb: 2 }}>
             <NumberSeriesPreview documentType="FA" />

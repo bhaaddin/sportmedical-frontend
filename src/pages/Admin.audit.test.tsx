@@ -25,7 +25,6 @@ vi.mock('../api/clinicSettings', () => ({
   },
   OPENING_HOURS_MAX_LENGTH: 200,
 }));
-vi.mock('../components/CompanySettingsCard', () => ({ default: () => null }));
 vi.mock('../components/settings/changesApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../components/settings/changesApi')>()),
   fetchSettingChanges: vi.fn().mockResolvedValue({ items: [], total: 0 }),

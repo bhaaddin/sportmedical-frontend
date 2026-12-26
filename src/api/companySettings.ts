@@ -27,6 +27,9 @@ export interface CompanySettings {
   invoiceDueDays: number;
 }
 
+/** The one screen the company is filled in on. */
+export const COMPANY_SETTINGS_PATH = '/nastaveni/firma-a-faktury';
+
 export const COMPANY_SETTINGS_QUERY_KEY = ['settings', 'company'] as const;
 
 export function normalizeCompanySettings(raw: unknown): CompanySettings {

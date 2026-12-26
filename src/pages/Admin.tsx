@@ -1,15 +1,16 @@
 /*
  * Údaje ordinace a veřejný web (route: /admin) - who the clinic is, and what
- * of it the public sees on the booking pages. The company details (IČO, bank
- * account) sit in their own card above the contacts, because they go on the
- * invoices and the contacts go on the web.
+ * of it the public sees on the booking pages. The company (legal name, IČO,
+ * bank account) is not here: it goes on the invoices and has one screen,
+ * Firma a faktury.
  */
 import { useState, useEffect } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import { COMPANY_SETTINGS_PATH } from '../api/companySettings';
 import {
   Box, Typography, Grid, Switch, TextField, Button, Snackbar, Alert, Stack,
 } from '@mui/material';
 import { Email, ContactPhone, LocationOn } from '@mui/icons-material';
-import CompanySettingsCard from '../components/CompanySettingsCard';
 import LogoLibraryCard from '../components/brand/LogoLibraryCard';
 import { OPENING_HOURS_MAX_LENGTH, PUBLIC_CLINIC_KEYS, readSettings, saveSettings } from '../api/clinicSettings';
 import { normalizeBase, resetPublicSiteBase } from '../components/clubs/orders/absoluteLink';
@@ -187,7 +188,7 @@ export default function Admin() {
   return (
     <SettingsScreen
       title="Údaje ordinace"
-      subtitle="Údaje o firmě a to, co z nich vidí pacienti při online objednání"
+      subtitle="Název, kontakty a otevírací doba, jak je vidí pacienti"
       aside={
         <Box sx={{ display: 'grid', gap: 1 }}>
           <Typography sx={{ fontSize: 15, fontWeight: 600, color: 'text.primary' }}>{pub.siteName.trim() || '—'}</Typography>
@@ -215,7 +216,17 @@ export default function Admin() {
         </Button>
       }
     >
-      <CompanySettingsCard />
+      <Alert
+        severity="info"
+        sx={{ mb: 3, flexWrap: 'wrap' }}
+        action={
+          <Button component={RouterLink} to={COMPANY_SETTINGS_PATH} color="inherit" variant="outlined" sx={{ minHeight: 44 }}>
+            Firma a faktury
+          </Button>
+        }
+      >
+        Tady je to, co vidí pacient. Název firmy, IČO, DIČ, sídlo a účet pro faktury se vyplňují ve Firma a faktury.
+      </Alert>
 
       {loadFailed && (
         <Alert severity="error" sx={{ mb: 3 }}>
@@ -234,7 +245,7 @@ export default function Admin() {
           <Grid size={{ xs: 12 }}>
             <TextField fullWidth label="Název ordinace" value={pub.siteName}
               onChange={e => updatePub('siteName', e.target.value)}
-              helperText="Vidí ho pacienti v e-mailech a při online objednání. Název firmy výše jde jen na faktury." />
+              helperText="Vidí ho pacienti v e-mailech a při online objednání. Název firmy pro faktury je ve Firma a faktury." />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             <TextField fullWidth label="Email" value={pub.contactEmail}
