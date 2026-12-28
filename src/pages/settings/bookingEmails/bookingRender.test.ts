@@ -96,6 +96,10 @@ describe('parts that are not always sent', () => {
     expect(template('created')).toContain('<!--if:odkaz.dokonceni-->');
   });
 
+  it('leaves the line about the place out when the clinic has no address', () => {
+    expect(template('moved')).toMatch(/<!--if:klinika\.adresa--><tr>/);
+  });
+
   it('tells the reason of a cancellation only when the desk gave one to the patient', () => {
     expect(preview('cancelled', 1)).toContain('Lékař onemocněl.');
     expect(preview('cancelled', 0)).not.toContain('Důvod zrušení');

@@ -133,7 +133,7 @@ export default function BookingEmailsPage() {
         <Stack spacing={3}>
           {tried && anyProblem ? <Alert severity="warning">Než půjde uložit, opravte označená místa.</Alert> : null}
           {save.error != null ? <Alert severity="error">{errorText(save.error, t)}</Alert> : null}
-          {notDesigned ? <Alert severity="info" data-testid="booking-not-designed">Pacientům zatím odchází původní textové e-maily. Nový vzhled se začne posílat, jakmile ho uložíte.</Alert> : null}
+          {notDesigned ? <Alert severity="info" data-testid="booking-not-designed">Pacientům zatím odcházejí původní textové e-maily. Nový vzhled se začne posílat, jakmile ho uložíte.</Alert> : null}
 
           <SettingsBoard id="booking-sending" title="Odesílání" hint="Které e-maily odejdou pacientovi samy">
             <Box role="list" aria-label="Které e-maily rezervace posílat">

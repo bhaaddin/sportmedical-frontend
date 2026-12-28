@@ -15,8 +15,8 @@ import { BOOKING_MOTIFS, bookingSubject, isDrawnPicture } from './bookingDesign'
 import type { BookingDesign } from './bookingDesign';
 import type { BookingKind } from './bookingKinds';
 
-/** On a phone the opening is as tall as its picture at that width, so the text never lies over the drawing. */
-const MOBILE_CSS = '@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9.5px!important;padding:6px 9px!important}.bs{font-size:14px!important}}';
+/** In a narrow window the title is smaller, and on a phone the opening is as tall as its picture at that width: the text never lies over the drawing. */
+const MOBILE_CSS = '@media (max-width:660px){.bt{font-size:34px!important;letter-spacing:-1.4px!important;max-width:248px!important}}@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9px!important;letter-spacing:.6px!important;padding:6px 8px!important}.bs{font-size:14px!important}}';
 const HEIGHT = 386;
 const R = 18;
 
@@ -113,8 +113,10 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       return sec('bring', `<div class="px" style="padding:34px ${pad} 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-bring" bgcolor="${card('bring')}" style="background-color:${S('bring').card};border-radius:${R}px;border-collapse:separate"><tr><td class="bc" style="padding:26px 30px 16px">${heading('bring', 23, 'margin-bottom:8px')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr></table></div>`);
     };
     const same = (): string => {
+      // Without an address the line about the place would be an empty one.
+      const place = (html: string): string => (/klinika\.adresa/.test(state.sections.same?.fields.v2 ?? '') ? onlyWith('klinika.adresa', html) : html);
       const row = (slot: string, l: string, v: string, first: boolean): string => (text('same', l) === '' && text('same', v) === '' ? '' : `<tr>${S('same').icons[slot] ? `<td width="56" valign="middle" class="hl" style="padding:14px 0;${first ? '' : `border-top:1px solid ${line('same')}`}">${kit.ico('same', slot, 40)}</td>` : ''}<td valign="middle" class="hl" style="padding:14px 0;${first ? '' : `border-top:1px solid ${line('same')}`}"><div style="font:600 16px/1.4 ${B}">${F('same', l)}</div><div ${mu('same')};font:400 15px/1.5 ${B};margin-top:2px">${F('same', v)}</div></td></tr>`);
-      return sec('same', `<div class="px" style="padding:36px ${pad} 0">${heading('same', 23, 'margin-bottom:8px')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('i1', 'l1', 'v1', true)}${row('i2', 'l2', 'v2', false)}</table></div>`);
+      return sec('same', `<div class="px" style="padding:36px ${pad} 0">${heading('same', 23, 'margin-bottom:8px')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('i1', 'l1', 'v1', true)}${place(row('i2', 'l2', 'v2', false))}</table></div>`);
     };
     const arrive = (): string => sec('arrive', `<div class="px" style="padding:22px ${pad}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${chip('arrive', 'i1', 48)}<td valign="middle">${label(text('arrive', 'l1'))}<div style="font:700 24px/1.3 ${H};letter-spacing:-.5px;margin-top:3px">${F('arrive', 'v1')}</div>${block(text('arrive', 'hint'), `${mu('arrive')};font:400 14.5px/1.5 ${B};margin-top:2px`)}</td></tr></table></div>`);
     const plan = (): string => {

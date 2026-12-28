@@ -552,6 +552,8 @@ export function renderEmail(input: RenderInput): RenderResult {
       <td class="stack" width="62%" valign="middle" style="padding:6px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         ${crow('phone', F('contact', 'callLabel'), F('contact', 'phone'), links.tel, false)}${crow('mail', F('contact', 'writeLabel'), mailNice, links.mail, true)}</table></td></tr></table></div>`;
   }
+  // The accent of an appointment e-mail is deep: on the dark panels it needs a lighter shade to be read.
+  const onBand = custom !== undefined && lum(ac) < 0.5 ? mixHex(ac, '#ffffff', 0.55) : ac;
   if (cl === 3) {
     const band = cs2.band ?? '#10242e';
     const soft = 'rgba(255,255,255,.68)';
@@ -559,9 +561,9 @@ export function renderEmail(input: RenderInput): RenderResult {
       <table role="presentation" align="center" cellpadding="0" cellspacing="0"><tr><td>${ico('contact', slot, 58, 'solid')}</td></tr></table>
       <div style="font:600 10.5px ${B};letter-spacing:2px;text-transform:uppercase;color:${soft};margin-top:18px">${label}</div>
       <div style="font:${serifHead ? `500 ${slot === 'mail' ? 19 : 28}px/1.25 ${H}` : `700 ${slot === 'mail' ? 16 : 24}px/1.3 ${H}`};margin-top:8px;word-break:break-word">${value}</div>
-      <div style="margin-top:12px">${arrow(ac, 22)}</div></a></td>`;
+      <div style="margin-top:12px">${arrow(onBand, 22)}</div></a></td>`;
     contact = `<div class="px" style="padding:52px 40px 56px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate"><tr><td bgcolor="${band}" style="background-color:${band};color:#ffffff;border-radius:${Math.min(d.radius, 28)}px;padding:56px 24px 48px">
-      ${sideKick('contact', ac)}<div style="text-align:center;margin-top:16px">${bigTitle('contact', 46, '#ffffff')}</div>
+      ${sideKick('contact', onBand)}<div style="text-align:center;margin-top:16px">${bigTitle('contact', 46, '#ffffff')}</div>
       <div style="font:400 16px/1.65 ${B};color:${soft};text-align:center;margin:16px auto 0;max-width:460px">${F('contact', 'text')}</div>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:40px"><tr>${dcol('phone', F('contact', 'callLabel'), F('contact', 'phone'), links.tel, true)}${dcol('mail', F('contact', 'writeLabel'), mailNice, links.mail, false)}</tr></table>
       </td></tr></table></div>`;
@@ -643,9 +645,9 @@ export function renderEmail(input: RenderInput): RenderResult {
   if (fl === 4) {
     const band = fs.band ?? '#10242e';
     const soft = 'rgba(255,255,255,.64)';
-    const wIco = (slot: string, w: number): string => smallIco('footer', slot, ac, w);
+    const wIco = (slot: string, w: number): string => smallIco('footer', slot, onBand, w);
     foot = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${band}" style="background-color:${band};color:#ffffff"><div class="px" style="padding:60px 48px 44px;text-align:center">
-      <div style="font:600 11px ${B};letter-spacing:2.6px;text-transform:uppercase;color:${ac}">${F('footer', 'title')}</div>
+      <div style="font:600 11px ${B};letter-spacing:2.6px;text-transform:uppercase;color:${onBand}">${F('footer', 'title')}</div>
       ${hasAddr ? `<div style="font:${serifHead ? `500 30px/1.3 ${H}` : `700 24px/1.35 ${H};letter-spacing:-.4px`};margin:14px auto 0;max-width:480px">${F('footer', 'address')}</div>
       <div style="padding:30px 0 0"><a href="${links.maps}"><img src="${mapImg(1120, 480, 0.5, 0.56, true)}" width="560" alt="Mapa" style="display:block;width:100%;max-width:560px;height:auto;border:0;margin:0 auto;border-radius:${Math.min(d.radius, 16)}px"></a></div>` : ''}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:30px;text-align:left"><tr>
