@@ -10,7 +10,7 @@ import { mapsUrlOf } from './clinicInfo';
 import type { DesignDoc, KindId } from './designModel';
 import { KIND_IDS, fallbackBody, serializeKind, subjectOf } from './designModel';
 import { renderEmail } from './emailRender';
-import type { ImageSource } from './emailRender';
+import type { ImageSource, RenderResult } from './emailRender';
 
 export interface BuildImages extends ImageSource {
   settled: () => Promise<void>;
@@ -76,6 +76,18 @@ export async function replaceDataUrls(texts: readonly string[], upload: BuildCon
 
 export const planOffsetsOf = (offsets: readonly number[]): number[] => [...new Set(offsets)].sort((a, b) => a - b);
 
+/** Draws until every picture is in place. */
+export async function drawSettled(draw: () => RenderResult, images: BuildImages): Promise<RenderResult> {
+  let result = draw();
+  // Icons and the real map are made asynchronously: wait once for the real map (the first drawing has the drawn
+  // illustration in its place), then again until every icon is there (a name that does not exist never will be).
+  for (let i = 0; i < 6 && (i === 0 || result.missing > 0); i += 1) {
+    await images.settled();
+    result = draw();
+  }
+  return result;
+}
+
 /** One kind, ready to save (or to send as a test). */
 export async function buildTemplate(kind: KindId, ctx: BuildContext): Promise<ValidityTemplate> {
   const design = ctx.doc[kind];
@@ -84,13 +96,7 @@ export async function buildTemplate(kind: KindId, ctx: BuildContext): Promise<Va
     kind, design, mode: 'template', data: {}, clinicName: ctx.clinic.name, hours: ctx.clinic.hours, mapsUrl: mapsUrlOf(ctx.clinic.address), address: ctx.clinic.address,
     origin: ctx.origin, images: ctx.images, planOffsets: offsets, nowOffset: offsets[0] ?? 0,
   });
-  let result = draw();
-  // Icons and the real map are made asynchronously: wait once for the real map (the first drawing has the drawn
-  // illustration in its place), then again until every icon is there (a name that does not exist never will be).
-  for (let i = 0; i < 6 && (i === 0 || result.missing > 0); i += 1) {
-    await ctx.images.settled();
-    result = draw();
-  }
+  const result = await drawSettled(draw, ctx.images);
   const plan: PlanFragment[] = kind === 'check' ? [] : offsets.map((offsetDays) => ({ offsetDays, html: result.planCells(offsetDays) }));
   const [html, designJson, ...planHtml] = await replaceDataUrls([result.html, serializeKind(design), ...plan.map((p) => p.html)], ctx.upload);
   return {

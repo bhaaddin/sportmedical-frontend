@@ -7,17 +7,19 @@ import { TARGET_SX } from '../../../../ui/shelf';
 import { mixHex } from './colorMath';
 import { ColorField, FieldLabel, Group, Hint, IconPicker, RangeRow, RichField, Seg } from './controls';
 import {
-  BOOKED_ICON_SLOT, FIELD_LABEL, ICON_SLOT, ICON_STYLES, MOTIFS, MULTILINE_FIELDS, PHOTO_CHOICES, SECTION_LAYOUTS,
+  BOOKED_ICON_SLOT, FIELD_LABEL, ICON_SLOT, ICON_STYLES, MULTILINE_FIELDS,
 } from './designModel';
-import type { ButtonOpts, IconStyle, KindDesign, KindId, MotifState, SectionState, ShadowId } from './designModel';
+import type { ButtonOpts, IconStyle, MotifState, SectionState, ShadowId } from './designModel';
+import type { AnyDesign, ButtonSlot, EmailSet } from './emailSet';
 import { fxOf } from './emailRender';
 import type { ButtonDefaults } from './emailRender';
 
-export type Edit = (change: (kd: KindDesign, motif: MotifState) => void) => void;
+export type Edit = (change: (kd: AnyDesign, motif: MotifState) => void) => void;
 
 export interface PanelCtx {
-  kind: KindId;
-  kd: KindDesign;
+  set: EmailSet;
+  kind: string;
+  kd: AnyDesign;
   motif: MotifState;
   edit: Edit;
   fontBase: Record<string, { head: number; body: number }>;
@@ -35,14 +37,15 @@ const SHADOW_HINT: Record<string, string> = {
 
 /** One text of a section as a rich field. */
 function TextField({ ctx, secKey, field }: { ctx: PanelCtx; secKey: string; field: string }) {
-  const { kind, kd, motif, edit } = ctx;
+  const { set, kind, kd, motif, edit } = ctx;
+  const label = set.fieldLabel?.[`${secKey}.${field}`] ?? set.fieldLabel?.[field] ?? FIELD_LABEL[field] ?? field;
   const value = motif.sections[secKey]?.fields[field] ?? '';
   return (
     <>
-      <FieldLabel>{FIELD_LABEL[field] ?? field}</FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       <RichField
         key={`${kind}-${kd.design}-${secKey}-${field}`}
-        label={FIELD_LABEL[field] ?? field}
+        label={label}
         value={value}
         multiline={MULTILINE_FIELDS.has(field)}
         accent={motif.colors.accent}
@@ -53,7 +56,8 @@ function TextField({ ctx, secKey, field }: { ctx: PanelCtx; secKey: string; fiel
 }
 
 /** The one button of the e-mail ("Vybrat termín" in the dates card, "Navigovat" in the footer share one set of settings). */
-function ButtonPanel({ ctx, secKey, title, textKey }: { ctx: PanelCtx; secKey: 'button' | 'footer'; title: string; textKey: string }) {
+function ButtonPanel({ ctx, slot }: { ctx: PanelCtx; slot: ButtonSlot }) {
+  const { section: secKey, title, textKey } = slot;
   const { motif, edit } = ctx;
   const cs = motif.sections[secKey];
   const def = ctx.btnDef[secKey];
@@ -74,9 +78,9 @@ function ButtonPanel({ ctx, secKey, title, textKey }: { ctx: PanelCtx; secKey: '
 
   return (
     <Group title={title} className="grp-btn">
-      {secKey === 'button' ? (
+      {slot.optional ? (
         <FormControlLabel
-          control={<Checkbox checked={cs.show !== false} onChange={(e) => edit((_, m) => { const s = m.sections.button; if (s) s.show = e.target.checked; })} />}
+          control={<Checkbox checked={cs.show !== false} onChange={(e) => edit((_, m) => { const s = m.sections[secKey]; if (s) s.show = e.target.checked; })} />}
           label="Zobrazit tlačítko"
           sx={{ minHeight: 44 }}
         />
@@ -144,19 +148,21 @@ function ButtonPanel({ ctx, secKey, title, textKey }: { ctx: PanelCtx; secKey: '
 
 /** Everything one section of the e-mail can be set to. */
 export function SectionBody({ ctx, secKey }: { ctx: PanelCtx; secKey: string }) {
-  const { kd, motif, edit } = ctx;
-  const def = MOTIFS[kd.design].sections.find((s) => s.key === secKey);
+  const { set, kind, kd, motif, edit } = ctx;
+  const def = set.motifs(kind)[kd.design]?.sections.find((s) => s.key === secKey);
   const cs = motif.sections[secKey];
   if (def === undefined || cs === undefined) return null;
-  const layouts = SECTION_LAYOUTS[secKey];
+  const layouts = set.layouts[secKey];
+  const buttons = set.buttons(secKey, kind);
+  const buttonTexts = new Set(buttons.filter((b) => b.section === secKey).map((b) => b.textKey));
   const FL = layouts?.[cs.layout ?? 1];
   const mut = (change: (s: SectionState) => void) => edit((_, m) => { const s = m.sections[secKey]; if (s) change(s); });
   const base = ctx.fontBase[secKey] ?? { head: 30, body: 16 };
   const iconColor = cs.iconColor ?? motif.iconColor ?? motif.colors.accent;
   const slots = Object.entries(cs.icons).filter(([slot]) => FL === undefined || FL.icons.includes(slot));
   const m = cs.media ?? 'photo';
-  const slotLabel = (slot: string) => (secKey === 'booked' && BOOKED_ICON_SLOT[slot] ? BOOKED_ICON_SLOT[slot] : (ICON_SLOT[slot] ?? 'Ikonka'));
-  const texts = Object.keys(cs.fields).filter((fk) => FL === undefined || FL.fields.includes(fk));
+  const slotLabel = (slot: string) => (secKey === 'booked' && BOOKED_ICON_SLOT[slot] ? BOOKED_ICON_SLOT[slot] : (set.iconLabel?.[slot] ?? ICON_SLOT[slot] ?? 'Ikonka'));
+  const texts = Object.keys(cs.fields).filter((fk) => (FL === undefined || FL.fields.includes(fk)) && !buttonTexts.has(fk));
   const hasPortrait = cs.portrait !== undefined && (FL === undefined || FL.portrait === true);
   const portraitChoice = cs.portrait === 'mono' || cs.portrait === 'none' ? cs.portrait : '__up';
 
@@ -218,7 +224,7 @@ export function SectionBody({ ctx, secKey }: { ctx: PanelCtx; secKey: string }) 
                 <>
                   <FieldLabel>Obrázek – z galerie nebo vlastní</FieldLabel>
                   <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {PHOTO_CHOICES.map(([src, alt]) => (
+                    {set.photos.map(([src, alt]) => (
                       <Box
                         key={src}
                         component="button"
@@ -274,8 +280,7 @@ export function SectionBody({ ctx, secKey }: { ctx: PanelCtx; secKey: string }) 
         </Group>
       ) : null}
 
-      {secKey === 'dates' ? <ButtonPanel ctx={ctx} secKey="button" title="Tlačítko „Vybrat termín“" textKey="text" /> : null}
-      {secKey === 'footer' ? <ButtonPanel ctx={ctx} secKey="footer" title="Tlačítko „Navigovat“" textKey="nav" /> : null}
+      {buttons.map((slot) => <ButtonPanel key={slot.section} ctx={ctx} slot={slot} />)}
     </>
   );
 }

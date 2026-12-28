@@ -64,6 +64,17 @@ export function mapsUrlOf(address: string): string {
 
 export type Gender = 'M' | 'F';
 
+/** The clinic's own details for a preview; an empty one says that it is missing. */
+export const clinicSample = (clinic: ClinicInfo): Record<string, string> => ({
+  'klinika.nazev': clinic.name === '' ? missingText('name') : clinic.name,
+  'klinika.telefon': clinic.phone === '' ? missingText('phone') : clinic.phone,
+  'klinika.email': clinic.email === '' ? missingText('email') : clinic.email,
+  'klinika.mesto': clinic.city === '' ? missingText('city') : clinic.city,
+  'klinika.adresa': clinic.address === '' ? missingText('address') : clinic.address,
+  'klinika.hodiny': clinic.hoursText === '' ? missingText('hours') : clinic.hoursText,
+  'klinika.parkovani': clinic.parking === '' ? missingText('parking') : clinic.parking,
+});
+
 /** The sample client of the preview: invented, with the clinic's own details filled in. */
 export function sampleData(gender: Gender, offset: number, clinic: ClinicInfo): Record<string, string> {
   const n = Math.abs(offset);
@@ -81,12 +92,6 @@ export function sampleData(gender: Gender, offset: number, clinic: ClinicInfo): 
     'prohlidka.platnost_do': '24. 1. 2027',
     'prohlidka.dni': offset === 0 ? 'dnes' : `${n} ${dny}`,
     'prohlidka.kdy': kdy,
-    'klinika.nazev': clinic.name === '' ? missingText('name') : clinic.name,
-    'klinika.telefon': clinic.phone === '' ? missingText('phone') : clinic.phone,
-    'klinika.email': clinic.email === '' ? missingText('email') : clinic.email,
-    'klinika.mesto': clinic.city === '' ? missingText('city') : clinic.city,
-    'klinika.adresa': clinic.address === '' ? missingText('address') : clinic.address,
-    'klinika.hodiny': clinic.hoursText === '' ? missingText('hours') : clinic.hoursText,
-    'klinika.parkovani': clinic.parking === '' ? missingText('parking') : clinic.parking,
+    ...clinicSample(clinic),
   };
 }

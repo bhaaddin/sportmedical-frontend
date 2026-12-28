@@ -88,10 +88,10 @@ export interface MotifState {
 }
 
 /** The design of ONE e-mail kind: which motif is chosen and the editable state of each of the four motifs. */
-export interface KindDesign {
+export interface KindDesign<M extends string = MotifId> {
   v: 1;
-  design: MotifId;
-  designs: Record<MotifId, MotifState>;
+  design: M;
+  designs: Record<M, MotifState>;
   logo: string | null;
   /** Height of the logo in the header, px (default LOGO_H). Same in all kinds, like the logo. */
   logoH?: number;
@@ -99,6 +99,12 @@ export interface KindDesign {
   logoName?: LogoName;
   /** Whether the end of validity is written in the subject (kinds with SUBJECT_DATE only; default: yes). */
   subjectDate?: boolean;
+}
+/** The chosen motif's state. */
+export function motifOf(kd: KindDesign<string>): MotifState {
+  const state = kd.designs[kd.design];
+  if (state === undefined) throw new Error(`The design has no motif "${kd.design}".`);
+  return state;
 }
 export type LogoName = 'hide' | 'beside' | 'below';
 export const LOGO_H = 40;
@@ -164,7 +170,7 @@ export const PHOTO_CHOICES: ReadonlyArray<readonly [string, string]> = [
 
 const SANS = "'Inter','Segoe UI',Helvetica,Arial,sans-serif";
 
-interface SectionDef {
+export interface SectionDef {
   key: string;
   label: string;
   bg: string;
@@ -351,23 +357,11 @@ export const answersSwapped = (kind: KindId): boolean => kind === 'after' || kin
 
 /* ── dark mode defaults and fresh state ── */
 
-function darkOf(d: MotifDef, s: SectionDef): { dbg: string; dfg: string; dcard?: string } {
-  if (lum(s.bg) > 0.5) return { dbg: s.bg === d.colors.paper ? d.dark.paper : d.dark.alt, dfg: d.dark.ink, dcard: s.card ? d.dark.alt : undefined };
-  return { dbg: s.bg, dfg: s.fg, dcard: s.card };
-}
-
-export function freshMotif(kind: KindId, id: MotifId): MotifState {
-  const d = MOTIFS[id];
+/** The editable state of one motif as it ships: colours, icons and the texts `fieldsOf` gives. */
+export function freshSections(d: MotifDef, fieldsOf: (s: SectionDef) => Record<string, string> = (s) => ({ ...s.fields })): Record<string, SectionState> {
   const sections: Record<string, SectionState> = {};
   for (const s of d.sections) {
-    const fields = { ...s.fields };
-    for (const [k, v] of Object.entries(KIND_TEXT[kind] ?? {})) {
-      const [sk, fk] = k.split('.');
-      if (id === 'motiv4' && k.startsWith('dates.') && kind !== 'check') continue; // Signature always shows the exact "Platnost do" date
-      if (sk === s.key && fk !== undefined && fk in fields) fields[fk] = v;
-    }
-    if (kind === 'check' && s.key === 'hero') fields.title = d.checkTitle;
-    const state: SectionState = { show: true, bg: s.bg, fg: s.fg, ...darkOf(d, s), fields, icons: { ...(s.icons ?? {}) } };
+    const state: SectionState = { show: true, bg: s.bg, fg: s.fg, ...darkOf(d, s), fields: fieldsOf(s), icons: { ...(s.icons ?? {}) } };
     if (s.btn !== undefined) state.btn = s.btn;
     if (s.card !== undefined) state.card = s.card;
     if (s.band !== undefined) state.band = s.band;
@@ -375,6 +369,26 @@ export function freshMotif(kind: KindId, id: MotifId): MotifState {
     if (s.portrait === true) state.portrait = 'mono';
     sections[s.key] = state;
   }
+  return sections;
+}
+
+function darkOf(d: MotifDef, s: SectionDef): { dbg: string; dfg: string; dcard?: string } {
+  if (lum(s.bg) > 0.5) return { dbg: s.bg === d.colors.paper ? d.dark.paper : d.dark.alt, dfg: d.dark.ink, dcard: s.card ? d.dark.alt : undefined };
+  return { dbg: s.bg, dfg: s.fg, dcard: s.card };
+}
+
+export function freshMotif(kind: KindId, id: MotifId): MotifState {
+  const d = MOTIFS[id];
+  const sections = freshSections(d, (s) => {
+    const fields = { ...s.fields };
+    for (const [k, v] of Object.entries(KIND_TEXT[kind] ?? {})) {
+      const [sk, fk] = k.split('.');
+      if (id === 'motiv4' && k.startsWith('dates.') && kind !== 'check') continue; // Signature always shows the exact "Platnost do" date
+      if (sk === s.key && fk !== undefined && fk in fields) fields[fk] = v;
+    }
+    if (kind === 'check' && s.key === 'hero') fields.title = d.checkTitle;
+    return fields;
+  });
   return {
     colors: { ...d.colors }, photo: d.photo, subject: SUBJECT[kind], preheader: PREHEADER[kind],
     iconStyle: id === 'motiv4' ? 'line' : id === 'motiv2' ? 'duo' : 'soft', iconColor: null, sections,
@@ -401,22 +415,24 @@ function fillMissing(dst: Record<string, unknown>, src: Record<string, unknown>)
 }
 
 /** Reads a saved `designJson`; anything unreadable gives the fresh design of that kind. */
-export function parseKind(kind: KindId, json: string | null | undefined): KindDesign {
-  const base = freshKind(kind);
+export const parseKind = (kind: KindId, json: string | null | undefined): KindDesign => parseDesign(freshKind(kind), json);
+
+/** Reads a saved design over the fresh one `base`; anything unreadable gives `base`. */
+export function parseDesign<M extends string>(base: KindDesign<M>, json: string | null | undefined): KindDesign<M> {
   if (json === null || json === undefined || json.trim() === '') return base;
   try {
     const parsed: unknown = JSON.parse(json);
     if (!isObject(parsed) || !isObject(parsed.designs)) return base;
     fillMissing(parsed, base as unknown as Record<string, unknown>);
-    const result = parsed as unknown as KindDesign;
-    if (!MOTIF_IDS.includes(result.design)) result.design = 'motiv1';
+    const result = parsed as unknown as KindDesign<M>;
+    if (!(result.design in base.designs)) result.design = base.design;
     return result;
   } catch {
     return base;
   }
 }
 
-export const serializeKind = (design: KindDesign): string => JSON.stringify(design);
+export const serializeKind = (design: KindDesign<string>): string => JSON.stringify(design);
 
 /** The same look for all four e-mails: motif, colours, icons and photos of `from`, with every kind's own texts. */
 export function copyLookToAll(doc: DesignDoc, from: KindId): DesignDoc {

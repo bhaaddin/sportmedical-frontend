@@ -8,8 +8,8 @@
  * come from the owner-approved prototype (Platnost/prototyp/zdroj/editor.template.html) and are kept as they are.
  */
 import { hexA, lum, mixHex } from './colorMath';
-import { LOGO_H, MOTIFS, answersSwapped, plainText, subjectOf } from './designModel';
-import type { ButtonOpts, IconStyle, KindDesign, KindId, SectionState, ShadowId } from './designModel';
+import { LOGO_H, MOTIFS, answersSwapped, motifOf, plainText, subjectOf } from './designModel';
+import type { ButtonOpts, IconStyle, KindDesign, KindId, MotifDef, MotifId, MotifState, SectionState, ShadowId } from './designModel';
 import { FONT_FACES } from './fontFaces';
 import { redMissing } from '../clinicGaps';
 
@@ -21,9 +21,52 @@ export interface ImageSource {
   map: (accent: string, dark: boolean, w: number, h: number, pinX: number, pinY: number, address?: string) => string;
 }
 
+/** What the parts of an e-mail are drawn with: the same colours, icons, buttons and dark mode in every kind of e-mail. */
+export interface RenderKit {
+  preview: boolean;
+  /** Styles for the dark mode of a mail program; a part adds its own. */
+  dark: string[];
+  /** The body and the heading typeface. */
+  B: string;
+  H: string;
+  state: MotifState;
+  S: (section: string) => SectionState;
+  F: (section: string, field: string) => string;
+  /** A client detail: the sample in the preview, `{{key}}` in the saved e-mail. */
+  D: (key: string) => string;
+  /** A piece that is sent only when the detail `key` is known (the server leaves out `<!--if:key-->…<!--/if:key-->`). */
+  onlyWith: (key: string, html: string) => string;
+  link: (key: string) => string;
+  sec: (section: string, inner: string, extra?: string) => string;
+  card: (section: string) => string;
+  ico: (section: string, slot: string, w?: number, style?: IconStyle | null) => string;
+  smallIco: (section: string, slot: string, color: string, w?: number, style?: IconStyle) => string;
+  mu: (section: string) => string;
+  line: (section: string) => string;
+  btnHtml: (section: string, def: ButtonDefaults, label: string, href: string) => string;
+  /** How far the shadow of a section's button reaches below it (after `btnHtml`). */
+  btnReach: (section: string) => number;
+  media: (section: string) => { photo: boolean; css: string; fill: string; base: string };
+  vmlFill: (fill: string, h: number, inner: string) => string;
+  vmlBg: (src: string, h: number, color: string, inner: string) => string;
+  photo: string;
+  logo: string;
+}
+
+/** An e-mail that is not a validity reminder: its own look and parts; the contact, the footer and the page are the shared ones. */
+export interface CustomEmail {
+  motif: MotifDef;
+  subject: string;
+  /** Everything above the contact, as table rows. */
+  body: (kit: RenderKit) => string[];
+  mobileCss: string;
+}
+
 export interface RenderInput {
   kind: KindId;
-  design: KindDesign;
+  design: KindDesign<string>;
+  /** Set for the e-mails about an appointment; `kind` and the reminder days then do not matter. */
+  custom?: CustomEmail;
   /** `preview` fills the sample data in; `template` leaves every `{{key}}` (and puts the server's links in). */
   mode: 'preview' | 'template';
   /** Sample values for `preview` (ignored by `template`). */
@@ -90,9 +133,10 @@ const MOBILE_CSS = '@media (max-width:520px){.px{padding-left:24px!important;pad
 export function renderEmail(input: RenderInput): RenderResult {
   const { kind, design: kd, mode, images } = input;
   const preview = mode === 'preview';
-  const id = kd.design;
-  const d = MOTIFS[id];
-  const c = kd.designs[id];
+  const custom = input.custom;
+  const id: string = custom === undefined ? kd.design : '';
+  const d = custom?.motif ?? MOTIFS[kd.design as MotifId];
+  const c = motifOf(kd);
   const col = c.colors;
   const dk = d.dark;
   const B = d.fonts.body;
@@ -264,13 +308,16 @@ export function renderEmail(input: RenderInput): RenderResult {
   const center = id === 'motiv2' || id === 'motiv4';
   const r: string[] = [];
 
+  /** Only what the clinic can switch on and off per patient; the reminders have no such parts. */
+  const onlyWith = (key: string, html: string): string => (html === '' ? '' : preview ? ((input.data[key] ?? '') === '' ? '' : html) : `<!--if:${key}-->${html}<!--/if:${key}-->`);
+
   /* ── header ── */
   const hfg = S('header').fg;
   const nameOut = D('klinika.nazev');
   const logoTxt = id === 'motiv4'
     ? `<span class="f-header" style="font:600 17px/1 ${H};letter-spacing:4px;text-transform:uppercase;color:${hfg}">${nameOut}</span>`
     : `<span class="f-header" style="font:${id === 'motiv2' ? `600 21px/1 ${H}` : `800 19px/1 ${H};letter-spacing:-.4px`};color:${hfg}">${(() => {
-      const src = icon('lightning', col.accent, 'duo');
+      const src = icon('lightning', custom === undefined ? col.accent : hfg, 'duo');
       return src ? `<img src="${src}" width="22" height="22" alt="" style="display:inline-block;width:22px;height:22px;border:0;vertical-align:-4px;margin-right:6px">` : '';
     })()}${nameOut}</span>`;
   const lh = Math.max(16, Math.min(160, Math.round(kd.logoH ?? LOGO_H)));
@@ -285,7 +332,9 @@ export function renderEmail(input: RenderInput): RenderResult {
       : how === 'below'
         ? `${lImg(id !== 'motiv4')}<div style="margin-top:8px">${nameTxt(nameSize)}</div>`
         : lImg(id !== 'motiv4');
-  if (id === 'motiv4') {
+  if (custom !== undefined) {
+    // drawn by the e-mail's own body
+  } else if (id === 'motiv4') {
     r.push(sec('header', `<div class="px" style="padding:44px 48px 0;text-align:center">${logo}<div ${mu('header')};font:500 11px ${B};letter-spacing:2.6px;text-transform:uppercase;margin-top:12px">${F('header', 'place')}</div>
       <div class="hl" style="width:56px;border-top:1px solid ${col.accent};margin:26px auto 0;line-height:0;font-size:0">&nbsp;</div></div>`));
   } else {
@@ -339,10 +388,12 @@ export function renderEmail(input: RenderInput): RenderResult {
   }
 
   /* ── shared parts ── */
+  let bookedAt = -1;
+  if (custom === undefined) {
   const btnPad = id === 'motiv4' ? 'padding:36px 96px 0' : id === 'motiv2' ? 'padding:36px 48px 0' : 'padding:34px 48px 0';
   const btnInner = button('button', { width: id === 'motiv4' ? 488 : id === 'motiv2' ? 320 : 584, align: id === 'motiv2' ? 'center' : 'left', upper: id === 'motiv4' || id === 'motiv3' });
   r.push(sec('button', `<div class="px" style="${btnPad};text-align:${S('button').b?.align ?? (id === 'motiv2' ? 'center' : 'left')};padding-bottom:${Math.min(70, btnFx.button ?? 0)}px">${btnInner}</div>`));
-  const bookedAt = r.length;
+  bookedAt = r.length;
   r.push('');
   const pt = S('end').portrait;
   const signText = plainF('end', 'sign');
@@ -353,6 +404,7 @@ export function renderEmail(input: RenderInput): RenderResult {
     <td valign="middle" style="text-align:left"><div style="font:${id === 'motiv4' ? `italic 500 22px/1.2 ${H}` : `600 15px/1.3 ${B}`}">${F('end', 'sign')}</div><div ${mu('end')};font:400 13px/1.4 ${B};margin-top:3px">${F('end', 'role')}</div></td></tr></table>`;
   const endTitle = id === 'motiv4' ? `font:italic 500 30px/1.25 ${H}` : id === 'motiv2' ? `font:400 32px/1.2 ${H};letter-spacing:-.6px` : `font:${id === 'motiv3' ? 800 : 700} 32px/1.15 ${H};letter-spacing:-.8px`;
   r.push(sec('end', `<div class="px" style="padding:56px ${id === 'motiv4' ? 96 : 48}px;${center ? 'text-align:center;' : ''}"><div style="${endTitle}">${F('end', 'title')}</div><div ${mu('end')};font:400 16px/1.7 ${B};margin:16px 0 28px">${F('end', 'text')}</div>${sign}</div>`));
+  }
   const serifHead = id === 'motiv2' || id === 'motiv4';
   const smallIco = (k: string, slot: string, color: string, w = 18, style: IconStyle = 'line'): string => {
     const n = S(k).icons[slot];
@@ -371,7 +423,7 @@ export function renderEmail(input: RenderInput): RenderResult {
   const planAll = [...new Set(input.planOffsets)].sort((a, b) => a - b);
   const planList = planAll.length > 0 ? planAll : [-30, -7, 14];
   let planCellsFn: (offset: number) => string = () => '';
-  {
+  if (custom === undefined) {
     const k = 'booked';
     const L0 = S(k).layout ?? 1;
     const A = col.accent;
@@ -450,6 +502,13 @@ export function renderEmail(input: RenderInput): RenderResult {
             <div ${mu(k)};font:400 15.5px/1.7 ${B};margin-top:8px">${ps}</div></td></tr></table>${timeline}${noTimeline}</div>`;
     }
     r[bookedAt] = sec(k, inner);
+  }
+
+  if (custom !== undefined) {
+    r.push(...custom.body({
+      preview, dark, B, H, state: c, S, F, D, onlyWith, link: (key) => hash(`{{${key}}}`), sec, card, ico, smallIco, mu, line, btnHtml, btnReach: (k) => Math.min(60, btnFx[k] ?? 0),
+      media, vmlFill, vmlBg, photo, logo,
+    }));
   }
 
   /* ── "Potřebujete poradit?" – four layouts (no address, hours or navigation: those are in the footer) ── */
@@ -531,13 +590,22 @@ export function renderEmail(input: RenderInput): RenderResult {
   const fl = fs.layout ?? 1;
   const fcard = card('footer');
   const hoursTable = (color: string, mutedStyle: string, w = '100%'): string => (input.hours.length === 0 ? '' : `<table role="presentation" width="${w}" cellpadding="0" cellspacing="0">${input.hours.map(([day, time], i) =>
-    `<tr><td style="padding:7px 0;font:400 13.5px ${B};${mutedStyle}${i < input.hours.length - 1 ? `;border-bottom:1px dotted ${hexA(color, 0.22)}` : ''}">${esc(day)}</td><td align="right" style="padding:7px 0;font:600 13.5px ${B};color:${color}${i < input.hours.length - 1 ? `;border-bottom:1px dotted ${hexA(color, 0.22)}` : ''}">${esc(time)}</td></tr>`).join('')}</table>`);
+    `<tr><td style="padding:7px 0;font:400 13.5px ${B};${mutedStyle}${i < input.hours.length - 1 ? `;border-bottom:1px dotted ${hexA(color, 0.22)}` : ''}">${esc(day)}</td><td align="right" class="ht" style="padding:7px 0;font:600 13.5px ${B};color:${color}${i < input.hours.length - 1 ? `;border-bottom:1px dotted ${hexA(color, 0.22)}` : ''}">${esc(time)}</td></tr>`).join('')}</table>`);
+  dark.push(`.ht{color:${S('footer').dfg}!important}`);
   const capsLabel = (k: string, txt: string, extra = ''): string => `<div ${mu(k)};font:600 10.5px ${B};letter-spacing:2px;text-transform:uppercase;${extra}">${txt}</div>`;
   const hoursBlock = (k: string, size: number, color: string, mutedStyle = '', labelExtra = 'margin-bottom:4px'): string => (input.hours.length === 0 ? '' : `${capsLabel(k, smallIco('footer', 'hours', ac, size) + F('footer', 'hoursTitle'), labelExtra)}${hoursTable(color, mutedStyle)}`);
+  /* Only the reminders can be unsubscribed; an e-mail about the patient's own appointment cannot. */
+  const unsub = (attrs: string): string => (custom === undefined ? `<br><a href="${links.unsub}" ${attrs}>${F('footer', 'unsub')}</a>` : '');
   const legal = (ctr = true): string => `<div class="hl" style="border-top:1px solid ${line('footer')};margin:36px 0 18px;line-height:0;font-size:0">&nbsp;</div>
-    <div ${mu('footer')};font:400 12px/1.65 ${B};${ctr ? 'text-align:center' : ''}"><b>${F('footer', 'company')}</b><br>${F('footer', 'legal')}<br><a href="${links.unsub}" ${mu('footer')};text-decoration:underline">${F('footer', 'unsub')}</a></div>`;
+    <div ${mu('footer')};font:400 12px/1.65 ${B};${ctr ? 'text-align:center' : ''}"><b>${F('footer', 'company')}</b><br>${F('footer', 'legal')}${unsub(`${mu('footer')};text-decoration:underline"`)}</div>`;
   const addr = (k: string, size = 16): string => `<div style="font:600 ${size}px/1.5 ${B}">${smallIco(k, 'address', ac, 20)}${F(k, 'address')}</div>`;
-  const park = (k: string): string => `<div ${mu(k)};font:400 13.5px/1.6 ${B};margin-top:12px">${smallIco(k, 'parking', ac, 18)}${F(k, 'parking')}</div>`;
+  const parkText = (k: string, style: string): string => {
+    const html = `<div ${style};font:400 13.5px/1.6 ${B};margin-top:12px">${smallIco(k, 'parking', ac, 18)}${F(k, 'parking')}</div>`;
+    return custom === undefined ? html : onlyWith('klinika.parkovani', html);
+  };
+  /* How to find the entrance: only the appointment e-mails have it, and only when the clinic wrote it. */
+  const way = (k: string, style: () => string): string => (plainF(k, 'way') === '' ? '' : `<div ${style()};font:400 13.5px/1.6 ${B};margin-top:12px">${F(k, 'way')}</div>`);
+  const park = (k: string): string => `${way(k, () => mu(k))}${parkText(k, mu(k))}`;
   const mapAlt = preview ? esc(`Mapa – ${plainF('footer', 'address')}`) : 'Mapa – {{klinika.adresa}}';
   /* Without an address there is nothing to show on a map or to navigate to: map, address line and button are left out. */
   const hasAddr = input.address === undefined || input.address.trim() !== '';
@@ -582,15 +650,19 @@ export function renderEmail(input: RenderInput): RenderResult {
       <div style="padding:30px 0 0"><a href="${links.maps}"><img src="${mapImg(1120, 480, 0.5, 0.56, true)}" width="560" alt="Mapa" style="display:block;width:100%;max-width:560px;height:auto;border:0;margin:0 auto;border-radius:${Math.min(d.radius, 16)}px"></a></div>` : ''}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:30px;text-align:left"><tr>
         <td class="stack" width="50%" valign="top" style="padding:0 22px 0 0">${input.hours.length === 0 ? '' : `<div style="font:600 10.5px ${B};letter-spacing:2px;text-transform:uppercase;color:${soft};margin-bottom:4px">${wIco('hours', 15)}${F('footer', 'hoursTitle')}</div>${hoursTable('#ffffff', `color:${soft}`)}`}</td>
-        <td class="stack" width="50%" valign="top" style="padding:0 0 0 22px"><div style="font:400 13.5px/1.6 ${B};color:${soft}">${wIco('parking', 18)}${F('footer', 'parking')}</div>${navIf(true, (b) => `<div style="margin-top:16px">${b}</div>`)}</td></tr></table>
+        <td class="stack" width="50%" valign="top" style="padding:0 0 0 22px">${custom === undefined ? `<div style="font:400 13.5px/1.6 ${B};color:${soft}">${wIco('parking', 18)}${F('footer', 'parking')}</div>` : `${way('footer', () => `style="color:${soft}`)}${parkText('footer', `style="color:${soft}`)}`}${navIf(true, (b) => `<div style="margin-top:16px">${b}</div>`)}</td></tr></table>
       <div style="border-top:1px solid rgba(255,255,255,.14);margin:40px 0 18px;line-height:0;font-size:0">&nbsp;</div>
-      <div style="font:400 12px/1.65 ${B};color:${soft}"><b style="color:#ffffff">${F('footer', 'company')}</b><br>${F('footer', 'legal')}<br><a href="${links.unsub}" style="color:${soft};text-decoration:underline">${F('footer', 'unsub')}</a></div></div></td></tr></table>`;
+      <div style="font:400 12px/1.65 ${B};color:${soft}"><b style="color:#ffffff">${F('footer', 'company')}</b><br>${F('footer', 'legal')}${unsub(`style="color:${soft};text-decoration:underline"`)}</div></div></td></tr></table>`;
+  }
+  if (fl === 5) {
+    foot = `<div class="px" style="padding:44px 48px 40px;text-align:center">${title2('footer', true, 26)}
+      ${hasAddr ? `<div style="margin-top:14px">${addr('footer', 15)}</div>` : ''}${navIf(false, (b) => `<div style="margin-top:16px">${b}</div>`)}${legal()}</div>`;
   }
   r.push(sec('footer', foot));
 
   dark.push(`.pg{background-color:${dk.page}!important}.pp{background-color:${dk.paper}!important;color:${dk.ink}!important}`);
   const darkCss = dark.join('');
-  const subjectText = subjectOf(input.kind, input.design);
+  const subjectText = custom?.subject ?? subjectOf(input.kind, input.design as KindDesign);
   const subjectPlain = preview ? plainText(fillWith(subjectText, input.data)) : subjectText;
   const pre = plainText(preview ? fillWith(c.preheader ?? '', input.data) : (c.preheader ?? ''));
   const pick = input.outline;
@@ -602,7 +674,7 @@ export function renderEmail(input: RenderInput): RenderResult {
 <style>${fontCss(input.origin)}
 body{margin:0;padding:0;-webkit-text-size-adjust:100%}table{border-collapse:collapse}img{-ms-interpolation-mode:bicubic}a{text-decoration:none}
 ${interactive}
-${MOBILE_CSS}
+${MOBILE_CSS}${custom?.mobileCss ?? ''}
 @media (prefers-color-scheme:dark){${darkCss}}
 ${darkCss.replace(/(^|\})\s*\./g, '$1html.force-dark .')}
 ${darkCss.replace(/(^|\})\s*\./g, '$1[data-ogsb] .')}</style></head>

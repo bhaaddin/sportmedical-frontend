@@ -3,13 +3,13 @@
  * icon picker, a disclosure and the rich-text field (bold / italic / underline / size / colour and "chips" for the
  * client's details). All at least 44 px high, all from the application's theme, no motion of their own.
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Box, Button, ButtonBase, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
 import { ExpandMore } from '@mui/icons-material';
 import { MUTED_SX, TARGET_SX } from '../../../../ui/shelf';
-import { PH_LABEL, PLACEHOLDERS } from './designModel';
+import { PLACEHOLDERS } from './designModel';
 import { ICON_DATA } from './iconData';
 
 export function Group({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
@@ -157,8 +157,12 @@ function Tool({ title, onRun, sx, children }: { title: string; onRun: () => void
   );
 }
 
-const chipHtml = (key: string): string => `<span class="chip" contenteditable="false" data-ph="${key}">${PH_LABEL[key] ?? key}</span>`;
-const toEditor = (html: string): string => String(html).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_m: string, k: string) => chipHtml(k));
+/** The client's details the texts of the edited e-mails can carry (the reminders' unless the designer says otherwise). */
+export const PlaceholderContext = createContext<ReadonlyArray<readonly [string, string]>>(PLACEHOLDERS);
+
+type Labels = Record<string, string>;
+const chipHtml = (key: string, labels: Labels): string => `<span class="chip" contenteditable="false" data-ph="${key}">${labels[key] ?? key}</span>`;
+const toEditor = (html: string, labels: Labels): string => String(html).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_m: string, k: string) => chipHtml(k, labels));
 const fromEditor = (node: HTMLElement): string => {
   const copy = node.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('.chip').forEach((chip) => chip.replaceWith(`{{${(chip as HTMLElement).dataset.ph ?? ''}}}`));
@@ -173,15 +177,17 @@ export function RichField({ value, onChange, multiline = false, accent, label }:
   const ref = useRef<HTMLDivElement | null>(null);
   const [focused, setFocused] = useState(false);
   const mine = useRef<string | null>(null);
+  const placeholders = useContext(PlaceholderContext);
+  const labels = useMemo<Labels>(() => Object.fromEntries(placeholders), [placeholders]);
 
   // The editor owns its content while it is being typed in; a changed value from outside (another kind, a reset) is drawn in.
   useLayoutEffect(() => {
     const node = ref.current;
     if (node === null) return;
     if (mine.current === value) return;
-    node.innerHTML = toEditor(value);
+    node.innerHTML = toEditor(value, labels);
     mine.current = value;
-  }, [value]);
+  }, [value, labels]);
 
   const push = () => {
     const node = ref.current;
@@ -238,12 +244,12 @@ export function RichField({ value, onChange, multiline = false, accent, label }:
       />
       {focused ? (
         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', p: 0.75, borderTop: 1, borderColor: 'divider' }}>
-          {PLACEHOLDERS.map(([key, text]) => (
+          {placeholders.map(([key, text]) => (
             <Button
               key={key}
               size="small"
               variant="outlined"
-              onMouseDown={(e) => { e.preventDefault(); ref.current?.focus(); document.execCommand('insertHTML', false, `${chipHtml(key)}&nbsp;`); push(); }}
+              onMouseDown={(e) => { e.preventDefault(); ref.current?.focus(); document.execCommand('insertHTML', false, `${chipHtml(key, labels)}&nbsp;`); push(); }}
               sx={{ minHeight: 44, borderRadius: 4, textTransform: 'none', fontSize: 12 }}
             >
               {`+ ${text}`}
