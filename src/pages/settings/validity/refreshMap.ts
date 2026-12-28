@@ -65,7 +65,7 @@ export async function refreshEmailMap(): Promise<RefreshOutcome> {
   // The stored settings, not the public card: the browser may still hold the card from before the address was saved.
   const K = PUBLIC_CLINIC_KEYS;
   const [stored, templates, steps, bookings] = await Promise.all([
-    readSettings([K.name, K.email, K.phone, K.address, K.openingHours, CLINIC_EXTRA_KEYS.city, CLINIC_EXTRA_KEYS.parking]),
+    readSettings([K.name, K.email, K.phone, K.address, K.openingHours, CLINIC_EXTRA_KEYS.city, CLINIC_EXTRA_KEYS.parking, CLINIC_EXTRA_KEYS.entrance]),
     validityApi.templates(),
     validityApi.steps(),
     // A server without the designed appointment e-mails has none to draw.

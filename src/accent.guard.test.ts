@@ -49,6 +49,8 @@ const DATA_OR_OTHER_PALETTE = new Set([
   /* the default pick itself, and an example colour in a validation message */
   'themePrefs.ts',
   'pages/settings/colors/colorLogic.ts',
+  /* colours of the e-mails patients get (the owner's design, stored as data): the look of the app must not change them */
+  'pages/settings/bookingEmails/bookingDesign.ts',
 ]);
 
 /** A `var(--sm-..., <literal>)` fallback is the file's old value by design; the variable is what carries the accent. */

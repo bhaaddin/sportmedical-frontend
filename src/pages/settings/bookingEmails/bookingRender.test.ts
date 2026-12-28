@@ -51,7 +51,7 @@ describe.each(BOOKING_KINDS)('e-mail "%s"', (kind) => {
     const known = new Set([
       ...BOOKING_PLACEHOLDERS.map(([key]) => key),
       'odkaz.sprava', 'odkaz.kalendar', 'odkaz.dokonceni', 'odkaz.objednat', 'duvod',
-      'klinika.nazev', 'klinika.telefon', 'klinika.email', 'klinika.adresa', 'klinika.mesto', 'klinika.parkovani', 'klinika.hodiny',
+      'klinika.nazev', 'klinika.telefon', 'klinika.email', 'klinika.adresa', 'klinika.mesto', 'klinika.parkovani', 'klinika.hodiny', 'klinika.vchod',
       'klient.cele_jmeno', 'termin.skupina', 'termin.konec', 'termin.prichod', 'termin.predem', 'termin.delka', 'termin.kdy_titulek', 'termin.datum_kratke',
       'termin.puvodni_den', 'termin.puvodni_datum_kratke', 'termin.puvodni_zacatek',
     ]);
@@ -94,6 +94,11 @@ describe('parts that are not always sent', () => {
     expect(preview('created', 1)).toContain('Dokončit registraci');
     expect(preview('created', 0)).not.toContain('Dokončit registraci');
     expect(template('created')).toContain('<!--if:odkaz.dokonceni-->');
+  });
+
+  it('takes the way to the entrance from the clinic settings and leaves it out when it is empty', () => {
+    expect(template('created')).toContain('<!--if:klinika.vchod-->');
+    expect(preview('created', 0)).toContain('Cesta ke vchodu není nastavená');
   });
 
   it('leaves the line about the place out when the clinic has no address', () => {

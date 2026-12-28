@@ -20,7 +20,7 @@ vi.mock('../api/clinicSettings', () => ({
   readSettings,
   saveSettings,
   PUBLIC_CLINIC_KEYS: {
-    name: 'pub.siteName', email: 'pub.contactEmail', phone: 'pub.contactPhone', address: 'pub.contactAddress', city: 'pub.contactCity', parking: 'pub.parkingInfo',
+    name: 'pub.siteName', email: 'pub.contactEmail', phone: 'pub.contactPhone', address: 'pub.contactAddress', city: 'pub.contactCity', parking: 'pub.parkingInfo', entrance: 'pub.entranceInfo',
     bookingEnabled: 'pub.bookingEnabled', openingHours: 'pub.openingHours', siteUrl: 'pub.siteUrl',
   },
   OPENING_HOURS_MAX_LENGTH: 200,
@@ -95,7 +95,7 @@ describe('saving', () => {
     await waitFor(() => expect(saveSettings).toHaveBeenCalledTimes(1));
     expect(saveSettings).toHaveBeenCalledWith({
       'pub.siteName': 'Nová ordinace', 'pub.contactEmail': STORED['pub.contactEmail'], 'pub.contactPhone': STORED['pub.contactPhone'], 'pub.contactAddress': STORED['pub.contactAddress'],
-      'pub.contactCity': '', 'pub.parkingInfo': '',
+      'pub.contactCity': '', 'pub.parkingInfo': '', 'pub.entranceInfo': '',
       'pub.openingHours': STORED['pub.openingHours'], 'pub.siteUrl': 'https://www.priklad.cz', 'pub.bookingEnabled': 'true',
     });
   });

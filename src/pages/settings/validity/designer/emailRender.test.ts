@@ -265,7 +265,7 @@ describe('clinic details', () => {
     expect(mapsUrlOf('Ulice 1, Praha')).toBe('https://www.google.com/maps/search/?api=1&query=Ulice%201%2C%20Praha');
     expect(clinic.city).toBe('Praha 4 – Michle');
     expect(clinicInfoOf(undefined).city).toBe('');
-    expect(clinicExtraOf({ 'pub.contactCity': ' Brno ', 'pub.parkingInfo': 'Tramvaj 4' })).toEqual({ city: 'Brno', parking: 'Tramvaj 4' });
+    expect(clinicExtraOf({ 'pub.contactCity': ' Brno ', 'pub.parkingInfo': 'Tramvaj 4' })).toEqual({ city: 'Brno', entrance: '', parking: 'Tramvaj 4' });
   });
 
   it('draws icons as SVG for every style', () => {

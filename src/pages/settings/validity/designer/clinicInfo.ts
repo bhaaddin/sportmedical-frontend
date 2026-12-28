@@ -16,16 +16,19 @@ export interface ClinicInfo {
   city: string;
   /** Parking / public transport (setting `pub.parkingInfo`); empty when not set. */
   parking: string;
+  /** Which door to use (setting `pub.entranceInfo`); empty when not set. Only the appointment e-mails show it. */
+  entrance: string;
   hoursText: string;
   hours: Array<readonly [string, string]>;
 }
 
 /** Údaje ordinace that the public clinic endpoint does not carry: read with the staff settings (`readSettings`). */
-export const CLINIC_EXTRA_KEYS = { city: 'pub.contactCity', parking: 'pub.parkingInfo' } as const;
-export interface ClinicExtra { city: string; parking: string }
+export const CLINIC_EXTRA_KEYS = { city: 'pub.contactCity', parking: 'pub.parkingInfo', entrance: 'pub.entranceInfo' } as const;
+export interface ClinicExtra { city: string; parking: string; entrance?: string }
 export const clinicExtraOf = (values: Record<string, string> | undefined): ClinicExtra => ({
   city: (values?.[CLINIC_EXTRA_KEYS.city] ?? '').trim(),
   parking: (values?.[CLINIC_EXTRA_KEYS.parking] ?? '').trim(),
+  entrance: (values?.[CLINIC_EXTRA_KEYS.entrance] ?? '').trim(),
 });
 
 const TIME = '(?:\\d{1,2}(?:[:.]\\d{2})?\\s*[–—-]\\s*\\d{1,2}(?:[:.]\\d{2})?|zavřeno|zavreno)';
@@ -50,6 +53,7 @@ export function clinicInfoOf(clinic: PublicClinic | undefined, extra?: ClinicExt
     address,
     city: extra?.city ?? '',
     parking: extra?.parking ?? '',
+    entrance: extra?.entrance ?? '',
     hoursText: text,
     hours: hoursRows(text),
   };
@@ -73,6 +77,7 @@ export const clinicSample = (clinic: ClinicInfo): Record<string, string> => ({
   'klinika.adresa': clinic.address === '' ? missingText('address') : clinic.address,
   'klinika.hodiny': clinic.hoursText === '' ? missingText('hours') : clinic.hoursText,
   'klinika.parkovani': clinic.parking === '' ? missingText('parking') : clinic.parking,
+  'klinika.vchod': clinic.entrance === '' ? missingText('entrance') : clinic.entrance,
 });
 
 /** The sample client of the preview: invented, with the clinic's own details filled in. */

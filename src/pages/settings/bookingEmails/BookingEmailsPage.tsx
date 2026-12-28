@@ -31,7 +31,7 @@ import type { BookingKind } from './bookingKinds';
 const DESIGNS_KEY = ['email-templates', 'designs'] as const;
 const CLINIC_KEY = ['public-clinic'] as const;
 const CLINIC_EXTRA_KEY = ['validity', 'clinic-extra'] as const;
-const readClinicExtra = () => readSettings([CLINIC_EXTRA_KEYS.city, CLINIC_EXTRA_KEYS.parking]).then(clinicExtraOf, () => clinicExtraOf(undefined));
+const readClinicExtra = () => readSettings(Object.values(CLINIC_EXTRA_KEYS)).then(clinicExtraOf, () => clinicExtraOf(undefined));
 
 const MAX_ARRIVAL = 120;
 

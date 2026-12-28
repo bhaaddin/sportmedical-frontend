@@ -606,7 +606,11 @@ export function renderEmail(input: RenderInput): RenderResult {
     return custom === undefined ? html : onlyWith('klinika.parkovani', html);
   };
   /* How to find the entrance: only the appointment e-mails have it, and only when the clinic wrote it. */
-  const way = (k: string, style: () => string): string => (plainF(k, 'way') === '' ? '' : `<div ${style()};font:400 13.5px/1.6 ${B};margin-top:12px">${F(k, 'way')}</div>`);
+  const way = (k: string, style: () => string): string => {
+    if (plainF(k, 'way') === '') return '';
+    const html = `<div ${style()};font:400 13.5px/1.6 ${B};margin-top:12px">${F(k, 'way')}</div>`;
+    return /klinika\.vchod/.test(S(k).fields.way ?? '') ? onlyWith('klinika.vchod', html) : html;
+  };
   const park = (k: string): string => `${way(k, () => mu(k))}${parkText(k, mu(k))}`;
   const mapAlt = preview ? esc(`Mapa – ${plainF('footer', 'address')}`) : 'Mapa – {{klinika.adresa}}';
   /* Without an address there is nothing to show on a map or to navigate to: map, address line and button are left out. */

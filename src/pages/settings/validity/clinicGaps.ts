@@ -5,10 +5,10 @@
 import type { PublicClinic } from '../../../api/clinicSettings';
 import { PUBLIC_CLINIC_KEYS } from '../../../api/clinicSettings';
 
-export type ClinicField = 'name' | 'phone' | 'email' | 'address' | 'city' | 'hours' | 'parking';
+export type ClinicField = 'name' | 'phone' | 'email' | 'address' | 'city' | 'hours' | 'parking' | 'entrance';
 
-/** Town and parking are not on the public clinic card; they come from their own settings. */
-export interface ClinicGapExtra { city: string; parking: string }
+/** Town, parking and the entrance are not on the public clinic card; they come from their own settings. */
+export interface ClinicGapExtra { city: string; parking: string; entrance?: string }
 
 export const CLINIC_FIELDS: ReadonlyArray<{ field: ClinicField; placeholder: string; label: string; missing: string; settingKey: string }> = [
   { field: 'name', placeholder: 'klinika.nazev', label: 'Název ordinace', missing: 'Název ordinace není nastavený', settingKey: PUBLIC_CLINIC_KEYS.name },
@@ -18,6 +18,7 @@ export const CLINIC_FIELDS: ReadonlyArray<{ field: ClinicField; placeholder: str
   { field: 'city', placeholder: 'klinika.mesto', label: 'Město / čtvrť', missing: 'Město / čtvrť není nastavené', settingKey: PUBLIC_CLINIC_KEYS.city },
   { field: 'hours', placeholder: 'klinika.hodiny', label: 'Otevírací doba', missing: 'Otevírací doba není nastavená', settingKey: PUBLIC_CLINIC_KEYS.openingHours },
   { field: 'parking', placeholder: 'klinika.parkovani', label: 'Parkování / MHD', missing: 'Parkování / MHD není nastavené', settingKey: PUBLIC_CLINIC_KEYS.parking },
+  { field: 'entrance', placeholder: 'klinika.vchod', label: 'Kudy ke vchodu', missing: 'Cesta ke vchodu není nastavená', settingKey: PUBLIC_CLINIC_KEYS.entrance },
 ];
 
 /** What the saved e-mails carry drawn or written in (the map, the initials, the hours table); the rest the server fills in when it sends. */
@@ -31,6 +32,7 @@ const valueOf = (field: ClinicField, clinic: PublicClinic, extra?: ClinicGapExtr
     case 'hours': return clinic.openingHours ?? '';
     case 'city': return extra?.city ?? '';
     case 'parking': return extra?.parking ?? '';
+    case 'entrance': return extra?.entrance ?? '';
     default: return clinic[field];
   }
 };

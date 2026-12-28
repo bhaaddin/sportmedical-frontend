@@ -25,7 +25,7 @@ export const BOOKING_PLACEHOLDERS: ReadonlyArray<readonly [string, string]> = [
   ['termin.zacatek', 'Začátek'], ['termin.konec', 'Konec'], ['termin.prichod', 'Čas příchodu'], ['termin.predem', 'O kolik dříve přijít'], ['termin.delka', 'Délka'],
   ['termin.puvodni_den', 'Původní den'], ['termin.puvodni_datum_kratke', 'Původní datum'], ['termin.puvodni_zacatek', 'Původní čas'], ['duvod', 'Důvod zrušení'],
   ['klinika.nazev', 'Název ordinace'], ['klinika.telefon', 'Telefon ordinace'], ['klinika.email', 'E-mail ordinace'],
-  ['klinika.mesto', 'Město / čtvrť'], ['klinika.adresa', 'Adresa'], ['klinika.hodiny', 'Otevírací hodiny'], ['klinika.parkovani', 'Parkování / MHD'],
+  ['klinika.mesto', 'Město / čtvrť'], ['klinika.adresa', 'Adresa'], ['klinika.hodiny', 'Otevírací hodiny'], ['klinika.parkovani', 'Parkování / MHD'], ['klinika.vchod', 'Kudy ke vchodu'],
 ];
 
 /* ── labels of the editor ── */
@@ -92,7 +92,7 @@ const contact = (t: Tone, title: string, text: string): SectionDef => part(t, 'c
 }, { bg: t.pale, card: PAPER, band: t.panel, layout: 1, portrait: true, icons: { phone: 'phone-call', mail: 'envelope-simple', arrow: 'arrow-up-right' } });
 const footer = (t: Tone, layout: number, title: string): SectionDef => part(t, 'footer', 'Kudy k nám – mapa a patička', {
   title, address: '{{klinika.adresa}}',
-  way: 'Vchod najdete z ulice <b>Jihlavská</b>, u červené plastiky ve tvaru cibule. Z ulice 5. května Vás navigace může zavést do garáží.',
+  way: '{{klinika.vchod}}',
   hoursTitle: 'Ordinační hodiny', parking: '{{klinika.parkovani}}', nav: 'Navigovat', company: '{{klinika.nazev}}', legal: 'Tento e-mail se týká Vaší rezervace u nás.',
 }, { card: PAPER, band: t.panel, layout, icons: { address: 'map-pin', hours: 'clock', parking: 'car' } });
 

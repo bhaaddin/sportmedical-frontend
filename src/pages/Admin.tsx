@@ -62,6 +62,7 @@ export default function Admin() {
     contactAddress: '',
     contactCity: '',
     parkingInfo: '',
+    entranceInfo: '',
     openingHours: '',
     siteUrl: '',
     enableBooking: true,
@@ -106,6 +107,7 @@ export default function Admin() {
           contactAddress: stored[PUBLIC_CLINIC_KEYS.address] ?? previous.contactAddress,
           contactCity: stored[PUBLIC_CLINIC_KEYS.city] ?? previous.contactCity,
           parkingInfo: stored[PUBLIC_CLINIC_KEYS.parking] ?? previous.parkingInfo,
+          entranceInfo: stored[PUBLIC_CLINIC_KEYS.entrance] ?? previous.entranceInfo,
           openingHours: stored[PUBLIC_CLINIC_KEYS.openingHours] ?? previous.openingHours,
           siteUrl: stored[PUBLIC_CLINIC_KEYS.siteUrl] ?? previous.siteUrl,
           enableBooking: (stored[PUBLIC_CLINIC_KEYS.bookingEnabled] ?? 'true') !== 'false',
@@ -149,6 +151,7 @@ export default function Admin() {
         [PUBLIC_CLINIC_KEYS.address]: pub.contactAddress.trim(),
         [PUBLIC_CLINIC_KEYS.city]: pub.contactCity.trim(),
         [PUBLIC_CLINIC_KEYS.parking]: pub.parkingInfo.trim(),
+        [PUBLIC_CLINIC_KEYS.entrance]: pub.entranceInfo.trim(),
         [PUBLIC_CLINIC_KEYS.openingHours]: pub.openingHours.trim(),
         [PUBLIC_CLINIC_KEYS.siteUrl]: normalizeBase(pub.siteUrl),
         [PUBLIC_CLINIC_KEYS.bookingEnabled]: pub.enableBooking ? 'true' : 'false',
@@ -275,6 +278,12 @@ export default function Admin() {
               onChange={e => updatePub('parkingInfo', e.target.value)}
               placeholder="Parkování v garážích · metro C 5 minut pěšky"
               helperText="Zobrazí se v patičce e-mailů vedle mapy." />
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <TextField fullWidth multiline label="Kudy ke vchodu" value={pub.entranceInfo}
+              onChange={e => updatePub('entranceInfo', e.target.value)}
+              placeholder="Vchod je z ulice Příkladná, druhé dveře vlevo"
+              helperText="Zobrazí se u mapy v e-mailech rezervace. Prázdné se v e-mailu vynechá." />
           </Grid>
           <Grid size={{ xs: 12 }}>
             <TextField fullWidth label="Otevírací doba (text pro web)" value={pub.openingHours}

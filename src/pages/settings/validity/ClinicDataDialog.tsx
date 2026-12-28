@@ -22,6 +22,7 @@ const PLACEHOLDER: Partial<Record<ClinicField, string>> = {
   city: 'Praha 4 · Michle',
   hours: 'Po–Pá 8:00–18:00 · So 8:00–12:00',
   parking: 'Parkování v garážích · metro C 5 minut pěšky',
+  entrance: 'Vchod je z ulice Příkladná, druhé dveře vlevo',
 };
 
 export function ClinicDataDialog({ fields, onClose, onSaved }: { fields: ClinicField[]; onClose: () => void; onSaved: (message?: string) => void }) {
