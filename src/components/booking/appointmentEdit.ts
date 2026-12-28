@@ -2,6 +2,7 @@ import { canChangeStatus } from "../../api/bookingContracts";
 import type { AppointmentPaymentState, AvailabilitySlot } from "../../api/bookingContracts";
 import { pragueWallClockToInstant, type DateOnly } from "../../utils/time";
 import type { ChipTone } from "../ui";
+import { consentName } from "./patient/consentNames";
 
 /*
  * The arithmetic behind the appointment detail and its edit mode (board
@@ -264,6 +265,8 @@ export const PAPERWORK_CODE = {
   questionnaireMissing: "questionnaire_missing",
   questionnaireExpired: "questionnaire_expired",
   reportMissing: "report_missing",
+  documentMissing: "document_missing",
+  consentMissing: "consent_missing",
 } as const;
 
 /** One document the service's rules ask of this appointment, as `/check` reports it. */
@@ -276,7 +279,7 @@ export interface PaperworkDocument {
 }
 
 export interface PaperworkInput {
-  paperwork: { ready: boolean; missing: readonly string[] } | null;
+  paperwork: { ready: boolean; missing: readonly string[]; missingConsents?: readonly string[] | null } | null;
   /** From the činnost; `null` while the activity is not known. */
   questionnaireRequirement: "NotAsked" | "Optional" | "Required" | null;
   /** The rows of `/check` for this appointment; `null` when that read failed or is pending. */
@@ -412,7 +415,22 @@ export function paperworkRows(input: PaperworkInput): PaperworkRow[] {
     });
   }
 
-  /* 4. A reason this screen does not know is shown, never dropped. */
+  /* A document the server misses and no row above names. */
+  if (missing.has(PAPERWORK_CODE.documentMissing) && !(documents !== null && rows.some((row) => row.key.startsWith("doc-") && row.state === "missing"))) {
+    rows.push({ key: "document", label: "Požadovaný dokument", state: "missing", detail: "nic není doloženo", action: "documents" });
+  }
+
+  /* 4. The consents, only while one is missing: they are not a document. */
+  if (missing.has(PAPERWORK_CODE.consentMissing)) {
+    rows.push({
+      key: "consents",
+      label: "Souhlasy pacienta",
+      state: "missing",
+      detail: (paperwork?.missingConsents ?? []).map(consentName).join(", ") || undefined,
+    });
+  }
+
+  /* 5. A reason this screen does not know is shown, never dropped. */
   const known = Object.values(PAPERWORK_CODE) as string[];
   for (const code of missing) {
     if (!known.includes(code)) {

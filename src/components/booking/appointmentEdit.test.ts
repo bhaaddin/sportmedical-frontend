@@ -166,6 +166,19 @@ describe("podklady k této prohlídce", () => {
     ]);
   });
 
+  it("names missing consents and a missing document, once", () => {
+    const gap = { ready: false, missing: ["consent_missing", "document_missing"], missingConsents: ["treatment"] };
+    const rows = paperworkRows({ ...base, documents: [], paperwork: gap });
+    expect(rows.filter((r) => r.state === "missing").map((r) => [r.label, r.detail])).toEqual([
+      ["Požadovaný dokument", "nic není doloženo"],
+      ["Souhlasy pacienta", "Zpracování údajů o zdravotním stavu a poskytnutí zdravotních služeb"],
+    ]);
+    const named = paperworkRows({
+      ...base, paperwork: gap, documents: [{ templateId: "e", templateName: "EKG", serviceName: "", standing: "Missing" }],
+    });
+    expect(named.filter((r) => r.state === "missing").map((r) => r.label)).toEqual(["EKG", "Souhlasy pacienta"]);
+  });
+
   it("words an expired or expiring document the owner's way", () => {
     const rows = paperworkRows({
       ...base,

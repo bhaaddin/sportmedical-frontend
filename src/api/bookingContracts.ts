@@ -408,6 +408,8 @@ export const PAPERWORK_REASONS = [
   'questionnaire_expired',
   'report_missing',
   'consent_missing',
+  'registration_incomplete',
+  'document_missing',
 ] as const;
 export type PaperworkReason = (typeof PAPERWORK_REASONS)[number];
 

@@ -385,6 +385,8 @@
       "questionnaire_expired": "Dotazník je starší než 2 roky",
       "report_missing": "Chybí výpis od předchozího lékaře",
       "consent_missing": "Chybí souhlasy",
+      "registration_incomplete": "Nedokončená registrace",
+      "document_missing": "Chybí požadovaný dokument",
       "unknown": "Neznámý požadavek ({{code}})",
       "line": "Podklady",
       "nobodyMissing": "Nikomu nic nechybí."

@@ -1102,7 +1102,15 @@ function DetailBody({
         <DockedBar label="Akce s rezervací">{dockActions}</DockedBar>
       ) : (
         <Footer>
-          {historyBlock}
+          {/* A long history scrolls in its own place: it must never push the actions above out of reach. */}
+          <Box
+            role="region"
+            aria-label={t("booking.detail.history")}
+            tabIndex={0}
+            sx={{ flex: 1, minWidth: 0, maxHeight: "22vh", overflowY: "auto" }}
+          >
+            {historyBlock}
+          </Box>
           <Button variant="outlined" onClick={onClose} sx={{ flexShrink: 0 }}>
             {t("booking.detail.close")}
           </Button>

@@ -20,6 +20,8 @@ const PAPERWORK_REASON_LABEL: Record<string, string> = {
   questionnaire_expired: "dotazník propadlý — nový souhlas",
   report_missing: "chybí výpis",
   registration_incomplete: "nedokončená registrace",
+  consent_missing: "chybí souhlasy",
+  document_missing: "chybí požadovaný dokument",
 };
 const paperworkReasonLabel = (code: string): string =>
   PAPERWORK_REASON_LABEL[code] ?? code;

@@ -13,6 +13,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { setViewport, VIEWPORTS, type ViewportName } from '../../test/viewport';
+import { historyActionName, isKnownPaperworkReason } from '../../api/bookingContracts';
+import cs from '../../i18n/locales/cs.json';
 
 const get = vi.fn();
 const history = vi.fn();
@@ -407,6 +409,21 @@ const HOUR = 3_600_000;
 const inHours = (h: number) => new Date(Date.now() + h * HOUR).toISOString();
 const RED_BG = 'rgb(245, 224, 216)';
 const BEIGE_BG = 'rgb(251, 241, 231)';
+
+describe('what the server says is missing or happened', () => {
+  it('has a Czech name for every code the server sends', () => {
+    for (const code of ['questionnaire_missing', 'questionnaire_expired', 'report_missing', 'document_missing', 'registration_incomplete', 'consent_missing']) {
+      expect(isKnownPaperworkReason(code)).toBe(true);
+      expect(cs.booking.paperwork).toHaveProperty(code);
+    }
+    for (let action = 0; action <= 11; action += 1) expect(cs.booking.history).toHaveProperty(historyActionName(action) ?? 'missing');
+  });
+
+  it('keeps a long history in its own scrolling place, so the actions stay in reach', async () => {
+    renderDetail();
+    expect(await screen.findByRole('region', { name: 'Historie' })).toHaveStyle({ overflowY: 'auto' });
+  });
+});
 
 describe('a quick registration waiting for the patient', () => {
   const pending = (hours: number) => ({
