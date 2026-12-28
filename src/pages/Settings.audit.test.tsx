@@ -107,7 +107,7 @@ describe('search for somebody with limited rights', () => {
     hold(['communication.manage']);
     show('/nastaveni');
     await userEvent.type(await screen.findByLabelText('Hledat v nastavení'), 'sms');
-    expect(screen.getByRole('link', { name: /Zprávy/ })).toHaveAttribute('href', '/nastaveni/zpravy');
+    expect(screen.getByRole('link', { name: /^Komunikace/ })).toHaveAttribute('href', '/nastaveni/zpravy');
   });
 
   it('finds the account screen by "heslo" for everybody', async () => {

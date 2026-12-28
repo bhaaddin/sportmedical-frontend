@@ -260,6 +260,7 @@ function DetailBody({
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [tellReason, setTellReason] = useState(false);
   const [moving, setMoving] = useState(false);
   /* NET-13: the činnost can be changed while the booking is still open. */
   const [changingActivity, setChangingActivity] = useState(false);
@@ -380,7 +381,7 @@ function DetailBody({
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (reason: string) => appointmentsApi.cancel(calendarId, appointment.id, reason),
+    mutationFn: (reason: string) => appointmentsApi.cancel(calendarId, appointment.id, reason, tellReason),
     onSuccess: () => {
       afterWrite();
       onCancelled?.(appointment);
@@ -449,6 +450,11 @@ function DetailBody({
           label={t("booking.detail.reason")}
           value={cancelReason}
           onChange={(e) => setCancelReason(e.target.value)}
+        />
+        <FormControlLabel
+          control={<Checkbox checked={tellReason} onChange={(e) => setTellReason(e.target.checked)} />}
+          label={t("booking.detail.tellReason")}
+          sx={{ minHeight: 44, mt: 0.5 }}
         />
         {cancelMutation.error && !conflict ? (
           <Alert severity="error" sx={{ mt: 1 }}>

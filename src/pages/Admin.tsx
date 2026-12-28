@@ -166,7 +166,7 @@ export default function Admin() {
           try {
             const { refreshEmailMap, mapOutcomeText } = await import('./settings/validity/refreshMap');
             const outcome = await refreshEmailMap();
-            setMapNote(newAddress ? mapOutcomeText(outcome.map) : outcome.rebuilt ? { severity: 'success', text: 'E-maily o platnosti prohlídky mají nové údaje ordinace.' } : null);
+            setMapNote(newAddress ? mapOutcomeText(outcome.map) : outcome.rebuilt ? { severity: 'success', text: 'Uložené e-maily mají nové údaje ordinace.' } : null);
           } catch {
             setMapNote({ severity: 'error', text: 'Údaje jsou uložené, ale e-maily o platnosti se nepodařilo překreslit. Stane se to samo při dalším otevření Nastavení → Platnost prohlídek.' });
           }

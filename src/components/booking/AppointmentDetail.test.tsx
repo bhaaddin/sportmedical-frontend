@@ -23,9 +23,10 @@ const range = vi.fn();
 const checkRequired = vi.fn();
 const issueLink = vi.fn();
 const setPrice = vi.fn();
+const cancel = vi.fn();
 
 vi.mock('../../api/appointments', () => ({
-  appointmentsApi: { get, history, setStatus, reschedule, getAvailability, range, setPrice, cancel: vi.fn() },
+  appointmentsApi: { get, history, setStatus, reschedule, getAvailability, range, setPrice, cancel },
 }));
 
 vi.mock('../../api/documents', () => ({
@@ -539,6 +540,19 @@ describe('the detail on each device', () => {
     await userEvent.click(within(dock).getByRole('button', { name: 'Zrušit termín' }));
     expect(within(dock).getByLabelText('Důvod')).toBeInTheDocument();
     expect(within(dock).getByText(/Zrušení se nedá vzít zpět/)).toBeInTheDocument();
+  });
+
+  it('sends the reason to the patient only when the desk ticks it', async () => {
+    cancel.mockResolvedValue(undefined);
+    renderDetail();
+    await screen.findByText('09:30 — 10:00');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Zrušit termín' })[0]!);
+    await userEvent.type(screen.getByLabelText('Důvod'), 'Lékař onemocněl');
+    const tick = screen.getByRole('checkbox', { name: 'Napsat důvod i pacientovi do e-mailu' });
+    expect(tick).not.toBeChecked();
+    await userEvent.click(tick);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Zrušit termín' }).at(-1)!);
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith('c1', 't1', 'Lékař onemocněl', true));
   });
 
   it('phone: a patient\'s contact buttons are 44 px', async () => {

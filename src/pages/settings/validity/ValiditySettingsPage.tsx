@@ -11,7 +11,8 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControl, FormControlLabel, IconButton, MenuItem,
   Radio, RadioGroup, Snackbar, Stack, Switch, TextField, Typography,
 } from '@mui/material';
-import { Add, DeleteOutlined } from '@mui/icons-material';
+import { Add, ArrowBack, DeleteOutlined } from '@mui/icons-material';
+import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { readPublicClinic, readSettings } from '../../../api/clinicSettings';
@@ -30,6 +31,7 @@ import {
   timingOf, validate, withTemplateTexts,
 } from './validityModel';
 import type { Direction } from './validityModel';
+import { useRefreshedEmails } from './useRefreshedEmails';
 import { ValidityTabs } from '../../validity/ValidityTabs';
 
 const SETTINGS_KEY = ['validity', 'settings'] as const;
@@ -103,26 +105,13 @@ export default function ValiditySettingsPage() {
 
   const stepOffsets = useMemo(() => (rows ?? []).map((r) => r.offsetDays), [rows]);
 
-  /*
-   * Safety net for the saved e-mails: when they were drawn for another address, name or opening hours (changed somewhere
-   * this page did not see) or the last map failed, they are drawn again once, in the background.
-   */
-  const mapChecked = useRef(false);
   const clinicCard = clinicQuery.data;
   /* The server sends no reminder until the clinic has a name (reason "clinic-name-missing"). */
   const nameless = clinicCard !== undefined && clinicCard.name.trim() === '';
-  useEffect(() => {
-    if (mapChecked.current || loadedTemplates === undefined || clinicCard === undefined) return;
-    if (!loadedTemplates.items.some((t) => (t.html ?? '') !== '')) return;
-    mapChecked.current = true;
-    void (async () => {
-      const { mapOutcomeText, needsRefresh, readEmailMapRecord, refreshEmailMap } = await import('./refreshMap');
-      if (!needsRefresh(await readEmailMapRecord().catch(() => null), { address: clinicCard.address, name: clinicCard.name, hours: clinicCard.openingHours ?? '' })) return;
-      const outcome = await refreshEmailMap();
-      void queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY });
-      if (outcome.rebuilt) setToast(outcome.map.state === 'ok' ? 'Uložené e-maily jsou obnovené podle aktuálních údajů ordinace.' : mapOutcomeText(outcome.map).text);
-    })().catch(() => undefined);
-  }, [loadedTemplates, clinicCard, queryClient]);
+  useRefreshedEmails(loadedTemplates?.items.some((it) => (it.html ?? '') !== ''), clinicCard, (message) => {
+    void queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY });
+    if (message !== null) setToast(message);
+  });
   const problems = useMemo(
     () => (settings !== null && rows !== null && doc !== null ? validate(settings, rows, textsOf(doc)) : { fields: {}, any: false }),
     [settings, rows, doc],
@@ -388,6 +377,7 @@ export default function ValiditySettingsPage() {
       save={notDeployed ? undefined : { dirty, saving: save.isPending, onSave, onDiscard }}
     >
       <ValidityTabs />
+      <Button component={RouterLink} to="/nastaveni/zpravy" startIcon={<ArrowBack />} sx={{ ...TARGET_SX, alignSelf: 'flex-start', mb: 1.5 }}>Komunikace: všechny e-maily</Button>
       {notDeployed ? (
         <Alert severity="info" data-testid="validity-not-deployed"><b>{NOT_DEPLOYED_TITLE}.</b> {NOT_DEPLOYED_TEXT}</Alert>
       ) : body}

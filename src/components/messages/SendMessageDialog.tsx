@@ -25,7 +25,7 @@ const NOT_DEPLOYED = 'Odesílání zpráv server zatím neumí. Zkuste to po nas
 export default function SendMessageDialog({ target, onClose, onSent }: Props) {
   const { t } = useTranslation();
   const phone = useIsPhone();
-  /* 'written' = typed here, sent once, nothing saved; 'saved' = one of the clinic's own messages from Nastavení - Zprávy. */
+  /* 'written' = typed here, sent once, nothing saved; 'saved' = one of the clinic's own messages from Nastavení - Komunikace. */
   const [mode, setMode] = useState<'written' | 'saved' | null>(null);
   const [code, setCode] = useState('');
   const [subject, setSubject] = useState('');
@@ -102,7 +102,7 @@ export default function SendMessageDialog({ target, onClose, onSent }: Props) {
             <>
               {list.isSuccess && choices.length === 0 ? (
                 <Alert severity="info">
-                  Zatím nemáte žádnou uloženou zprávu pro {target.kind === 'club' ? 'kluby' : 'pacienty'}. Napište ji tady jako vlastní, nebo si ji uložte v Nastavení - Zprávy.
+                  Zatím nemáte žádnou uloženou zprávu pro {target.kind === 'club' ? 'kluby' : 'pacienty'}. Napište ji tady jako vlastní, nebo si ji uložte v Nastavení - Komunikace.
                 </Alert>
               ) : null}
               <TextField

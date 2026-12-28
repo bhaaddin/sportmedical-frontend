@@ -1,5 +1,5 @@
 /*
- * When the clinic's address, name or opening hours change, the saved validity e-mails are drawn again.
+ * When the clinic's address, name or opening hours change, the saved e-mails (validity reminders and appointments) are drawn again.
  *
  * The e-mails carry their map and the initials of the clinic as pictures (e-mail programs show nothing live) and the
  * opening hours as a ready table, so a change means drawing the saved designs again and saving them. This runs on its own after the address is saved in
@@ -11,7 +11,10 @@
  * the e-mails show the drawn illustration instead of the real map.
  */
 import { PUBLIC_CLINIC_KEYS, readSettings, saveSettings } from '../../../api/clinicSettings';
+import { emailTemplatesApi } from '../../../api/emailTemplates';
 import { validityApi } from '../../../api/validity';
+import { buildAllBooking } from '../bookingEmails/bookingBuild';
+import { bookingDocOf } from '../bookingEmails/bookingDesign';
 import { buildAllTemplates } from './designer/emailBuild';
 import { createBrowserImages } from './designer/browserImages';
 import { CLINIC_EXTRA_KEYS, clinicExtraOf, clinicInfoOf } from './designer/clinicInfo';
@@ -61,10 +64,12 @@ export function needsRefresh(record: EmailMapRecord | null, now: DrawnDetails): 
 export async function refreshEmailMap(): Promise<RefreshOutcome> {
   // The stored settings, not the public card: the browser may still hold the card from before the address was saved.
   const K = PUBLIC_CLINIC_KEYS;
-  const [stored, templates, steps] = await Promise.all([
+  const [stored, templates, steps, bookings] = await Promise.all([
     readSettings([K.name, K.email, K.phone, K.address, K.openingHours, CLINIC_EXTRA_KEYS.city, CLINIC_EXTRA_KEYS.parking]),
     validityApi.templates(),
     validityApi.steps(),
+    // A server without the designed appointment e-mails has none to draw.
+    emailTemplatesApi.designs().catch(() => ({ items: [] })),
   ]);
   const hours = (stored[K.openingHours] ?? '').trim();
   const clinic = clinicInfoOf({
@@ -80,6 +85,7 @@ export async function refreshEmailMap(): Promise<RefreshOutcome> {
     ...(map.state === 'failed' ? { reason: map.reason } : {}),
     at: new Date().toISOString(),
   };
+  const images = createBrowserImages(() => undefined);
   const designed = templates.items.some((t) => (t.designJson ?? '') !== '' && (t.html ?? '') !== '');
   if (designed) {
     const built = await buildAllTemplates({
@@ -87,26 +93,31 @@ export async function refreshEmailMap(): Promise<RefreshOutcome> {
       clinic,
       stepOffsets: steps.items.map((s) => s.offsetDays),
       origin: window.location.origin,
-      images: createBrowserImages(() => undefined),
+      images,
       upload: validityApi.uploadAsset,
     });
     await validityApi.saveTemplates(built);
   }
+  const saved = new Set(bookings.items.filter((b) => (b.designJson ?? '') !== '' && (b.html ?? '') !== '').map((b) => b.code));
+  if (saved.size > 0) {
+    const built = await buildAllBooking(bookingDocOf(bookings.items), { clinic, origin: window.location.origin, images, upload: validityApi.uploadAsset });
+    await emailTemplatesApi.saveDesigns(built.filter((b) => saved.has(b.code)));
+  }
   await saveSettings({ [EMAIL_MAP_KEY]: JSON.stringify(record) });
-  return { rebuilt: designed, map };
+  return { rebuilt: designed || saved.size > 0, map };
 }
 
 /** One sentence for the person in the clinic about what the e-mails now show. */
 export function mapOutcomeText(map: MapState): { severity: 'success' | 'warning' | 'info'; text: string } {
   switch (map.state) {
     case 'ok':
-      return { severity: 'success', text: 'Mapa v e-mailech o platnosti prohlídky je vyrobena pro aktuální adresu ordinace.' };
+      return { severity: 'success', text: 'Mapa v e-mailech je vyrobena pro aktuální adresu ordinace.' };
     case 'notFound':
       return { severity: 'warning', text: `Adresu „${map.address}“ se na mapě nepodařilo najít. Zkontrolujte ulici, číslo popisné a město (např. Ulice 12, 140 00 Praha 4). Do té doby je v e-mailech kreslená ilustrační mapa.` };
     case 'failed':
       return { severity: 'warning', text: `Skutečnou mapu se nepodařilo vyrobit: ${map.reason} Do té doby je v e-mailech kreslená ilustrační mapa.` };
     case 'noAddress':
-      return { severity: 'info', text: 'Adresa ordinace je prázdná: e-maily o platnosti teď nezobrazí mapu, adresu ani tlačítko Navigovat.' };
+      return { severity: 'info', text: 'Adresa ordinace je prázdná: e-maily teď nezobrazí mapu, adresu ani tlačítko Navigovat.' };
     default:
       return { severity: 'info', text: 'Mapa se ještě připravuje.' };
   }

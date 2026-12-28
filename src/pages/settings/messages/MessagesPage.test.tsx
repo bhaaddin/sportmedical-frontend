@@ -1,10 +1,10 @@
-/* Zprávy: groups, the on/off switch, a custom message, the alarm chips, and the calm notice on a server without the endpoints. */
+/* Komunikace: groups, the on/off switch, a custom message, the alarm chips, and the calm notice on a server without the endpoints. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import MessagesPage from './MessagesPage';
 import { alarmLabel, normaliseAlarms, placeholdersFor } from './messagesModel';
 import { setViewport, VIEWPORTS } from '../../../test/viewport';
@@ -30,6 +30,7 @@ const t = (over: Record<string, unknown>) => ({
 });
 const LIST = [
   t({ code: 'booking-confirmation', name: 'Potvrzení rezervace' }),
+  t({ code: 'intake-link', name: 'Odkaz na dokončení registrace' }),
   t({ code: 'club-block-moved', name: 'Klub: blok přesunut', audience: 'club', placeholders: [ph('Klub')] }),
   t({ code: 'vlastni-posun', name: 'Posun dne', isCustom: true, autoSend: null, audience: 'club' }),
 ];
@@ -44,9 +45,11 @@ function serve(list: unknown[] | 'missing') {
   });
 }
 
+const Where = () => { const at = useLocation(); return <output data-testid="where">{at.pathname + at.search}</output>; };
+
 const renderPage = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={['/nastaveni/zpravy']}><MessagesPage /></MemoryRouter>
+    <MemoryRouter initialEntries={['/nastaveni/zpravy']}><MessagesPage /><Where /></MemoryRouter>
   </QueryClientProvider>,
 );
 
@@ -137,11 +140,22 @@ describe('Zprávy', () => {
     serve(LIST);
     renderPage();
     const auto = await screen.findByRole('list', { name: 'Automatické zprávy' });
-    expect(within(auto).getByText('Pacienti')).toBeInTheDocument();
+    expect(within(auto).getByText('E-maily rezervace')).toBeInTheDocument();
+    expect(within(auto).getByText('Připomínky platnosti prohlídek')).toBeInTheDocument();
+    expect(within(auto).getByText('Registrace a přístupy')).toBeInTheDocument();
     expect(within(auto).getByText('Kluby')).toBeInTheDocument();
     expect(within(auto).getByText('Klub: blok přesunut')).toBeInTheDocument();
     expect(within(auto).queryByText('Posun dne')).toBeNull();
     expect(within(screen.getByRole('list', { name: 'Vlastní zprávy' })).getByText('Posun dne')).toBeInTheDocument();
+  });
+
+  it('leads from an appointment e-mail to its own designer, and from the validity row to its settings', async () => {
+    serve(LIST);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Upravit: Potvrzení rezervace' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/nastaveni/emaily-rezervace?email=booking-confirmation');
+    await userEvent.click(screen.getByRole('button', { name: 'Upravit: Konec platnosti prohlídky' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/nastaveni/platnost-prohlidek');
   });
 
   it('keeps reminders and sending for someone with clinic settings only, without asking for templates', async () => {

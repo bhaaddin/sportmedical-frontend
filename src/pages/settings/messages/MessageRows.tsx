@@ -17,7 +17,7 @@ import { AUDIENCE_LABEL } from './messagesModel';
 
 export const TEMPLATES_KEY = ['email-templates'] as const;
 
-function Row({ title, line, chips, children }: { title: string; line: string; chips?: React.ReactNode; children: React.ReactNode }) {
+export function Row({ title, line, chips, children }: { title: string; line: string; chips?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Box
       role="listitem"

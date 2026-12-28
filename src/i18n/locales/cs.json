@@ -259,6 +259,7 @@
       "noFreeTime": "V následujících dvou týdnech není volný čas.",
       "cancel": "Zrušit termín",
       "cancelConfirm": "Zrušit termín",
+      "tellReason": "Napsat důvod i pacientovi do e-mailu",
       "cancelIsFinal": "Zrušení se nedá vzít zpět. Napište důvod — uloží se do historie.",
       "keep": "Ponechat",
       "reason": "Důvod",

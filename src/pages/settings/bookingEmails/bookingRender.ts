@@ -5,14 +5,15 @@
  */
 import { hexA, mixHex } from '../validity/designer/colorMath';
 import { motifOf, plainText } from '../validity/designer/designModel';
-import type { ButtonDefaults, CustomEmail, RenderKit, RenderResult } from '../validity/designer/emailRender';
+import type { ButtonDefaults, CustomEmail, RenderResult } from '../validity/designer/emailRender';
 import { renderEmail } from '../validity/designer/emailRender';
 import type { ImageSource } from '../validity/designer/emailRender';
 import { mapsUrlOf } from '../validity/designer/clinicInfo';
 import type { ClinicInfo } from '../validity/designer/clinicInfo';
 import { missingText } from '../validity/clinicGaps';
 import { BOOKING_MOTIFS, bookingSubject, isDrawnPicture } from './bookingDesign';
-import type { BookingDesign, BookingKind } from './bookingDesign';
+import type { BookingDesign } from './bookingDesign';
+import type { BookingKind } from './bookingKinds';
 
 /** On a phone the opening is as tall as its picture at that width, so the text never lies over the drawing. */
 const MOBILE_CSS = '@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9.5px!important;padding:6px 9px!important}.bs{font-size:14px!important}}';
@@ -170,4 +171,3 @@ export function renderBooking({ kind, design, mode, data, clinic, origin, images
   });
 }
 
-export type { RenderKit };

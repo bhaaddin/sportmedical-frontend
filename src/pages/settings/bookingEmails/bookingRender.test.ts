@@ -1,0 +1,123 @@
+/* The four appointment e-mails: what every one of them must carry, how the saved form differs from the preview, and what a saved design may not break. */
+import { describe, expect, it } from 'vitest';
+import { clinicInfoOf } from '../validity/designer/clinicInfo';
+import { motifOf, serializeKind } from '../validity/designer/designModel';
+import { bookingDocOf, bookingProblems, bookingSample, BOOKING_LAYOUTS, BOOKING_PLACEHOLDERS, freshBooking, parseBooking } from './bookingDesign';
+import type { BookingDesign } from './bookingDesign';
+import { buildAllBooking } from './bookingBuild';
+import { BOOKING_CODE, BOOKING_KINDS } from './bookingKinds';
+import type { BookingKind } from './bookingKinds';
+import { renderBooking } from './bookingRender';
+
+const PNG = 'data:image/png;base64,AAAA';
+const images = { icon: () => PNG, monogram: () => PNG, map: () => PNG, settled: () => Promise.resolve() };
+const clinic = clinicInfoOf(
+  { name: 'ZZ klinika', phone: '+420 000 000 000', email: 'zz@example.invalid', address: 'ZZ ulice 1, Praha', bookingEnabled: true, openingHours: 'Po–Pá 8:00–16:00' },
+  { city: 'Praha', parking: 'Parkoviště' },
+);
+const template = (kind: BookingKind, design: BookingDesign = freshBooking(kind)) =>
+  renderBooking({ kind, design, mode: 'template', data: {}, clinic, origin: 'https://app.test', images }).html;
+const preview = (kind: BookingKind, which: number, design: BookingDesign = freshBooking(kind), dark = false) =>
+  renderBooking({ kind, design, mode: 'preview', data: bookingSample(kind, 'M', which, 10, clinic), clinic, origin: 'https://app.test', images, dark }).html;
+
+/** Every combination of layouts of one e-mail, one section at a time. */
+const layoutsOf = (kind: BookingKind): BookingDesign[] => Object.keys(motifOf(freshBooking(kind)).sections).flatMap((section) =>
+  Object.keys(BOOKING_LAYOUTS[section] ?? {}).map((layout) => {
+    const design = freshBooking(kind);
+    motifOf(design).sections[section]!.layout = Number(layout);
+    return design;
+  }));
+
+describe.each(BOOKING_KINDS)('e-mail "%s"', (kind) => {
+  it('always names the patient and the reserved service', () => {
+    for (const design of [freshBooking(kind), ...layoutsOf(kind)]) {
+      const html = template(kind, design);
+      expect(html).toContain('{{klient.cele_jmeno}}');
+      expect(html).toContain('{{termin.nazev}}');
+    }
+    expect(preview(kind, 0)).toContain('Jan Novák');
+    expect(preview(kind, 0)).toContain('Komplexní sportovní prohlídka');
+  });
+
+  it('keeps them even when the design hides every part it may hide', () => {
+    const hidden = freshBooking(kind);
+    for (const section of Object.values(motifOf(hidden).sections)) section.show = false;
+    const html = template(kind, parseBooking(kind, serializeKind(hidden)));
+    expect(html).toContain('{{klient.cele_jmeno}}');
+    expect(html).toContain('{{termin.nazev}}');
+  });
+
+  it('asks the server only for details it knows and never leaves sample data in the saved form', () => {
+    const known = new Set([
+      ...BOOKING_PLACEHOLDERS.map(([key]) => key),
+      'odkaz.sprava', 'odkaz.kalendar', 'odkaz.dokonceni', 'odkaz.objednat', 'duvod',
+      'klinika.nazev', 'klinika.telefon', 'klinika.email', 'klinika.adresa', 'klinika.mesto', 'klinika.parkovani', 'klinika.hodiny',
+      'klient.cele_jmeno', 'termin.skupina', 'termin.konec', 'termin.prichod', 'termin.predem', 'termin.delka', 'termin.kdy_titulek', 'termin.datum_kratke',
+      'termin.puvodni_den', 'termin.puvodni_datum_kratke', 'termin.puvodni_zacatek',
+    ]);
+    const html = template(kind);
+    const used = [...html.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]!);
+    expect(used.filter((key) => !known.has(key))).toEqual([]);
+    expect(html).not.toMatch(/Novák|9:00/);
+    expect(html).not.toContain('odkaz.odhlasit');
+  });
+
+  it('never puts one optional part inside another (the server reads them in one pass)', () => {
+    for (const design of [freshBooking(kind), ...layoutsOf(kind)]) {
+      let open: string | null = null;
+      for (const mark of template(kind, design).matchAll(/<!--(\/?)if:([\w.]+)-->/g)) {
+        if (mark[1] === '') { expect(open).toBeNull(); open = mark[2]!; } else { expect(mark[2]).toBe(open); open = null; }
+      }
+      expect(open).toBeNull();
+    }
+  });
+
+  it('is an e-mail: no script, no svg, an opening picture that can be exchanged for a colour', () => {
+    const html = template(kind);
+    expect(html).not.toMatch(/<script|<svg/);
+    expect(html).toContain('https://app.test/email/rezervace-');
+    const own = freshBooking(kind);
+    Object.assign(motifOf(own).sections.header!, { media: 'color', bg: '#123456' });
+    expect(template(kind, own)).not.toContain('/email/rezervace-');
+    expect(template(kind, own)).toContain('#123456');
+  });
+
+  it('survives being saved and read again', () => {
+    const design = freshBooking(kind);
+    expect(serializeKind(parseBooking(kind, serializeKind(design)))).toBe(serializeKind(design));
+    expect(serializeKind(parseBooking(kind, 'not json'))).toBe(serializeKind(design));
+  });
+});
+
+describe('parts that are not always sent', () => {
+  it('asks for the registration only when it is not finished', () => {
+    expect(preview('created', 1)).toContain('Dokončit registraci');
+    expect(preview('created', 0)).not.toContain('Dokončit registraci');
+    expect(template('created')).toContain('<!--if:odkaz.dokonceni-->');
+  });
+
+  it('tells the reason of a cancellation only when the desk gave one to the patient', () => {
+    expect(preview('cancelled', 1)).toContain('Lékař onemocněl.');
+    expect(preview('cancelled', 0)).not.toContain('Důvod zrušení');
+    expect(template('cancelled')).toContain('<!--if:duvod-->');
+  });
+});
+
+describe('saving', () => {
+  it('builds four e-mails with uploaded pictures and no data address left', async () => {
+    const upload = () => Promise.resolve('https://api.invalid/a.png');
+    const built = await buildAllBooking(bookingDocOf([]), { clinic, origin: 'https://app.test', images, upload });
+    expect(built.map((b) => b.code)).toEqual(BOOKING_KINDS.map((k) => BOOKING_CODE[k]));
+    for (const one of built) {
+      expect(one.subject).not.toBe('');
+      expect(one.html + one.designJson).not.toContain('data:image');
+      expect(one.html.length).toBeLessThan(900 * 1024);
+    }
+  });
+
+  it('refuses an empty subject', () => {
+    const doc = bookingDocOf([]);
+    motifOf(doc.moved).subject = '<p>&nbsp;</p>';
+    expect(Object.keys(bookingProblems(doc))).toEqual(['template.moved']);
+  });
+});

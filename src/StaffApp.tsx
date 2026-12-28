@@ -78,6 +78,7 @@ const ValidityOverviewPage = lazy(() => import('./pages/validity/OverviewPage'))
 const ValidityClientsPage = lazy(() => import('./pages/validity/ClientsPage'));
 const ValidityImportPage = lazy(() => import('./pages/validity/ImportPage'));
 const ValiditySettingsPage = lazy(() => import('./pages/settings/validity/ValiditySettingsPage'));
+const BookingEmailsPage = lazy(() => import('./pages/settings/bookingEmails/BookingEmailsPage'));
 const OutboxPage = lazy(() => import('./pages/settings/outbox/OutboxPage'));
 const TwoFactorPage = lazy(() => import('./pages/settings/TwoFactorPage'));
 const HolidaysPage = lazy(() => import('./pages/settings/HolidaysPage'));
@@ -534,6 +535,7 @@ export default function StaffApp() {
           <Route path="/pravidla-dokumentu" element={<RequirePermission of="settings.clinic.manage"><DocumentRequirementsPage /></RequirePermission>} />
           <Route path="/dokumenty-sablony" element={<RequirePermission of="settings.clinic.manage"><DocumentTemplatesPage /></RequirePermission>} />
           <Route path="/nastaveni/zpravy" element={<RequirePermission of={MESSAGES_PERMISSIONS}><MessagesPage /></RequirePermission>} />
+          <Route path="/nastaveni/emaily-rezervace" element={<RequirePermission of="communication.manage"><BookingEmailsPage /></RequirePermission>} />
           <Route path="/nastaveni/platnost-prohlidek" element={<RequirePermission of="communication.manage"><ValiditySettingsPage /></RequirePermission>} />
           <Route path="/nastaveni/fronta-emailu" element={<RequirePermission of="settings.clinic.manage"><OutboxPage /></RequirePermission>} />
           {/* Šablony, E-mail and Připomínky became one screen, Zprávy; the old addresses keep working. */}

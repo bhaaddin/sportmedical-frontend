@@ -5,26 +5,13 @@
  *
  * Pure configuration and data, no React and no browser. What the parts look like is in bookingRender.ts.
  */
+import { BOOKING_CODE, BOOKING_KINDS } from './bookingKinds';
+import type { BookingKind } from './bookingKinds';
 import { mixHex } from '../validity/designer/colorMath';
 import { SECTION_LAYOUTS, freshSections, motifOf, parseDesign, plainText } from '../validity/designer/designModel';
 import type { KindDesign, LayoutDef, MotifDef, MotifState, SectionDef } from '../validity/designer/designModel';
 import { clinicSample } from '../validity/designer/clinicInfo';
 import type { ClinicInfo, Gender } from '../validity/designer/clinicInfo';
-
-export type BookingKind = 'created' | 'moved' | 'remind' | 'cancelled';
-export const BOOKING_KINDS: readonly BookingKind[] = ['created', 'moved', 'remind', 'cancelled'];
-/** The message of the server each e-mail is the look of. */
-export const BOOKING_CODE: Record<BookingKind, string> = {
-  created: 'booking-confirmation', moved: 'booking-rescheduled', remind: 'booking-reminder', cancelled: 'booking-cancelled',
-};
-export const bookingKindOf = (code: string | null | undefined): BookingKind | undefined => BOOKING_KINDS.find((k) => BOOKING_CODE[k] === code);
-export const BOOKING_TAB: Record<BookingKind, string> = { created: 'Potvrzení', moved: 'Změna termínu', remind: 'Připomínka', cancelled: 'Zrušení' };
-export const BOOKING_ABOUT: Record<BookingKind, string> = {
-  created: 'Potvrzení nové rezervace',
-  moved: 'Změna termínu rezervace',
-  remind: 'Připomínka před termínem',
-  cancelled: 'Zrušení rezervace',
-};
 
 export type BookingDesign = KindDesign<string>;
 export type BookingDoc = Record<BookingKind, BookingDesign>;

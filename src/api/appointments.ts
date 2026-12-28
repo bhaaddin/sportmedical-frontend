@@ -335,11 +335,11 @@ export const appointmentsApi = {
       await client.put(`/api/calendars/${requireId(calendarId, 'calendarId')}/appointments/${id}/activity`, { activityId, keepTime });
     }),
 
-  /** The reason is optional here and goes into the history. Nothing is deleted. */
-  cancel: (calendarId: string, id: string, reason?: string): Promise<void> =>
+  /** The reason is optional here and goes into the history; the patient reads it only when `tellPatient` is set. Nothing is deleted. */
+  cancel: (calendarId: string, id: string, reason?: string, tellPatient = false): Promise<void> =>
     request(async () => {
       await client.delete(`/api/calendars/${calendarId}/appointments/${id}`, {
-        params: { reason },
+        params: { reason, ...(tellPatient ? { tellPatientReason: true } : {}) },
       });
     }),
 

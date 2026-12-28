@@ -1,25 +1,30 @@
 /* ══════════════════════════════════════════════════════════════
-   ZPRÁVY  (route: /nastaveni/zpravy)
+   KOMUNIKACE  (route: /nastaveni/zpravy)
 
-   Everything the clinic says by e-mail on one screen: the built-in messages (on/off + edit), the clinic's own messages,
+   Everything the clinic says by e-mail on one screen, by category: appointments and validity reminders (each with its own
+   designer), registration, clubs, the clinic's own messages,
    the calendar file and reminder, and how the mail is sent. It replaces three screens (Šablony, E-mail, Připomínky); their
    old addresses redirect here.
    ══════════════════════════════════════════════════════════════ */
 import { useMemo, useState } from 'react';
-import { Alert, Button, Snackbar, Stack } from '@mui/material';
+import { Alert, Button, Chip, Snackbar, Stack } from '@mui/material';
 import { Add } from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { emailTemplatesApi } from '../../../api/emailTemplates';
 import type { EmailTemplate } from '../../../api/emailTemplates';
+import { validityApi } from '../../../api/validity';
 import { usePermission } from '../../../auth/usePermission';
 import { errorText } from '../../../components/booking/errorText';
 import { TARGET_SX } from '../../../ui/shelf';
 import { SettingsScreen } from '../SettingsFrame';
 import { SettingsBoard } from '../SettingsBoard';
+import { bookingEmailLink, bookingKindOf } from '../bookingEmails/bookingKinds';
 import { CalendarReminders } from './CalendarReminders';
+import { CommunicationTabs } from './CommunicationTabs';
 import { LayoutEditor } from './LayoutEditor';
-import { AutoRows, CustomRows, GroupLabel, TEMPLATES_KEY } from './MessageRows';
+import { AutoRows, CustomRows, GroupLabel, Row, TEMPLATES_KEY } from './MessageRows';
 import { NOT_DEPLOYED_TEXT, customOnly, groupBuiltIn, isNotDeployed } from './messagesModel';
 import { SelfServiceSwitch } from './SelfServiceSwitch';
 import { PauseSwitch } from './PauseSwitch';
@@ -31,6 +36,7 @@ type Editing = EmailTemplate | null | undefined;
 
 export default function MessagesPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const maySettings = usePermission('settings.clinic.manage');
   const mayMessages = usePermission('communication.manage');
   const [editing, setEditing] = useState<Editing>(undefined);
@@ -38,18 +44,21 @@ export default function MessagesPage() {
 
   const listQuery = useQuery({ queryKey: TEMPLATES_KEY, queryFn: emailTemplatesApi.list, retry: false, enabled: mayMessages });
   const templates = useMemo(() => listQuery.data ?? [], [listQuery.data]);
-  const { patients, clubs } = groupBuiltIn(templates);
+  const { bookings, patients, clubs } = groupBuiltIn(templates);
   const custom = customOnly(templates);
+  const builtInCount = bookings.length + patients.length + clubs.length;
+  const reminders = useQuery({ queryKey: ['validity', 'settings'], queryFn: validityApi.settings, retry: false, enabled: mayMessages });
   const notDeployed = listQuery.isError && isNotDeployed(listQuery.error);
   const failure = listQuery.isError && !notDeployed ? errorText(listQuery.error, t) : false;
   const ready = !listQuery.isPending && !listQuery.isError;
 
   return (
     <SettingsScreen
-      title="Zprávy"
+      title="Komunikace"
       subtitle="E-maily, které ordinace posílá pacientům a klubům: zapnout, upravit nebo napsat vlastní"
       aside={false}
     >
+      {mayMessages ? <CommunicationTabs /> : null}
       <Stack spacing={3}>
       {mayMessages ? <PauseSwitch onToast={setToast} /> : null}
       {notDeployed ? <Alert severity="info">{NOT_DEPLOYED_TEXT}</Alert> : null}
@@ -60,15 +69,25 @@ export default function MessagesPage() {
         title="Které e-maily posílat automaticky"
         hint="Odesílají se samy při rezervaci, přesunu nebo zrušení"
         padding={0}
-        count={ready ? patients.length + clubs.length : undefined}
+        count={ready ? builtInCount : undefined}
         loading={listQuery.isPending}
         error={failure}
         onRetry={() => { void listQuery.refetch(); }}
-        empty={ready && patients.length + clubs.length === 0}
+        empty={ready && builtInCount === 0}
         emptyState={{ text: 'Zatím tu nejsou žádné zprávy.' }}
       >
         <div role="list" aria-label="Automatické zprávy">
-          {patients.length > 0 ? <GroupLabel>Pacienti</GroupLabel> : null}
+          {bookings.length > 0 ? <GroupLabel>E-maily rezervace</GroupLabel> : null}
+          <AutoRows templates={bookings} onEdit={(template) => { const kind = bookingKindOf(template.code); if (kind !== undefined) void navigate(bookingEmailLink(kind)); }} onToast={setToast} />
+          <GroupLabel>Připomínky platnosti prohlídek</GroupLabel>
+          <Row
+            title="Konec platnosti prohlídky"
+            line="Před koncem platnosti, v den konce, po konci a kontrola po pauze"
+            chips={reminders.data !== undefined ? <Chip size="small" variant="outlined" color={reminders.data.enabled ? 'primary' : 'default'} label={reminders.data.enabled ? 'zapnuto' : 'vypnuto'} /> : null}
+          >
+            <Button variant="outlined" onClick={() => { void navigate('/nastaveni/platnost-prohlidek'); }} sx={TARGET_SX} aria-label="Upravit: Konec platnosti prohlídky">Upravit</Button>
+          </Row>
+          {patients.length > 0 ? <GroupLabel>Registrace a přístupy</GroupLabel> : null}
           <AutoRows templates={patients} onEdit={setEditing} onToast={setToast} />
           {clubs.length > 0 ? <GroupLabel>Kluby</GroupLabel> : null}
           <AutoRows templates={clubs} onEdit={setEditing} onToast={setToast} />
@@ -98,7 +117,7 @@ export default function MessagesPage() {
       )}
 
       {notDeployed || !mayMessages ? null : (
-      <SettingsBoard id="email-layout" title="Hlavička a patička" hint="Jak vypadá začátek a konec každého e-mailu">
+      <SettingsBoard id="email-layout" title="Hlavička a patička" hint="Začátek a konec ostatních e-mailů. E-maily rezervace a připomínky platnosti mají vlastní vzhled.">
         <LayoutEditor onToast={setToast} />
       </SettingsBoard>
       )}

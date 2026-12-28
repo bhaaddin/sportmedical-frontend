@@ -59,6 +59,18 @@ const sendResultSchema = z.object({
   queued: z.number(),
 });
 
+/* The four e-mails about an appointment, designed in Nastavení → E-maily rezervace. */
+const designsSchema = z.object({
+  items: z.array(z.object({
+    code: z.string(),
+    subject: z.string().nullish().transform((value) => value ?? null),
+    html: z.string().nullish().transform((value) => value ?? null),
+    designJson: z.string().nullish().transform((value) => value ?? null),
+    autoSend: z.boolean(),
+  })),
+  arrivalMinutes: z.number(),
+});
+
 const calendarSchema = z.object({ alarmMinutes: z.array(z.number()) });
 
 export type TemplateAudience = 'patient' | 'club' | 'any';
@@ -66,6 +78,9 @@ export type SendTarget =
   | { kind: 'patient'; id: string }
   | { kind: 'club'; id: string; includePlayers: boolean };
 export type SendResult = z.infer<typeof sendResultSchema>;
+export type BookingEmailDesigns = z.infer<typeof designsSchema>;
+/** One designed e-mail, ready to be saved or sent as a test. */
+export interface BookingEmailDraft { code: string; subject: string; html: string; designJson: string }
 export type CalendarSettings = z.infer<typeof calendarSchema>;
 export interface NewCustomTemplate {
   name: string;
@@ -161,6 +176,18 @@ export const emailTemplatesApi = {
     request(async () => {
       await client.put(`/api/email-templates/${encodeURIComponent(code)}/auto-send`, { enabled });
     }),
+
+  /** The designed e-mails about an appointment (`null` where none is saved yet) and how early a patient should come. */
+  designs: (): Promise<BookingEmailDesigns> =>
+    request(async () => parseResponse(designsSchema, (await client.get('/api/email-templates/designs')).data)),
+
+  /** All of it or nothing. */
+  saveDesigns: (items: BookingEmailDraft[], arrivalMinutes?: number): Promise<BookingEmailDesigns> =>
+    request(async () => parseResponse(designsSchema, (await client.put('/api/email-templates/designs', { items, arrivalMinutes })).data)),
+
+  /** Really sends the design on screen, with sample values, to the test address. */
+  testSendDesign: ({ code, subject, html }: BookingEmailDraft): Promise<{ sentTo: string }> =>
+    request(async () => parseResponse(testSendSchema.pick({ sentTo: true }), (await client.post('/api/email-templates/designs/test-send', { code, subject, html })).data)),
 
   /** Minutes before the start at which the calendar file alarms. */
   getCalendar: (): Promise<CalendarSettings> =>
