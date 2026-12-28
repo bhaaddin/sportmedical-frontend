@@ -296,6 +296,19 @@ describe('the calendar selector', () => {
     expect(JSON.parse((await screen.findByTestId('new-appointment')).dataset.props!).initialCalendarId).toBe('c2');
   });
 
+  it('with every calendar in one column, a marked time goes to one that is open and free then, not to the first by name', async () => {
+    setCalendars([LEK, DIA, INB, BAL]);
+    /* Lékařské opens at 11:00, Diagnostika has a booking on Thursday at 09:00: InBody is the one to book */
+    const usual = vi.mocked(workingHoursApi.preview).getMockImplementation()!;
+    vi.mocked(workingHoursApi.preview).mockImplementation(async (id, from, to) => (await usual(id, from, to)).map((d) => (id === 'c1' ? { ...d, startTime: '11:00:00' } : d)));
+    mount();
+    await screen.findByTestId('board-booking-d2');
+    fireEvent.pointerDown(board(), { button: 0, pointerType: 'mouse', clientX: 3 * DAY_W + 97, clientY: yOf(9 * 60), pointerId: 1 });
+    fireEvent.pointerUp(board(), { pointerType: 'mouse', clientX: 3 * DAY_W + 97, clientY: yOf(9 * 60), pointerId: 1 });
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Objednat pacienta/ }));
+    expect(JSON.parse((await screen.findByTestId('new-appointment')).dataset.props!).initialCalendarId).toBe('c3');
+  });
+
   it('three calendars still split; four do not (a card would be a sliver) and the selector says so', async () => {
     setCalendars([LEK, DIA, INB]);
     mount();

@@ -30,6 +30,7 @@ import { GRID_TEXT } from '../../../components/booking/grid/gridText';
 import { columnStep } from '../../../components/booking/grid/moveDrag';
 import { longDate, minutesFree } from '../../../components/booking/grid/periodTitle';
 import { localDateTime, pragueMinuteOfDay, spanLabel, spanOnDay, touchesDay, type MinuteRange } from '../../../components/booking/grid/timeRange';
+import { calendarForRange } from '../../../components/booking/calendar/openAt';
 import type { GridMoveRequest } from '../../../components/booking/grid/moveRequest';
 import { MoveConfirmDialog } from '../../../components/booking/calendar/MoveConfirmDialog';
 import type { ClubBlockPick } from '../../../components/booking/calendar/ClubBlockPopover';
@@ -606,7 +607,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   }, [clubDays, select.chosen]);
   const [dayBlock, setDayBlock] = useState<readonly { from: IsoDate; to: IsoDate }[] | null>(null);
 
-  /** The calendar a marked time belongs to: the first that works that day (and is not off for the worker). */
+  /** The calendar a marked time belongs to: one that works at that time and is free then, before one that merely works that day. */
   const calendarFor = useCallback(
     (day: IsoDate, range: MinuteRange, sub = 0): { id: string; name: string } | null => {
       if (!calendar) return null;
@@ -615,17 +616,22 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
         const own = calendarOfColumn(columns, sub);
         return own ? { id: own.id, name: own.name } : null;
       }
-      const works = (row: { isOpen: boolean; startTime: string | null; endTime: string | null } | undefined) => {
-        if (!row) return true;
-        if (!row.isOpen) return false;
-        return true;
+      const hits = (startUtc: string, endUtc: string) => {
+        if (!touchesDay(startUtc, endUtc, day)) return false;
+        const s = spanOnDay(startUtc, endUtc, day);
+        return range.start < s.end && s.start < range.end;
       };
-      void range;
-      const open = calendar.calendars.find((c) => works(calendar.previewByCalendar.get(c.id)?.get(day)));
-      const pick = open ?? calendar.calendars[0];
+      const pick = calendarForRange(
+        calendar.calendars,
+        (id) => calendar.previewByCalendar.get(id)?.get(day),
+        (id) =>
+          move.appointments.some((a) => a.calendarId === id && !isTerminalStatus(a.status) && hits(a.startUtc, a.endUtc)) ||
+          (calendar.blocksByCalendar.get(id) ?? []).some((block) => hits(block.startUtc, block.endUtc)),
+        range,
+      );
       return pick ? { id: pick.id, name: pick.name } : null;
     },
-    [calendar, columns],
+    [calendar, columns, move.appointments],
   );
 
   /* Read by the selection callback, which is created before the booking state below. */

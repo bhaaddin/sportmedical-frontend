@@ -34,6 +34,8 @@ import { isOverrideForbidden, workerBusyOf } from "../../api/workerBusy";
 /* R4 / R17: both are loaded when first needed (a refusal, a booking into the lunch) so the planner keeps its budget */
 const WorkerBusyNotice = lazy(() => import("./WorkerBusyNotice").then((m) => ({ default: m.WorkerBusyNotice })));
 import { isKnownPaperworkReason } from "../../api/bookingContracts";
+import { whyNotOffered } from "./calendar/openAt";
+import { parseTimeOfDay } from "./grid/timeRange";
 import { usePermission } from "../../auth/usePermission";
 import { TONE_CSS, SectionLabel, SoftCard, headSurface } from "../ui";
 import {
@@ -216,8 +218,8 @@ const TEXT = {
     `Čas ${time} je mimo nabídku. Rezervace se přesto pokusí uložit — server ověří, že se vejde celá délka činnosti.`,
   noneThatDay: "V tento den už pro tuto činnost není volný čas. Zkuste jiné datum.",
   /* A start the desk chose itself (a click, a drag, a free slot, "Příští volný termín"): no list of times, one sentence. */
-  notFitsChosen: (time: string, name: string, minutes: number) =>
-    `V ${time} se ${name} (${minutes} min) nevejde — čas je obsazený, v pauze nebo mimo pracovní dobu.`,
+  notFitsChosen: (time: string, name: string, minutes: number, why: string) =>
+    `V ${time} se ${name} (${minutes} min) nevejde — ${why}`,
   nearestFree: (time: string) => `Nejbližší volný čas ${time}`,
   noneFreeThatDay: "V tento den už pro tuto činnost není volný čas.",
   overrideTimeIs: (when: string) => `Objedná se na ${when}, mimo nabídku.`,
@@ -1476,7 +1478,7 @@ export function NewAppointmentDialog({
             <Stack spacing={1}>
               {fromGrid && activity !== null ? (
                 <Stack spacing={1} data-testid="chosen-time-not-offered">
-                  <Alert severity="info">{TEXT.notFitsChosen(time, activity.name, activity.durationMinutes)}</Alert>
+                  <Alert severity="info">{TEXT.notFitsChosen(time, activity.name, activity.durationMinutes, whyNotOffered(previewQuery.data ?? [], { start: parseTimeOfDay(time) ?? 0, end: (parseTimeOfDay(time) ?? 0) + activity.durationMinutes }, calendar?.name ?? null))}</Alert>
                   {nearestOffered === null ? (
                     <Typography variant="body2" sx={{ color: "text.secondary" }}>{TEXT.noneFreeThatDay}</Typography>
                   ) : null}
