@@ -3,7 +3,7 @@
  * and the page around them come from the shared renderer (validity/designer/emailRender.ts), so every setting of the
  * editor works here exactly as in the validity reminders. Tables and inline styles only - it is an e-mail.
  */
-import { hexA, mixHex } from '../validity/designer/colorMath';
+import { hexA, lum, mixHex } from '../validity/designer/colorMath';
 import { motifOf, plainText } from '../validity/designer/designModel';
 import type { ButtonDefaults, CustomEmail, RenderResult } from '../validity/designer/emailRender';
 import { renderEmail } from '../validity/designer/emailRender';
@@ -16,7 +16,7 @@ import type { BookingDesign } from './bookingDesign';
 import type { BookingKind } from './bookingKinds';
 
 /** In a narrow window the title is smaller, and on a phone the opening is as tall as its picture at that width: the text never lies over the drawing. */
-const MOBILE_CSS = '@media (max-width:660px){.bt{font-size:34px!important;letter-spacing:-1.4px!important;max-width:248px!important}}@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9px!important;letter-spacing:.6px!important;padding:6px 8px!important}.bs{font-size:14px!important}}';
+const MOBILE_CSS = '@media (max-width:660px){.bt{font-size:34px!important;letter-spacing:-1.4px!important;max-width:248px!important}}@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9px!important;letter-spacing:.6px!important;padding:6px 8px!important}.bs{font-size:14px!important}.lf{width:112px!important}}@media (max-width:380px){.bt{font-size:26px!important;letter-spacing:-1px!important}}';
 const HEIGHT = 386;
 const R = 18;
 
@@ -83,9 +83,18 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       }
       if (kind === 'moved') {
         dark.push(`.bo{background-color:${mixHex(s.dcard ?? s.dbg, '#ffffff', 0.04)}!important}.bw{background-color:${mixHex(s.dcard ?? s.dbg, state.iconColor ?? accent, 0.32)}!important}`);
-        const half = (cls: string, bg: string, top: string, time: string, day: string): string => `<td class="${cls}" width="50%" valign="top" align="center" bgcolor="${bg}" style="background-color:${bg};padding:4px 10px 24px">${top}<div style="margin-top:8px">${time}</div><div ${mu('term')};font:600 15px/1.4 ${B};margin-top:8px">${day}</div></td>`;
-        rows.push(`<tr>${half('bo', before(), block(text('term', 'old'), `${mu('term')};font:700 11px/1.4 ${B};letter-spacing:1.4px;text-transform:uppercase`), `<span ${mu('term')};font:400 44px/1 ${H};letter-spacing:-2px;white-space:nowrap" >${struck(D('termin.puvodni_zacatek'))}</span>`, `${D('termin.puvodni_den')} ${D('termin.puvodni_datum_kratke')}`)}
-          ${half('bw', after(), label(text('term', 'neu')), `<span class="tn" style="font:700 44px/1 ${H};letter-spacing:-2px;color:${accent};white-space:nowrap">${D('termin.zacatek')}</span>`, `<b>${D('termin.den')} ${D('termin.datum_kratke')}</b>`)}</tr>`);
+        /* A leaf of a calendar with the exact day. It is text in a table, not a picture: the server fills it in and it shows with pictures off. */
+        const leaf = (now: boolean, key: (k: string) => string): string => {
+          const quiet = mixHex(state.colors.ink, '#ffffff', 0.4);
+          const head = now ? accent : quiet;
+          return `<table role="presentation" class="lf" align="center" width="132" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width:132px;margin:14px auto 0;background-color:#ffffff;border:${now ? `2px solid ${accent}` : `1px solid ${mixHex(state.colors.ink, '#ffffff', 0.75)}`};border-radius:14px;border-collapse:separate${now ? `;box-shadow:0 10px 24px ${hexA(state.colors.ink, 0.2)}` : ''}">
+            <tr><td align="center" bgcolor="${head}" style="background-color:${head};border-radius:${now ? 11 : 12}px ${now ? 11 : 12}px 0 0;padding:9px 4px;font:700 12px/1.1 ${B};letter-spacing:1.4px;text-transform:uppercase;color:${lum(head) > 0.62 ? state.colors.ink : '#ffffff'}">${D(key('mesic'))}</td></tr>
+            <tr><td align="center" style="padding:12px 4px 0;font:700 58px/1 ${H};letter-spacing:-3px;color:${now ? state.colors.ink : quiet}">${now ? D(key('den_cislo')) : struck(D(key('den_cislo')))}</td></tr>
+            <tr><td align="center" style="padding:3px 4px 12px;font:600 14px/1.3 ${B};color:${now ? accent : quiet}">${D(key('den'))}</td></tr></table>`;
+        };
+        const half = (cls: string, bg: string, top: string, day: string, time: string): string => `<td class="${cls}" width="50%" valign="top" align="center" bgcolor="${bg}" style="background-color:${bg};padding:4px 10px 24px">${top}${day}<div style="margin-top:14px">${time}</div></td>`;
+        rows.push(`<tr>${half('bo', before(), block(text('term', 'old'), `${mu('term')};font:700 11px/1.4 ${B};letter-spacing:1.4px;text-transform:uppercase`), onlyWith('termin.puvodni_den_cislo', leaf(false, (k) => `termin.puvodni_${k}`)), `<span ${mu('term')};font:400 34px/1 ${H};letter-spacing:-1.4px;white-space:nowrap">${struck(D('termin.puvodni_zacatek'))}</span>`)}
+          ${half('bw', after(), label(text('term', 'neu')), leaf(true, (k) => `termin.${k}`), `<span class="tn" style="font:700 34px/1 ${H};letter-spacing:-1.4px;color:${accent};white-space:nowrap">${D('termin.zacatek')}</span>`)}</tr>`);
       }
       if (kind === 'cancelled') {
         rows.push(`<tr><td colspan="2" ${cell}4px 30px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${chip('term', 'cancel', 48)}<td valign="middle">${label(text('term', 'old'))}

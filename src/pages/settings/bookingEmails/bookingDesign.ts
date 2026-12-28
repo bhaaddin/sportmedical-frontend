@@ -272,6 +272,7 @@ export function bookingSample(kind: BookingKind, gender: Gender, which: number, 
     'termin.predem': minutesText(arrivalMinutes), 'termin.delka': '60 minut',
     'termin.kdy': kdy, 'termin.kdy_titulek': kdy.charAt(0).toUpperCase() + kdy.slice(1),
     'termin.puvodni_den': 'středa', 'termin.puvodni_datum_kratke': '13. ledna', 'termin.puvodni_zacatek': '10:00',
+    'termin.den_cislo': '14', 'termin.mesic': 'leden', 'termin.puvodni_den_cislo': '13', 'termin.puvodni_mesic': 'leden',
     'odkaz.sprava': '#', 'odkaz.kalendar': '#', 'odkaz.objednat': '#', 'odkaz.dokonceni': (kind === 'created' || kind === 'moved') && which === 1 ? '#' : '',
     duvod: kind === 'cancelled' && which === 1 ? 'Lékař onemocněl.' : '',
   };

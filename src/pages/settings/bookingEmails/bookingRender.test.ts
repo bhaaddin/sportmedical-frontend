@@ -54,6 +54,7 @@ describe.each(BOOKING_KINDS)('e-mail "%s"', (kind) => {
       'klinika.nazev', 'klinika.telefon', 'klinika.email', 'klinika.adresa', 'klinika.mesto', 'klinika.parkovani', 'klinika.hodiny', 'klinika.vchod',
       'klient.cele_jmeno', 'termin.skupina', 'termin.konec', 'termin.prichod', 'termin.predem', 'termin.delka', 'termin.kdy_titulek', 'termin.datum_kratke',
       'termin.puvodni_den', 'termin.puvodni_datum_kratke', 'termin.puvodni_zacatek',
+      'termin.den_cislo', 'termin.mesic', 'termin.puvodni_den_cislo', 'termin.puvodni_mesic',
     ]);
     const html = template(kind);
     const used = [...html.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]!);
@@ -99,6 +100,14 @@ describe('parts that are not always sent', () => {
   it('takes the way to the entrance from the clinic settings and leaves it out when it is empty', () => {
     expect(template('created')).toContain('<!--if:klinika.vchod-->');
     expect(preview('created', 0)).toContain('Cesta ke vchodu není nastavená');
+  });
+
+  it('shows the old and the new day of a moved appointment on two leaves of a calendar', () => {
+    const live = preview('moved', 0);
+    expect(live).toMatch(/line-through">13<[\s\S]*>středa<[\s\S]*>14<[\s\S]*>čtvrtek</);
+    const saved = template('moved');
+    for (const key of ['puvodni_den_cislo', 'puvodni_mesic', 'den_cislo', 'mesic']) expect(saved).toContain(`{{termin.${key}}}`);
+    expect(template('created')).not.toContain('{{termin.den_cislo}}');
   });
 
   it('shows the sample map in the preview without an address, and never sends one', () => {
