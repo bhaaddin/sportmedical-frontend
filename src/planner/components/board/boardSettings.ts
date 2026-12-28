@@ -116,6 +116,8 @@ export interface BoardSettingsStore {
   onlyService(id: string): void;
   showAllServices(): void;
   setEmployee(id: string | null): void;
+  /** All three filters at once: "Změnit rezervaci" shows the calendars of the chosen činnost and puts the old filters back. */
+  show(filters: Pick<BoardSettingsState, 'ticked' | 'serviceSet' | 'employeeId'>): void;
   publishFacets(facets: BoardFacets): void;
   publishColumns(columns: readonly FacetCalendar[] | null): void;
   /** Back to the defaults (tests; the zoom is re-read from storage). */
@@ -181,6 +183,7 @@ export function createBoardSettings(getStorage: () => Storage | null = browserSt
     onlyService: (id) => set({ serviceSet: new Set([id]) }),
     showAllServices: () => set({ serviceSet: null }),
     setEmployee: (id) => set({ employeeId: id }),
+    show: ({ ticked, serviceSet, employeeId }) => set({ ticked, serviceSet, employeeId }),
     publishFacets(facets) {
       const same =
         JSON.stringify(facets) === JSON.stringify(state.facets);

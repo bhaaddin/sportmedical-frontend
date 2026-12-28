@@ -18,7 +18,7 @@ import { Button, ClickAwayListener, Paper, Popover, Popper, useTheme } from '@mu
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { appointmentsApi } from '../../../api/appointments';
-import { statusName, type DayAppointment, type TimeBlock } from '../../../api/bookingContracts';
+import { isTerminalStatus, statusName, type DayAppointment, type TimeBlock } from '../../../api/bookingContracts';
 import { CALENDAR_DISPLAY_OFFLINE } from '../../../api/displaySettings';
 import { NewAppointmentDialog } from '../../../components/booking/NewAppointmentDialog';
 import type { PickInGridKept } from '../../../components/booking/NewAppointmentDialog';
@@ -121,6 +121,7 @@ const ClubBlockPopover = lazy(() => import('../../../components/booking/calendar
 /* R17 / R4: the lunch controls and the clash drawing are layers of their own, loaded only when a Stage 2 server and the setting ask for them */
 /* The appointment's detail opens on a click: loaded then (as `useRecordOpener` already does for the reservation drawer) */
 const AppointmentDetail = lazy(() => import('../../../components/booking/AppointmentDetail').then((m) => ({ default: m.AppointmentDetail })));
+const ChangeMode = lazy(() => import('./change/ChangeMode'));
 const LunchLayer = lazy(() => import('./LunchLayer'));
 const ClashLayer = lazy(() => import('./ClashLayer'));
 const OfferedAsk = lazy(() => import('./OfferedAsk'));
@@ -181,7 +182,10 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   const calendarMonth = usePlannerSelector((s) => s.calendarMonth);
   const armed = usePlannerSelector((s) => s.planning.selectedCategoryId !== null);
   const gesturing = usePlannerSelector((s) => s.planning.drag !== null || s.planning.move !== null || s.planning.resize !== null);
-  const planningOwnsPointer = armed || gesturing;
+  /* "Změnit rezervaci": the board belongs to one booking - its free places are clicked, nothing else is marked, dragged or opened. */
+  const [change, setChange] = useState<{ appointmentId: string; calendarId: string } | null>(null);
+  const changing = change !== null;
+  const planningOwnsPointer = armed || gesturing || changing;
 
   const now = useBoardNow();
   const nowMinute = config.nowMinute ?? pragueMinuteOfDay(now);
@@ -574,11 +578,12 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   const [pending, setPending] = useState<PendingSelection | null>(null);
 
   /* ---- the month: several days marked at once (a mouse drags, Ctrl / Cmd / Shift adds a place; touch has toggles) ---- */
-  const phone = useStage().layout === 'phone';
+  const layout = useStage().layout;
+  const phone = layout === 'phone';
   const monthSurface = useRef<HTMLDivElement | null>(null);
   /* While a club order is planned the month plans for the order: a click on a day takes the whole day (`useDayPick`). */
   const clubDays = calendar !== null && calendar.mayBook && config.mode === 'club' && !phone && view === 'month';
-  const maySelectDays = clubDays || (calendar !== null && (calendar.mayBook || calendar.mayBlock) && config.mode === 'standard' && !phone && view === 'month');
+  const maySelectDays = clubDays || (calendar !== null && (calendar.mayBook || calendar.mayBlock) && config.mode === 'standard' && !changing && !phone && view === 'month');
   const select = useDaySelect(ctx.today, maySelectDays, monthSurface);
   const dayPick = useDayPick();
   /* Club planning, week: a click on a day's heading takes that whole day (Shift: from the last day taken to this one). */
@@ -787,7 +792,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
    *   `serviceId`      shows only that služba ("Nová objednávka -> Vybrat v kalendáři").
    */
   const handoff = handoffFromSearch(nav.search, nav.state, nav.key) as { newAppointment?: unknown; patientId?: unknown; activityId?: unknown; openClubOrder?: unknown; date?: unknown; serviceId?: unknown; appointmentId?: unknown } | null;
-  const handled = useRef({ newAppointment: null as unknown, club: null as string | null, date: null as string | null, service: null as string | null, appointment: null as string | null });
+  const handled = useRef({ newAppointment: null as unknown, club: null as string | null, date: null as string | null, service: null as string | null, appointment: null as string | null, change: null as string | null });
   const newAppointmentKey = typeof handoff?.newAppointment === 'number' ? handoff.newAppointment : null;
   const landingPatient = typeof handoff?.patientId === 'string' ? handoff.patientId : undefined;
   /* With newAppointment: the služba and činnost already chosen (the registration screen) come along too. */
@@ -800,6 +805,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   const shortcutsOn = calendar !== null && config.mode === 'standard' && !onClubScreenForKeys;
   const shortcutHandlers = {
     new: () => {
+      if (changing) return;
       if (!mayBook) showNotice({ text: 'Nemáte oprávnění vytvářet rezervace.', tone: 'error' });
       else void bookNextFree();
     },
@@ -859,20 +865,64 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   /* ---- clicks on cards, windows ---- */
   const openSession = useCallback(
     (card: SessionCardModel) => {
+      if (changingRef.current) return;
       setSelected(null);
       /* The prototype's `openEvent`: a club's term is managed, a public one is only looked at. */
       act.openDialog({ kind: card.source === 'club' ? 'agendaDetail' : 'eventDetail', id: card.session.id });
     },
     [act],
   );
+  const beforeChange = useRef<{ view: typeof view; selectedDate: IsoDate; changed?: boolean } | null>(null);
+  const changeable = calendar?.mayBlock === true && config.realCalendar && config.mode === 'standard';
+  const startChange = useCallback(
+    (appointmentId: string, calendarId: string, startUtc: string | null) => {
+      setSelected(null);
+      setPending(null);
+      setOpenId(null);
+      setRepick(null);
+      beforeChange.current ??= { view, selectedDate };
+      const day = startUtc ? pragueDateKey(startUtc) : selectedDate;
+      /* Nothing in the past is free, except the booking's own time today. */
+      act.selectDay(day < ctx.today ? ctx.today : day);
+      /* A finger needs tiles: the week's places are a mouse's size. */
+      act.setView(layout === 'desktop' ? 'week' : 'day');
+      setChange({ appointmentId, calendarId });
+    },
+    [act, ctx.today, layout, selectedDate, view],
+  );
+  const endChange = useCallback(
+    (changed: boolean) => {
+      const back = beforeChange.current;
+      beforeChange.current = null;
+      setChange(null);
+      if (!back) return;
+      act.setView(back.view);
+      if (!changed) act.selectDay(back.selectedDate);
+    },
+    [act],
+  );
+  /* From the termín's own page, the patient's card or the planner's lists: `changeAppointment` in the router's state. */
+  const landingChange = (handoff as { changeAppointment?: { id?: unknown; calendarId?: unknown; startUtc?: unknown } } | null)?.changeAppointment;
+  useEffect(() => {
+    if (!changeable || !landingChange || handled.current.change === nav.key) return;
+    if (typeof landingChange.id !== 'string' || typeof landingChange.calendarId !== 'string') return;
+    handled.current.change = nav.key;
+    startChange(landingChange.id, landingChange.calendarId, typeof landingChange.startUtc === 'string' ? landingChange.startUtc : null);
+  }, [changeable, landingChange, nav.key, startChange]);
+  const [changeDayEl, setChangeDayEl] = useState<HTMLDivElement | null>(null);
+  const changingRef = useRef(false);
+  changingRef.current = changing;
   const selectBooking = useCallback((card: BookingCardModel, element: HTMLElement) => {
+    if (changingRef.current) return;
     setSelected((current) => (current?.card.appointment.id === card.appointment.id ? null : { card, element }));
   }, []);
   const openBookingDetail = useCallback((id: string) => {
+    if (changingRef.current) return;
     setSelected(null);
     setOpenId(id);
   }, []);
   const openWindow = useCallback((w: BoardWindowModel, point: { x: number; y: number }) => {
+    if (changingRef.current) return;
     if (w.kind === 'club') {
       setClubPick({
         clubBlockId: w.block.clubBlockId ?? w.block.id,
@@ -1010,7 +1060,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
 
   /* On a club's own screen "Klub" is the order switcher's "Nová objednávka klubu"; the toolbar keeps room for the heading. */
   const onClubScreen = useClubPlanner() !== null;
-  const entry = calendar && calendar.mayBook
+  const entry = calendar && calendar.mayBook && !changing
     ? { onNewBooking: () => void bookNextFree(), ...(nav.available && !onClubScreen ? { onClubOrder: () => setEntryOpen(true) } : {}) }
     : null;
 
@@ -1038,14 +1088,38 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
 
   return (
     <section
-      className="planner glass-panel"
+      className={`planner glass-panel${changing ? ' is-changing' : ''}`}
       aria-label="Týdenní kalendář"
       data-testid="week-board-panel"
       data-real-calendar={calendar ? 'true' : 'false'}
       data-layout={standardLayout ? 'standard' : 'club'}
     >
       <BoardToolbar head={head} view={view} filter={filter} categories={ctx.categories} today={ctx.today} act={act} entry={entry} filterActive={filterActive} zoomControl={zoomControl} serviceFilter={!clubMode} />
-      {config.mode === 'standard' && config.realCalendar ? <CalendarStrip columns={columns} /> : null}
+      {change && calendar ? (
+        <Suspense fallback={<CalendarStrip columns={columns} />}>
+          <ChangeMode
+            key={change.appointmentId}
+            request={change}
+            calendar={calendar}
+            days={head.days}
+            view={view}
+            selectedDate={selectedDate}
+            today={ctx.today}
+            geometry={geometry}
+            split={split}
+            boardEl={boardRef.current}
+            dayEl={changeDayEl}
+            onGo={(day) => act.selectDay(day)}
+            onChanged={async (said, undo) => {
+              if (undo) armUndo(undo);
+              if (said) showNotice(said);
+              beforeChange.current = beforeChange.current ? { ...beforeChange.current, changed: true } : null;
+              await refreshCalendar();
+            }}
+            onClose={() => endChange(beforeChange.current?.changed === true)}
+          />
+        </Suspense>
+      ) : config.mode === 'standard' && config.realCalendar ? <CalendarStrip columns={columns} /> : null}
       <div
         id="week-board"
         className="week-board"
@@ -1286,7 +1360,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
                     card={card}
                     selected={selected?.card.appointment.id === card.appointment.id}
                     proposed={move.proposal?.appointment.id === card.appointment.id}
-                    moving={move.moving?.appointment.id === card.appointment.id}
+                    moving={move.moving?.appointment.id === card.appointment.id || change?.appointmentId === card.appointment.id}
                     dragEnabled={card.draggable && !planningOwnsPointer}
                     onPress={move.press}
                     onSelect={selectBooking}
@@ -1381,7 +1455,8 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
       </div>
 
       <div id="alternate-view" className="alternate-view" hidden={view === 'week'} data-testid="alternate-view">
-        {view === 'day' && phoneAgenda ? (
+        {changing && view === 'day' ? <div ref={setChangeDayEl} /> : null}
+        {view === 'day' && phoneAgenda && !changing ? (
           <PhoneAgenda
             heading={dayRows.heading}
             strip={phoneAgenda.strip}
@@ -1400,7 +1475,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
             canCreate={calendar?.mayBook ?? false}
           />
         ) : null}
-        {view === 'day' && !phoneAgenda ? (
+        {view === 'day' && !phoneAgenda && !changing ? (
           <DayList
             model={dayRows}
             onOpen={(row) => {
@@ -1547,6 +1622,11 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
               <Button size="small" onClick={() => openBookingDetail(selected.card.appointment.id)} sx={{ mt: 0.5, minHeight: 36, width: '100%' }}>
                 {GRID_TEXT.openDetail}
               </Button>
+              {changeable && !isTerminalStatus(selected.card.appointment.status) && selected.card.appointment.calendarId ? (
+                <Button size="small" variant="contained" onClick={() => startChange(selected.card.appointment.id, selected.card.appointment.calendarId!, selected.card.appointment.startUtc)} sx={{ mt: 0.5, minHeight: 36, width: '100%' }}>
+                  {GRID_TEXT.changeBooking}
+                </Button>
+              ) : null}
             </Paper>
           </ClickAwayListener>
         ) : null}
@@ -1736,6 +1816,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
             onClose={() => setOpenId(null)}
             onChanged={() => void refreshCalendar()}
             onCancelled={armCancelUndo}
+            {...(changeable ? { onChangeBooking: (a: Appointment) => startChange(a.id, a.calendarId, a.startUtc) } : {})}
           />
         </Suspense>
       ) : null}

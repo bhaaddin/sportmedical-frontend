@@ -382,6 +382,14 @@ export type AvailabilitySlot = z.infer<typeof availabilitySlotSchema>;
 
 export const availabilityListSchema = z.array(availabilitySlotSchema);
 
+/** The free places one booking could be changed to, per calendar (its own time counts as free). */
+export const appointmentPlacesSchema = z.object({
+  calendarId: z.string(),
+  slots: z.array(availabilitySlotSchema),
+});
+export type AppointmentPlaces = z.infer<typeof appointmentPlacesSchema>;
+export const appointmentPlacesListSchema = z.array(appointmentPlacesSchema);
+
 /* ── Paperwork readiness (4.5, v29; codes v30) ── */
 
 /**

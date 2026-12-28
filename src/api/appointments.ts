@@ -20,6 +20,8 @@ import {
   type DaySummary,
   type HistoryLine,
   type TimeBlock,
+  appointmentPlacesListSchema,
+  type AppointmentPlaces,
 } from './bookingContracts';
 import { addDaysToDateOnly, pragueDateKey, type DateOnly } from '../utils/time';
 import { createRangeCover, type CoverRules } from './dayRowsCover';
@@ -329,15 +331,33 @@ export const appointmentsApi = {
     }),
 
   /**
-   * NET-13: gives the appointment another činnost - `PUT .../appointments/{id}/activity { activityId, keepTime }`.
-   * The length (and, for a činnost of another služba, the calendar) follows the činnost. `keepTime: true` keeps the
-   * start and is refused (409, the server's sentence) when that time is not free; `false` takes the nearest free start
-   * that day. The appointment may then stand in another calendar, so the caller closes the detail and lets the grid
-   * reload. The answer says whether the patient was told, as for a move; `null` from a server that does not say.
+   * The free places a booking could be changed to: every start of the činnost between two days, in each calendar the server
+   * would accept, the booking's own time counted as free. What it lists, `changeActivity` takes.
    */
-  changeActivity: (calendarId: string, id: string, activityId: string, keepTime: boolean, notifyPatient: boolean): Promise<MoveNotice | null> =>
+  places: (calendarId: string, id: string, activityId: string, from: DateOnly, to: DateOnly): Promise<AppointmentPlaces[]> =>
     request(async () => {
-      const res = await client.put(`/api/calendars/${requireId(calendarId, 'calendarId')}/appointments/${id}/activity`, { activityId, keepTime, notifyPatient });
+      const res = await client.get(`/api/calendars/${requireId(calendarId, 'calendarId')}/appointments/${id}/places`, {
+        params: { activityId: requireId(activityId, 'activityId'), from: requireDate(from, 'from'), to: requireDate(to, 'to') },
+      });
+      return parseResponse(appointmentPlacesListSchema, res.data);
+    }),
+
+  /**
+   * NET-13: another činnost and exactly the place the desk picked, in one write, so the patient hears about it once. Refused
+   * when somebody took the place meanwhile - never moved to a different one. `ifMatch` as for a move.
+   */
+  changeActivity: (
+    calendarId: string,
+    id: string,
+    change: { activityId: string; startUtc: string; calendarId: string; notifyPatient: boolean; ifMatch?: string | null },
+  ): Promise<MoveNotice | null> =>
+    request(async () => {
+      const { ifMatch, startUtc, ...rest } = change;
+      const res = await client.put(
+        `/api/calendars/${requireId(calendarId, 'calendarId')}/appointments/${id}/activity`,
+        { ...rest, startUtc: asUtcInstant(startUtc), keepTime: false },
+        ifMatch ? { headers: { 'If-Match': ifMatch } } : undefined,
+      );
       return noticeOf(res.data);
     }),
 

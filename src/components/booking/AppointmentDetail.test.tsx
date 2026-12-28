@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { setViewport, VIEWPORTS, type ViewportName } from '../../test/viewport';
 import { historyActionName, isKnownPaperworkReason } from '../../api/bookingContracts';
@@ -153,7 +153,12 @@ beforeEach(() => {
   getAvailability.mockReset().mockResolvedValue([]);
 });
 
-const renderDetail = () => {
+function Where() {
+  const { pathname, state } = useLocation();
+  return <output data-testid="where">{JSON.stringify([pathname, state])}</output>;
+}
+
+const renderDetail = (more: { onChangeBooking?: (a: unknown) => void } = {}) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const ui: ReactNode = (
     <QueryClientProvider client={client}>
@@ -165,7 +170,9 @@ const renderDetail = () => {
           open
           onClose={() => undefined}
           onChanged={() => undefined}
+          {...more}
         />
+        <Where />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -488,6 +495,22 @@ describe('a quick registration waiting for the patient', () => {
 
 /* ── Etapa 2: the three layouts ── */
 
+describe('Změnit rezervaci', () => {
+  it('hands the booking to the calendar it stands over', async () => {
+    const onChangeBooking = vi.fn();
+    renderDetail({ onChangeBooking });
+    await userEvent.click(await screen.findByRole('button', { name: 'Změnit rezervaci' }));
+    expect(onChangeBooking).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', calendarId: 'c1' }));
+    expect(screen.queryByRole('button', { name: 'Změnit činnost' })).not.toBeInTheDocument();
+  });
+
+  it('opens the calendar in its change mode from anywhere else', async () => {
+    renderDetail();
+    await userEvent.click(await screen.findByRole('button', { name: 'Změnit rezervaci' }));
+    expect(screen.getByTestId('where')).toHaveTextContent(JSON.stringify(['/planovani', { date: '2026-10-26', changeAppointment: { id: 't1', calendarId: 'c1', startUtc: '2026-10-26T08:30:00Z' } }]));
+  });
+});
+
 describe('the detail on each device', () => {
   it('desktop (1440): a dialog 880 px wide, the actions in a rail on the right', async () => {
     renderDetail();
@@ -498,7 +521,7 @@ describe('the detail on each device', () => {
     expect(screen.queryByTestId('docked-actions')).not.toBeInTheDocument();
     expect(screen.getByText('Příchod')).toBeInTheDocument();
     expect(screen.getByText('Termín')).toBeInTheDocument();
-    for (const name of ['Přišel', 'Nepřišel', 'Upravit', 'Přesunout', 'Zrušit termín']) {
+    for (const name of ['Přišel', 'Nepřišel', 'Upravit', 'Změnit rezervaci', 'Zrušit termín']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     /* The history and the way out are in the footer, as drawn. */
@@ -527,7 +550,7 @@ describe('the detail on each device', () => {
     expect(dialog).toHaveStyle({ width: '100%', height: '100%' });
 
     const dock = screen.getByTestId('docked-actions');
-    for (const name of ['Přišel', 'Nepřišel', 'Upravit', 'Přesunout', 'Zrušit termín']) {
+    for (const name of ['Přišel', 'Nepřišel', 'Upravit', 'Změnit rezervaci', 'Zrušit termín']) {
       const button = within(dock).getByRole('button', { name });
       expect(button).toHaveStyle({ minHeight: '48px' });
     }

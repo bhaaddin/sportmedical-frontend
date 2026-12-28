@@ -150,4 +150,14 @@ describe('agreed price', () => {
     await appointmentsApi.reschedule('cal-1', 'ap-1', '2026-10-26T13:00:00.000Z');
     expect(put.mock.calls.at(-1)?.[1]).toBeNull();
   });
+
+  it('changeActivity sends exactly the chosen place, and the version as If-Match', async () => {
+    put.mockResolvedValue({ data: {} });
+    await appointmentsApi.changeActivity('cal-1', 'ap-1', { activityId: 'act-2', startUtc: '2026-10-26T13:00:00.000Z', calendarId: 'cal-2', notifyPatient: true, ifMatch: 'v1' });
+    expect(put).toHaveBeenLastCalledWith(
+      '/api/calendars/cal-1/appointments/ap-1/activity',
+      { activityId: 'act-2', calendarId: 'cal-2', notifyPatient: true, startUtc: '2026-10-26T13:00:00.000Z', keepTime: false },
+      { headers: { 'If-Match': 'v1' } },
+    );
+  });
 });

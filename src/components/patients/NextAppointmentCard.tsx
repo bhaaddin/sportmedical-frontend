@@ -1,7 +1,7 @@
 /*
  * PŘÍŠTÍ TERMÍN - the right-hand card on the patient's overview (design-15):
  * "Po 26. 10. · 10:00", the činnost with its length and price, and the two
- * things the desk does with a booking from here - open it, move it.
+ * things the desk does with a booking from here - open it, change it.
  *
  * Read off the booking window first, because only that carries the calendar
  * id the booking's address needs. A booking further out than the window is
@@ -16,6 +16,7 @@ import { SectionLabel, SoftCard } from '../ui';
 import { formatCzk, minutesBetween, shortDay } from './patientActivity';
 import type { PatientAppointment } from './patientActivity';
 import { formatPragueTime } from '../../utils/time';
+import { CHANGE_BOOKING_PATH, changeBookingState } from '../booking/changeBooking';
 
 /** The soonest booking in the window that still stands, for one patient. */
 export function nextInWindow(patientId: string, window: readonly DayAppointment[]): DayAppointment | null {
@@ -78,11 +79,12 @@ export function NextAppointmentCard({
         {link !== null && (
           <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
             <Button variant="outlined" component={RouterLink} to={link}>Otevřít</Button>
-            {/* The move lives on the booking's own detail, next to the
-                history and the status it has to respect. */}
-            <Button variant="outlined" component={RouterLink} to={link} state={{ move: true }}>
-              Přesunout
-            </Button>
+            {/* Time, day and činnost are changed in the calendar, where the free places are seen. */}
+            {inWindow.calendarId !== null && (
+              <Button variant="outlined" component={RouterLink} to={CHANGE_BOOKING_PATH} state={changeBookingState({ ...inWindow, calendarId: inWindow.calendarId })}>
+                Změnit rezervaci
+              </Button>
+            )}
           </Stack>
         )}
       </>

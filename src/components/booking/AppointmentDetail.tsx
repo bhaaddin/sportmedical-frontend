@@ -53,7 +53,8 @@ import {
 } from "../../utils/time";
 import { TONE_CSS, SectionLabel, SoftCard, StatusChip } from "../ui";
 import { AsyncSection } from "./AsyncSection";
-import { AvailabilityPanel } from "./AvailabilityPicker";
+import { CHANGE_BOOKING_PATH, changeBookingState } from "./changeBooking";
+import { useSafeNavigate } from "../../planner/components/board/useSafeNavigate";
 import { errorText } from "./errorText";
 import { PortalLinkButton } from "./patient/PortalLinkButton";
 import { usePermission } from "../../auth/usePermission";
@@ -93,7 +94,6 @@ import {
   type PaperworkRow,
 } from "./appointmentEdit";
 import { AgreedPriceField } from "./price/AgreedPriceField";
-import { ChangeActivityDialog } from "./ChangeActivityDialog";
 import { useAppointmentPaymentState } from "../../api/payments";
 import { amountText, priceLine, priceView } from "./price/agreedPrice";
 
@@ -122,13 +122,9 @@ import { amountText, priceLine, priceView } from "./price/agreedPrice";
  * and completing ask before they act rather than promising a way back.
  *
  * The edit mode (screen 13) is the same three writes the detail always had -
- * `/time`, `/status`, cancel - behind one form. There is no endpoint to change
- * an appointment's činnost, its length or its note, so those fields are shown
- * as they are and say so rather than pretending.
+ * `/time`, `/status`, cancel - behind one form. The činnost and its length are
+ * shown as they are: "Změnit rezervaci" changes them in the calendar.
  */
-
-/** How far ahead a move looks for free time. The API allows 62 days (4.5). */
-const RESCHEDULE_WINDOW_DAYS = 13;
 
 interface AppointmentDetailProps {
   appointmentId: string;
@@ -141,6 +137,8 @@ interface AppointmentDetailProps {
   onChanged: () => void;
   /** R15c (d): the booking was cancelled from here - the screen may offer to take it back (it is handed what was cancelled). */
   onCancelled?: (appointment: Appointment) => void;
+  /** "Změnit rezervaci": the calendar this stands over takes the booking into its change mode. Elsewhere the calendar is opened. */
+  onChangeBooking?: (appointment: Appointment) => void;
 }
 
 export function AppointmentDetail({
@@ -151,6 +149,7 @@ export function AppointmentDetail({
   onClose,
   onChanged,
   onCancelled,
+  onChangeBooking,
 }: AppointmentDetailProps) {
   const detailQuery = useQuery({
     queryKey: ["appointment", calendarId, appointmentId],
@@ -180,6 +179,7 @@ export function AppointmentDetail({
           calendarName={calendar?.name}
           onChanged={onChanged}
           onCancelled={onCancelled}
+          onChangeBooking={onChangeBooking}
           onClose={onClose}
         />
       ) : (
@@ -240,6 +240,7 @@ function DetailBody({
   calendarName,
   onChanged,
   onCancelled,
+  onChangeBooking,
   onClose,
 }: {
   layout: DetailLayout;
@@ -249,9 +250,11 @@ function DetailBody({
   calendarName?: string;
   onChanged: () => void;
   onCancelled?: (appointment: Appointment) => void;
+  onChangeBooking?: (appointment: Appointment) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const nav = useSafeNavigate();
   const queryClient = useQueryClient();
   const mayEdit = usePermission("bookings.edit");
   const mayCancel = usePermission("bookings.cancel");
@@ -261,17 +264,6 @@ function DetailBody({
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [tellReason, setTellReason] = useState(false);
-  const [moving, setMoving] = useState(false);
-  /* NET-13: the činnost can be changed while the booking is still open. */
-  const [changingActivity, setChangingActivity] = useState(false);
-  /* On a phone the move panel opens in the scrolling body while the button that
-     opened it is docked below; bring the panel into view so it is not hidden. */
-  const movePanelRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (moving && layout === "full-screen") {
-      movePanelRef.current?.scrollIntoView?.({ block: "nearest" });
-    }
-  }, [moving, layout]);
   /**
    * A `409` is not an error (6.3): somebody was faster, or the appointment moved
    * on without us. It gets its own calm line rather than the red box, and it
@@ -349,7 +341,6 @@ function DetailBody({
     setConflict(null);
     setCancelling(false);
     setCancelReason("");
-    setMoving(false);
     void queryClient.invalidateQueries({
       queryKey: ["appointment", calendarId, appointment.id],
     });
@@ -390,12 +381,16 @@ function DetailBody({
     onError: onWriteError,
   });
 
-  const rescheduleMutation = useMutation({
-    mutationFn: (startUtc: string) =>
-      appointmentsApi.reschedule(calendarId, appointment.id, startUtc),
-    onSuccess: afterWrite,
-    onError: onWriteError,
-  });
+  /* Time, day, činnost and služba are all changed in the calendar, where the free places are seen. */
+  const changeBooking = () => {
+    setConflict(null);
+    if (onChangeBooking) {
+      onChangeBooking(appointment);
+      return;
+    }
+    onClose();
+    nav.go(CHANGE_BOOKING_PATH, { state: changeBookingState(appointment) });
+  };
 
   /**
    * "Uložit změny": the time and the status are two calls on the server, made
@@ -424,7 +419,6 @@ function DetailBody({
   const busy =
     statusMutation.isPending ||
     cancelMutation.isPending ||
-    rescheduleMutation.isPending ||
     saveMutation.isPending;
 
   const terminal = isTerminalStatus(appointment.status);
@@ -498,27 +492,12 @@ function DetailBody({
           setMode("view");
         }}
         onClose={onClose}
-        onChangeActivity={mayEdit && !terminal ? () => setChangingActivity(true) : undefined}
         onSave={(plan) => saveMutation.mutate(plan)}
         onCancelRequest={() => {
           setMode("view");
           setCancelling(true);
         }}
       />
-      {changingActivity ? (
-        <ChangeActivityDialog
-          calendarId={calendarId}
-          appointment={appointment}
-          activities={activities}
-          onClose={() => setChangingActivity(false)}
-          onChanged={() => {
-            setChangingActivity(false);
-            afterWrite();
-            /* The appointment may now stand in another calendar: this detail would 404, so close it and let the grid reload. */
-            onClose();
-          }}
-        />
-      ) : null}
       </>
     );
   }
@@ -606,7 +585,6 @@ function DetailBody({
                         sx={{ minHeight: 44 }}
                         onClick={() => {
                           setConflict(null);
-                          setMoving(false);
                           setMode("edit");
                         }}
                       >
@@ -621,10 +599,7 @@ function DetailBody({
                         variant="outlined"
                         disabled={busy || terminal}
                         sx={{ minHeight: 44 }}
-                        onClick={() => {
-                          setConflict(null);
-                          setMoving((was) => !was);
-                        }}
+                        onClick={changeBooking}
                       >
                         {t("booking.detail.move")}
                       </Button>
@@ -733,7 +708,6 @@ function DetailBody({
               disabled={busy || terminal}
               onClick={() => {
                 setConflict(null);
-                setMoving(false);
                 setMode("edit");
               }}
               sx={dockButton}
@@ -744,10 +718,7 @@ function DetailBody({
               fullWidth
               variant="outlined"
               disabled={busy || terminal}
-              onClick={() => {
-                setConflict(null);
-                setMoving((was) => !was);
-              }}
+              onClick={changeBooking}
               sx={dockButton}
             >
               {t("booking.detail.move")}
@@ -950,29 +921,6 @@ function DetailBody({
 
           {statusMutation.error && !conflict ? (
             <Alert severity="error">{errorText(statusMutation.error, t)}</Alert>
-          ) : null}
-
-          {/* ── Moving, which only ever offers what the server offered (6.1) ── */}
-          {moving ? (
-            <Box ref={movePanelRef}>
-            <AvailabilityPanel
-              title={t("booking.detail.moveTo")}
-              calendarId={calendarId}
-              activityId={appointment.activityId}
-              from={pragueDateKey(appointment.startUtc)}
-              to={addDaysToDateOnly(pragueDateKey(appointment.startUtc), RESCHEDULE_WINDOW_DAYS)}
-              excludeStartUtc={appointment.startUtc}
-              busy={busy}
-              onPick={(startUtc) => rescheduleMutation.mutate(startUtc)}
-              emptyText={t("booking.detail.noFreeTime")}
-              /*
-                A conflict already has its own calm line above (6.3); passing it
-                down as well printed the server's sentence twice. Only a real
-                failure belongs inside the panel.
-              */
-              error={conflict ? null : rescheduleMutation.error}
-            />
-            </Box>
           ) : null}
 
           {hasPatient && mayViewPatients ? (
@@ -1715,7 +1663,6 @@ function EditMode({
   mayCancel,
   onBack,
   onClose,
-  onChangeActivity,
   onSave,
   onCancelRequest,
 }: {
@@ -1732,8 +1679,6 @@ function EditMode({
   mayCancel: boolean;
   onBack: () => void;
   onClose: () => void;
-  /** Present only for somebody who may edit an open booking. */
-  onChangeActivity?: () => void;
   onSave: (plan: { startUtc: string | null; status: number | null; agreedPriceCzk?: number | null }) => void;
   onCancelRequest: () => void;
 }) {
@@ -1885,7 +1830,7 @@ function EditMode({
       {/* The body scrolls; the header above and the buttons below stay where they are. */}
       <Box sx={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" }}>
       <Stack spacing={2.5} sx={{ p: compact ? 2 : 3 }}>
-        {/* ── SLUŽBA · ČINNOST ── the činnost is changed through its own dialog (NET-13); the price is below. */}
+        {/* ── SLUŽBA · ČINNOST ── read only: the činnost is changed in the calendar ("Změnit rezervaci"); the price is below. */}
         <Box data-testid="appointment-service-line">
           <SectionLabel>Služba a činnost</SectionLabel>
           <Typography sx={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
@@ -1895,11 +1840,6 @@ function EditMode({
             {appointment.activityName || activity?.name || "—"}
             {minutes > 0 ? ` · ${minutes} min` : ""}
           </Typography>
-          {onChangeActivity ? (
-            <Button size="small" onClick={onChangeActivity} disabled={busy} sx={{ mt: 0.5, ml: -1, minHeight: 44 }}>
-              Změnit činnost
-            </Button>
-          ) : null}
           {/* Etapa 12: what the visit costs as saved - and, under it, the one field that changes it. */}
           <Typography variant="body2" data-testid="appointment-price-line" sx={{ mt: 0.5 }}>
             Cena: {priceLine(storedAgreed, listPrice)}

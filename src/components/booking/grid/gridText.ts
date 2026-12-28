@@ -83,6 +83,7 @@ export const GRID_TEXT = {
 
   /* Moving a booking by dragging its card (Etapa 12). */
   openDetail: 'Otevřít detail',
+  changeBooking: 'Změnit rezervaci',
   moveTitle: 'Přesunutí rezervace',
   moveQuestion: 'Opravdu chcete změnit čas této rezervace?',
   moveNotify: 'Upozornit klienta na změnu',

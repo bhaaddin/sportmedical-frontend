@@ -41,6 +41,7 @@ export const SOURCES = [
   'src/planner/styles/planner.fluid.css',
   'src/planner/components/board/board.css',
   'src/planner/components/board/phone.css',
+  'src/planner/components/board/change/change.css',
   'src/planner/components/board/month/month.css',
   'src/planner/components/left/left.css',
   'src/planner/components/plan/plan.css',
