@@ -613,8 +613,9 @@ export function renderEmail(input: RenderInput): RenderResult {
   };
   const park = (k: string): string => `${way(k, () => mu(k))}${parkText(k, mu(k))}`;
   const mapAlt = preview ? esc(`Mapa – ${plainF('footer', 'address')}`) : 'Mapa – {{klinika.adresa}}';
-  /* Without an address there is nothing to show on a map or to navigate to: map, address line and button are left out. */
-  const hasAddr = input.address === undefined || input.address.trim() !== '';
+  /* Without an address the e-mail has nothing to show on a map or to navigate to: map, address line and button are left out.
+     The live preview keeps their place, with a drawn map marked as a sample, so that the layouts can be told apart. */
+  const hasAddr = preview || input.address === undefined || input.address.trim() !== '';
   const mapImg = (w: number, h: number, px: number, py: number, dk = !!input.dark): string => images.map(ac, dk, w, h, px, py, input.address);
   const addrIf = (k: string, size?: number): string => (hasAddr ? addr(k, size) : '');
   const navIf = (onDark: boolean, wrap: (b: string) => string): string => (hasAddr ? wrap(navBtn(onDark)) : '');

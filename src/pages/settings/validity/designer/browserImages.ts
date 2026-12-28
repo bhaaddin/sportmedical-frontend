@@ -8,6 +8,7 @@ import type { IconStyle } from './designModel';
 import type { ImageSource } from './emailRender';
 import { fontCss } from './emailRender';
 import { ICON_DATA } from './iconData';
+import { MISSING_STYLE } from '../clinicGaps';
 import { drawRealMap, ensureMap, mapBaseFor, mapStateFor } from './realMap';
 
 export interface BrowserImages extends ImageSource {
@@ -37,6 +38,21 @@ export function ensureEmailFonts(): Promise<void> {
     document.head.append(style);
   }
   return Promise.all(FONT_FAMILIES.map((f) => (document.fonts?.load(f) ?? Promise.resolve([])).catch(() => []))).then(() => undefined);
+}
+
+/** The red note under the pin of the sample map, in the look of the other missing details. */
+function sampleLabel(g: CanvasRenderingContext2D, x: number, top: number): void {
+  const lines = ['Ukázka mapy', 'Adresa není nastavená'];
+  g.font = '700 34px Arial, sans-serif';
+  const w = Math.max(...lines.map((l) => g.measureText(l).width)) + 44;
+  g.fillStyle = MISSING_STYLE.backgroundColor;
+  g.beginPath();
+  g.roundRect(x - w / 2, top, w, 108, 12);
+  g.fill();
+  g.fillStyle = MISSING_STYLE.color;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  lines.forEach((l, i) => g.fillText(l, x, top + 33 + i * 42));
 }
 
 export function createBrowserImages(onReadyNow: () => void): BrowserImages {
@@ -113,7 +129,9 @@ export function createBrowserImages(onReadyNow: () => void): BrowserImages {
           void ensureMap(address).then((state) => { waiting.delete(wait); if (state.state === 'ok') { for (const k of [...cache.keys()]) if (k.startsWith('map|drawn')) cache.delete(k); onReady(); } settle(); });
         }
       }
-      const key = `map|${base === null ? 'drawn' : `real|${base.address}`}|${accent}|${dark}|${W}|${Hh}|${pinX}|${pinY}`;
+      // No address at all: only the live preview asks for a map then, and it says that it is a sample.
+      const sample = address !== undefined && address.trim() === '';
+      const key = `map|${base !== null ? `real|${base.address}` : sample ? 'sample' : 'drawn'}|${accent}|${dark}|${W}|${Hh}|${pinX}|${pinY}`;
       const hit = cache.get(key);
       if (hit !== undefined) return hit;
       const cv = document.createElement('canvas');
@@ -180,6 +198,7 @@ export function createBrowserImages(onReadyNow: () => void): BrowserImages {
       g.beginPath();
       g.arc(px, py - 34 * u, 9 * u, 0, Math.PI * 2);
       g.fill();
+      if (sample) sampleLabel(g, px, py + 20 * u);
       const url = cv.toDataURL('image/jpeg', 0.86);
       cache.set(key, url);
       return url;

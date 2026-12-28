@@ -101,6 +101,16 @@ describe('parts that are not always sent', () => {
     expect(preview('created', 0)).toContain('Cesta ke vchodu není nastavená');
   });
 
+  it('shows the sample map in the preview without an address, and never sends one', () => {
+    const none = { ...clinic, address: '' };
+    const html = (mode: 'preview' | 'template') => renderBooking({
+      kind: 'created', design: freshBooking('created'), mode, data: bookingSample('created', 'M', 0, 10, none), clinic: none, origin: 'https://app.test', images,
+    }).html;
+    expect(html('preview')).toContain('alt="Mapa');
+    expect(html('template')).not.toContain('alt="Mapa');
+    expect(html('template')).not.toContain('Navigovat');
+  });
+
   it('leaves the line about the place out when the clinic has no address', () => {
     expect(template('moved')).toMatch(/<!--if:klinika\.adresa--><tr>/);
   });

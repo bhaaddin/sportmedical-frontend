@@ -290,6 +290,10 @@ describe('without a clinic address', () => {
     expect(without).not.toContain('{{klinika.adresa}}');
     expect(without).toContain('Po–Pá');
     expect(without).toContain('{{odkaz.odhlasit}}');
+    /* The live preview shows the layout as it will be, with the sample map. */
+    const live = renderEmail(input('before', design, { mode: 'preview', address: '', data: sampleData('M', -30, clinic) })).html;
+    expect(live).toContain(MAP);
+    expect(live).toContain('Navigovat');
   });
 });
 

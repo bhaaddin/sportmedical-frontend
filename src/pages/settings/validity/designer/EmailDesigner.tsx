@@ -61,7 +61,7 @@ function MapNotice({ state, mayFill, onRetry, onFix }: { state: MapState; mayFil
     : null;
   const retry = state.state === 'noAddress' ? null : <Button size="small" variant="outlined" color="inherit" onClick={onRetry} sx={TARGET_SX}>Zkusit znovu</Button>;
   const text = state.state === 'noAddress'
-    ? `Adresa ordinace není nastavená – e-mail proto nezobrazí mapu, adresu ani tlačítko Navigovat. Ostatní (hodiny, parkování, kontakty) zůstává.${mayFill ? '' : ' Adresu doplní majitel nebo správce v Údajích ordinace.'}`
+    ? `Adresa ordinace není nastavená. V náhledu je jen ukázka mapy; odeslaný e-mail bude bez mapy, adresy a tlačítka Navigovat. Ostatní (hodiny, parkování, kontakty) zůstává.${mayFill ? '' : ' Adresu doplní majitel nebo správce v Údajích ordinace.'}`
     : mapOutcomeText(state).text;
   return (
     <Alert severity="warning" sx={{ mt: 1 }} data-testid="map-notice">
