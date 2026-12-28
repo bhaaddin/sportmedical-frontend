@@ -180,6 +180,14 @@ function rangeCovered(from: DateOnly, to: DateOnly, calendarIds?: string[]): Pro
   }).then(() => dayCover.read(calendarIds && calendarIds.length > 0 ? [...calendarIds].sort().join(',') : '', from, to));
 }
 
+/** Whether the patient was told, from the answer to a change of an appointment; `null` when the server does not say. */
+function noticeOf(body: unknown): MoveNotice | null {
+  const data = body !== null && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body;
+  if (data === null || typeof data !== 'object' || !('patientNotified' in data)) return null;
+  const d = data as { patientNotified?: unknown; reason?: unknown };
+  return { patientNotified: d.patientNotified === true, reason: typeof d.reason === 'string' ? d.reason : null };
+}
+
 export const appointmentsApi = {
   /* ── The whole visible window (4.5) ── */
 
@@ -304,11 +312,7 @@ export const appointmentsApi = {
           ...(options?.ifMatch ? { headers: { 'If-Match': options.ifMatch } } : {}),
         },
       );
-      const body: unknown = res.data;
-      const data = body !== null && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body;
-      if (data === null || typeof data !== 'object' || !('patientNotified' in data)) return null;
-      const d = data as { patientNotified?: unknown; reason?: unknown };
-      return { patientNotified: d.patientNotified === true, reason: typeof d.reason === 'string' ? d.reason : null };
+      return noticeOf(res.data);
     }),
 
   /**
@@ -328,11 +332,13 @@ export const appointmentsApi = {
    * NET-13: gives the appointment another činnost - `PUT .../appointments/{id}/activity { activityId, keepTime }`.
    * The length (and, for a činnost of another služba, the calendar) follows the činnost. `keepTime: true` keeps the
    * start and is refused (409, the server's sentence) when that time is not free; `false` takes the nearest free start
-   * that day. The answer says where the appointment is now, so the caller closes the detail and lets the grid reload.
+   * that day. The appointment may then stand in another calendar, so the caller closes the detail and lets the grid
+   * reload. The answer says whether the patient was told, as for a move; `null` from a server that does not say.
    */
-  changeActivity: (calendarId: string, id: string, activityId: string, keepTime: boolean): Promise<void> =>
+  changeActivity: (calendarId: string, id: string, activityId: string, keepTime: boolean, notifyPatient: boolean): Promise<MoveNotice | null> =>
     request(async () => {
-      await client.put(`/api/calendars/${requireId(calendarId, 'calendarId')}/appointments/${id}/activity`, { activityId, keepTime });
+      const res = await client.put(`/api/calendars/${requireId(calendarId, 'calendarId')}/appointments/${id}/activity`, { activityId, keepTime, notifyPatient });
+      return noticeOf(res.data);
     }),
 
   /** The reason is optional here and goes into the history; the patient reads it only when `tellPatient` is set. Nothing is deleted. */

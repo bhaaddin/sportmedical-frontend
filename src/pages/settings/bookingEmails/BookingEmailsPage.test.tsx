@@ -115,6 +115,18 @@ describe('E-maily rezervace', () => {
     expect(within(cases).getByRole('button', { name: 'S důvodem' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('shows the change whose text is being written, and sends that one as a test', async () => {
+    show('/nastaveni/emaily-rezervace?email=booking-rescheduled');
+    await ready();
+    const cases = screen.getByRole('group', { name: 'Situace v náhledu' });
+    expect(within(cases).getByRole('button', { name: 'Termín' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /Předmět a náhled/ }));
+    fireEvent.focus(await screen.findByRole('textbox', { name: 'Předmět – změna činnosti' }));
+    expect(within(cases).getByRole('button', { name: 'Činnost' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /Poslat zkušební/ }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`${U}/test-send`, expect.objectContaining({ code: 'booking-rescheduled', situation: 1 })));
+  });
+
   it('sends the design on screen as a test', async () => {
     show('/nastaveni/emaily-rezervace?email=booking-reminder');
     await ready();

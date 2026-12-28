@@ -145,6 +145,21 @@ export function movedNoticeText(notifyPatient: boolean): string {
   return `${GRID_TEXT.moved} · ${notifyPatient ? GRID_TEXT.movedNotify : GRID_TEXT.movedSilent}`;
 }
 
+const NOT_TOLD: Record<string, string> = {
+  no_email: 'pacient nemá e-mail',
+  no_patient: 'rezervace nemá pacienta',
+  no_change: 'čas se nezměnil',
+  patient_initiated: 'změnu provedl pacient sám',
+  queue_failed: 'oznámení se nepodařilo odeslat',
+  switched_off: 'automatické oznámení o změně je vypnuté v Nastavení → Komunikace',
+};
+
+/** Why a patient who was to be told was not: "pacient nebyl upozorněn (pacient nemá e-mail)". */
+export function notToldText(reason: string | null): string {
+  const why = reason ? NOT_TOLD[reason] ?? reason : null;
+  return `pacient nebyl upozorněn${why ? ` (${why})` : ''}`;
+}
+
 /* ---- "Upozornit klienta na změnu": remembered for the session. ---- */
 
 const NOTIFY_KEY = 'sm.move.notifyPatient';

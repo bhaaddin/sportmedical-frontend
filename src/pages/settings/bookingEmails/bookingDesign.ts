@@ -23,7 +23,8 @@ export const BOOKING_PLACEHOLDERS: ReadonlyArray<readonly [string, string]> = [
   ['termin.nazev', 'Rezervovaná služba'], ['termin.skupina', 'Skupina služeb'], ['termin.kdy', 'Kdy (zítra, ve čtvrtek…)'], ['termin.kdy_titulek', 'Kdy – velké písmeno'],
   ['termin.den', 'Den v týdnu'], ['termin.den_ve', 've čtvrtek'], ['termin.datum_slovy', 'Datum slovy'], ['termin.datum_kratke', 'Datum bez roku'],
   ['termin.zacatek', 'Začátek'], ['termin.konec', 'Konec'], ['termin.prichod', 'Čas příchodu'], ['termin.predem', 'O kolik dříve přijít'], ['termin.delka', 'Délka'],
-  ['termin.puvodni_den', 'Původní den'], ['termin.puvodni_datum_kratke', 'Původní datum'], ['termin.puvodni_zacatek', 'Původní čas'], ['duvod', 'Důvod zrušení'],
+  ['termin.puvodni_den', 'Původní den'], ['termin.puvodni_datum_kratke', 'Původní datum'], ['termin.puvodni_zacatek', 'Původní čas'],
+  ['termin.puvodni_nazev', 'Původní služba'], ['termin.puvodni_skupina', 'Původní skupina služeb'], ['termin.puvodni_delka', 'Původní délka'], ['duvod', 'Důvod zrušení'],
   ['klinika.nazev', 'Název ordinace'], ['klinika.telefon', 'Telefon ordinace'], ['klinika.email', 'E-mail ordinace'],
   ['klinika.mesto', 'Město / čtvrť'], ['klinika.adresa', 'Adresa'], ['klinika.hodiny', 'Otevírací hodiny'], ['klinika.parkovani', 'Parkování / MHD'], ['klinika.vchod', 'Kudy ke vchodu'],
 ];
@@ -33,6 +34,9 @@ export const BOOKING_PLACEHOLDERS: ReadonlyArray<readonly [string, string]> = [
 /** `section.field` first, then `field`; what is not here keeps the reminders' label. */
 export const BOOKING_FIELD_LABEL: Record<string, string> = {
   badge: 'Štítek vpravo nahoře', date: 'Řádek pod nadpisem', btn: 'Text tlačítka', way: 'Kudy k nám – vchod', sign: 'Podpis',
+  'moved:header.title': 'Nadpis – změna termínu', 'header.title_c': 'Nadpis – změna činnosti', 'header.title_b': 'Nadpis – změna termínu i činnosti',
+  'moved:intro.text': 'Text – změna termínu', 'intro.text_c': 'Text – změna činnosti', 'intro.text_b': 'Text – změna termínu i činnosti',
+  'term.stay': 'Popisek, když termín zůstává', 'term.so': 'Popisek původní služby', 'term.sn': 'Popisek nové služby', 'term.len': 'Popisek délky',
   'term.l1': 'Popisek služby', 'term.old': 'Popisek původního termínu', 'term.neu': 'Popisek nového termínu', 'button.text': 'Text tlačítka',
   'arrive.l1': 'Popisek', 'arrive.v1': 'Čas příchodu', 'arrive.hint': 'Řádek pod časem',
   b1: 'Položka 1', b2: 'Položka 2', b3: 'Položka 3', b4: 'Položka 4', b5: 'Položka 5',
@@ -115,16 +119,25 @@ const PARTS: Record<BookingKind, (t: Tone) => SectionDef[]> = {
     footer(t, 1, 'Kudy k nám'),
   ],
   moved: (t) => [
-    opening(t, 'arrows-left-right', { badge: 'Přesunuto', title: `Váš termín<br><span style="color:${t.hi}">se změnil.</span>` }),
-    part(t, 'term', 'Karta s termínem', { old: 'Původní termín', neu: 'Nový termín', l1: 'Rezervovaná služba' }, { card: PAPER, icons: { service: 'heartbeat', person: 'user' } }),
+    opening(t, 'arrows-left-right', {
+      badge: 'Změněno',
+      title: `Váš termín<br><span style="color:${t.hi}">se změnil.</span>`,
+      title_c: `Vaše<br>vyšetření<br><span style="color:${t.hi}">se změnilo.</span>`,
+      title_b: `Vaše<br>rezervace<br><span style="color:${t.hi}">se změnila.</span>`,
+    }),
+    part(t, 'term', 'Karta s termínem', {
+      old: 'Původní termín', neu: 'Nový termín', stay: 'Termín zůstává', l1: 'Rezervovaná služba', so: 'Původní služba', sn: 'Nová služba', len: 'Délka',
+    }, { card: PAPER, icons: { service: 'heartbeat', time: 'clock', person: 'user' } }),
     part(t, 'intro', 'Oslovení, text a tlačítko', {
       title: '{{klient.osloveni}},', text: 'Váš nový termín je <b>{{termin.den_ve}} {{termin.datum_slovy}} v {{termin.zacatek}}</b>. Původní termín už neplatí.',
+      text_c: 'nově Vás čeká <b>{{termin.nazev}}</b>. Termín zůstává beze změny: <b>{{termin.den_ve}} {{termin.datum_slovy}} v {{termin.zacatek}}</b>.',
+      text_b: 'nově Vás čeká <b>{{termin.nazev}}</b>, a to <b>{{termin.den_ve}} {{termin.datum_slovy}} v {{termin.zacatek}}</b>. Původní rezervace už neplatí.',
     }),
-    part(t, 'note', 'Vše je domluveno', { title: 'Vše je domluveno', text: 'Změnu už máme v rezervaci zapsanou. Zbývá jen upravit čas ve Vašem kalendáři.' }, { card: t.pale, icons: { note: 'check' } }),
+    part(t, 'note', 'Vše je domluveno', { title: 'Vše je domluveno', text: 'Změnu už máme v rezervaci zapsanou. Zbývá jen upravit záznam ve Vašem kalendáři.' }, { card: t.pale, icons: { note: 'check' } }),
     button(t, 'Upravit termín v kalendáři'),
     finish(t),
     part(t, 'same', 'Co zůstává stejné', { title: 'Co zůstává stejné', l1: 'Délka', v1: '{{termin.delka}}', l2: 'Místo', v2: '{{klinika.adresa}}' }, { icons: { i1: 'clock', i2: 'map-pin' } }),
-    manage(t, 'Nový čas se Vám nehodí?', ''),
+    manage(t, 'Změna se Vám nehodí?', ''),
     contact(t, HELP, HELP_TEXT),
     footer(t, 1, 'Kudy k nám'),
   ],
@@ -190,9 +203,16 @@ const SUBJECT: Record<BookingKind, string> = {
   remind: 'Uvidíme se {{termin.kdy}} v {{termin.zacatek}} • {{termin.nazev}}',
   cancelled: 'Zrušení termínu • {{termin.datum_kratke}} v {{termin.zacatek}}',
 };
+/** A changed booking has a subject for each situation; the first is SUBJECT.moved. */
+const SUBJECTS: Partial<Record<BookingKind, Record<string, string>>> = {
+  moved: {
+    c: 'Změna rezervace • {{termin.nazev}}, {{termin.datum_kratke}} v {{termin.zacatek}}',
+    b: 'Změna rezervace • {{termin.nazev}}, nově {{termin.den_ve}} {{termin.datum_kratke}} v {{termin.zacatek}}',
+  },
+};
 const PREHEADER: Record<BookingKind, string> = {
   created: 'Vše k Vaší návštěvě včetně cesty na recepci.',
-  moved: 'Původní termín už neplatí. Místo zůstává stejné.',
+  moved: 'Co se změnilo a co zůstává stejné.',
   remind: 'Co si připravit a kudy se dostanete na recepci.',
   cancelled: 'Omlouváme se za změnu. Rádi Vám pomůžeme s náhradním termínem.',
 };
@@ -208,7 +228,7 @@ const freshMotif = (kind: BookingKind, d: MotifDef): MotifState => {
   const header = sections.header!;
   header.dbg = header.bg;
   header.dfg = header.fg;
-  return { colors: { ...d.colors }, photo: d.photo, subject: SUBJECT[kind], preheader: PREHEADER[kind], iconStyle: 'soft', iconColor: TONES[kind].mid, sections };
+  return { colors: { ...d.colors }, photo: d.photo, subject: SUBJECT[kind], ...(SUBJECTS[kind] ? { subjects: { ...SUBJECTS[kind] } } : {}), preheader: PREHEADER[kind], iconStyle: 'soft', iconColor: TONES[kind].mid, sections };
 };
 
 export function freshBooking(kind: BookingKind, logo: string | null = null): BookingDesign {
@@ -231,15 +251,33 @@ export function parseBooking(kind: BookingKind, json: string | null | undefined)
 export const bookingDocOf = (items: ReadonlyArray<{ code: string; designJson: string | null }>): BookingDoc =>
   Object.fromEntries(BOOKING_KINDS.map((k) => [k, parseBooking(k, items.find((i) => i.code === BOOKING_CODE[k])?.designJson)])) as BookingDoc;
 
-export const bookingSubject = (design: BookingDesign): string => plainText(motifOf(design).subject);
+/** What can have changed: the preview's case, the server's key for it, the suffix of its own texts and how the editor calls it. */
+export const CHANGES = [
+  { which: 0, key: 'zmena.jen_termin', field: '', name: 'Změna termínu' },
+  { which: 1, key: 'zmena.jen_cinnost', field: '_c', name: 'Změna činnosti' },
+  { which: 2, key: 'zmena.oboji', field: '_b', name: 'Změna termínu i činnosti' },
+] as const;
+const subjectKey = (field: string): string | null => (field === '' ? null : field.slice(1));
+export const SUBJECT_SLOTS = CHANGES.map(({ field, name, which }) => ({ key: subjectKey(field), label: `Předmět – ${name.toLowerCase()}`, which }));
+
+/** The subject of one situation (`_c`, `_b`), or the only one. */
+export const bookingSubject = (design: BookingDesign, field = ''): string => {
+  const motif = motifOf(design);
+  const key = subjectKey(field);
+  return plainText(key === null ? motif.subject : (motif.subjects?.[key] ?? ''));
+};
+/** The subject as it is saved: with a part for every situation where there is more than one. */
+export const savedSubject = (kind: BookingKind, design: BookingDesign, text: (plain: string) => string = (plain) => plain): string => (kind !== 'moved'
+  ? text(bookingSubject(design))
+  : CHANGES.map(({ key, field }) => `<!--if:${key}-->${text(bookingSubject(design, field))}<!--/if:${key}-->`).join(''));
 
 /** What keeps an e-mail from being saved, in the words the editor shows. */
 export function bookingProblems(doc: BookingDoc): Record<string, string> {
   const out: Record<string, string> = {};
   for (const kind of BOOKING_KINDS) {
-    const subject = bookingSubject(doc[kind]);
-    if (subject === '') out[`template.${kind}`] = 'Napište předmět e-mailu.';
-    else if (subject.length > 200) out[`template.${kind}`] = 'Předmět je příliš dlouhý (nejvýše 200 znaků).';
+    const subjects = (kind === 'moved' ? CHANGES.map(({ field }) => field) : ['']).map((field) => bookingSubject(doc[kind], field));
+    if (subjects.includes('')) out[`template.${kind}`] = 'Napište předmět e-mailu.';
+    else if (subjects.some((subject) => subject.length > 200)) out[`template.${kind}`] = 'Předmět je příliš dlouhý (nejvýše 200 znaků).';
   }
   return out;
 }
@@ -249,18 +287,30 @@ export function bookingProblems(doc: BookingDoc): Record<string, string> {
 /** What the preview can pretend: whether the registration is finished, how soon the visit is, whether a reason is sent. */
 export const PREVIEW_CASES: Record<BookingKind, ReadonlyArray<readonly [number, string]>> = {
   created: [[0, 'Hotová registrace'], [1, 'Registrace chybí']],
-  moved: [[0, 'Hotová registrace'], [1, 'Registrace chybí']],
+  moved: [[0, 'Termín'], [1, 'Činnost'], [2, 'Obojí'], [3, 'Registrace chybí']],
   remind: [[1, 'Den předem'], [3, '3 dny předem']],
   cancelled: [[0, 'Bez důvodu'], [1, 'S důvodem']],
 };
 /** The preview case in which a part that is not always sent can be seen. */
-export const CASE_OF_SECTION: Record<string, number> = { finish: 1, reason: 1 };
+export const caseOfSection = (section: string, kind: BookingKind): number | undefined => (section === 'finish' ? (kind === 'moved' ? 3 : 1) : section === 'reason' ? 1 : undefined);
+/** The case in which one text of a changed booking can be seen. */
+export const caseOfField = (section: string, field: string, kind: BookingKind): number | undefined => {
+  if (kind !== 'moved') return undefined;
+  const id = `${section}.${field}`;
+  if (id === 'term.stay') return 1;
+  if (['term.so', 'term.sn', 'term.len'].includes(id)) return 2;
+  if (['term.old', 'term.neu', 'term.l1', 'header.title', 'intro.text'].includes(id)) return 0;
+  return CHANGES.find((c) => c.field !== '' && field.endsWith(c.field))?.which;
+};
 
 const minutesText = (n: number): string => `${n} ${n === 1 ? 'minuta' : n >= 2 && n <= 4 ? 'minuty' : 'minut'}`;
 
 export function bookingSample(kind: BookingKind, gender: Gender, which: number, arrivalMinutes: number, clinic: ClinicInfo): Record<string, string> {
   const F = gender === 'F';
   const arrival = 9 * 60 - arrivalMinutes;
+  const activity = kind === 'moved' && (which === 1 || which === 2);
+  const time = kind === 'moved' && which !== 1;
+  const yes = (holds: boolean): string => (holds ? 'ano' : '');
   const kdy = kind === 'remind' && which === 1 ? 'zítra' : 've čtvrtek 14. ledna';
   return {
     ...clinicSample(clinic),
@@ -273,7 +323,11 @@ export function bookingSample(kind: BookingKind, gender: Gender, which: number, 
     'termin.kdy': kdy, 'termin.kdy_titulek': kdy.charAt(0).toUpperCase() + kdy.slice(1),
     'termin.puvodni_den': 'středa', 'termin.puvodni_datum_kratke': '13. ledna', 'termin.puvodni_zacatek': '10:00',
     'termin.den_cislo': '14', 'termin.mesic': 'leden', 'termin.puvodni_den_cislo': '13', 'termin.puvodni_mesic': 'leden',
-    'odkaz.sprava': '#', 'odkaz.kalendar': '#', 'odkaz.objednat': '#', 'odkaz.dokonceni': (kind === 'created' || kind === 'moved') && which === 1 ? '#' : '',
+    'termin.puvodni_nazev': activity ? (which === 2 ? 'Vstupní konzultace' : 'Základní sportovní prohlídka') : '',
+    'termin.puvodni_skupina': which === 2 ? 'Fyzioterapie' : 'Sportovní lékařské prohlídky', 'termin.puvodni_delka': which === 2 ? '45 minut' : '30 minut',
+    'zmena.termin': yes(time), 'zmena.cinnost': yes(activity), 'zmena.jen_termin': yes(time && !activity), 'zmena.jen_cinnost': yes(activity && !time), 'zmena.oboji': yes(activity && time),
+    'zmena.sluzba': yes(activity && which === 2), 'zmena.jina_delka': yes(activity), 'zmena.stejna_delka': yes(kind === 'moved' && !activity),
+    'odkaz.sprava': '#', 'odkaz.kalendar': '#', 'odkaz.objednat': '#', 'odkaz.dokonceni': (kind === 'created' && which === 1) || (kind === 'moved' && which === 3) ? '#' : '',
     duvod: kind === 'cancelled' && which === 1 ? 'Lékař onemocněl.' : '',
   };
 }

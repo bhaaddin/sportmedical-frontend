@@ -29,6 +29,7 @@ import {
   glideFrom,
   moveRefusal,
   movedNoticeText,
+  notToldText,
   refusalText,
   rememberedNotify,
   samePlace,
@@ -89,15 +90,6 @@ interface Override {
   settled: boolean;
 }
 
-const NOT_TOLD: Record<string, string> = {
-  no_email: 'pacient nemá e-mail',
-  no_patient: 'rezervace nemá pacienta',
-  no_change: 'čas se nezměnil',
-  patient_initiated: 'změnu provedl pacient sám',
-  queue_failed: 'oznámení se nepodařilo odeslat',
-  switched_off: 'automatické oznámení o přesunu je vypnuté v Nastavení → Komunikace',
-};
-
 /**
  * The words after a confirmed move. The server says whether the patient was really told (`MoveNotice`): when the desk
  * asked for it and it did not happen, the notice says so and why - never "odesíláme oznámení" over a silence.
@@ -106,8 +98,7 @@ export function movedNoticeFor(notifyPatient: boolean, notice: MoveNotice | null
   if (!notice || typeof notice !== 'object') return movedNoticeText(notifyPatient);
   if (notice.patientNotified) return movedNoticeText(true);
   if (!notifyPatient || notice.reason === 'not_requested') return movedNoticeText(false);
-  const why = notice.reason ? NOT_TOLD[notice.reason] ?? notice.reason : null;
-  return `${GRID_TEXT.moved} · pacient nebyl upozorněn${why ? ` (${why})` : ''}`;
+  return `${GRID_TEXT.moved} · ${notToldText(notice.reason)}`;
 }
 
 export interface BoardNotice {

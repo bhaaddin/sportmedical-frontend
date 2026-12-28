@@ -186,8 +186,8 @@ export const emailTemplatesApi = {
     request(async () => parseResponse(designsSchema, (await client.put('/api/email-templates/designs', { items, arrivalMinutes })).data)),
 
   /** Really sends the design on screen, with sample values, to the test address. */
-  testSendDesign: ({ code, subject, html }: BookingEmailDraft): Promise<{ sentTo: string }> =>
-    request(async () => parseResponse(testSendSchema.pick({ sentTo: true }), (await client.post('/api/email-templates/designs/test-send', { code, subject, html })).data)),
+  testSendDesign: ({ code, subject, html }: BookingEmailDraft, situation = 0): Promise<{ sentTo: string }> =>
+    request(async () => parseResponse(testSendSchema.pick({ sentTo: true }), (await client.post('/api/email-templates/designs/test-send', { code, subject, html, situation })).data)),
 
   /** Minutes before the start at which the calendar file alarms. */
   getCalendar: (): Promise<CalendarSettings> =>

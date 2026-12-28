@@ -6,12 +6,12 @@
 import { hexA, lum, mixHex } from '../validity/designer/colorMath';
 import { motifOf, plainText } from '../validity/designer/designModel';
 import type { ButtonDefaults, CustomEmail, RenderResult } from '../validity/designer/emailRender';
-import { renderEmail } from '../validity/designer/emailRender';
+import { esc, renderEmail } from '../validity/designer/emailRender';
 import type { ImageSource } from '../validity/designer/emailRender';
 import { mapsUrlOf } from '../validity/designer/clinicInfo';
 import type { ClinicInfo } from '../validity/designer/clinicInfo';
 import { missingText } from '../validity/clinicGaps';
-import { BOOKING_MOTIFS, bookingSubject, isDrawnPicture } from './bookingDesign';
+import { BOOKING_MOTIFS, CHANGES, bookingSubject, isDrawnPicture, savedSubject } from './bookingDesign';
 import type { BookingDesign } from './bookingDesign';
 import type { BookingKind } from './bookingKinds';
 
@@ -41,6 +41,9 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       style: 'fill', color: S(k).btn ?? accent, text: S(k).fg, bg: S(k).bg, h: 56, fs: 16, r: 12, weight: 700, upper: false, wmode: 'full', w: 320, align: 'left', maxW: 584, shadow: 'none', icon: '', ...over,
     }, label_, href);
 
+    /* A changed booking says its title and text for what really changed: the server keeps the one that is true. */
+    const byChange = (field: string, draw: (field: string) => string): string => (kind === 'moved' ? CHANGES.map((c) => onlyWith(c.key, draw(field + c.field))).join('') : draw(field));
+
     /* The two halves of a moved appointment: what was, and what is now. */
     const before = (): string => mixHex(S('term').card ?? '#ffffff', state.colors.ink, 0.04);
     const after = (): string => mixHex(S('term').card ?? '#ffffff', accent, 0.12);
@@ -54,11 +57,11 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       const badge = text('header', 'badge') === '' ? '' : `<span class="bg f-header" style="display:inline-block;border:1px solid ${hexA(s.fg, 0.45)};border-radius:20px;padding:7px 14px;font:700 11px/1.3 ${B};letter-spacing:1.2px;text-transform:uppercase;color:${s.fg};white-space:nowrap">${smallIco('header', 'badge', s.fg, 14)}${F('header', 'badge')}</span>`;
       // The white strip is the top of the card with the appointment: the card looks as if it lay over the picture.
       const strip = kind === 'remind' ? '&nbsp;'
-        : kind === 'moved' ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${stripHalf('bo', before(), `${R}px 0 0 0`)}${stripHalf('bw', after(), `0 ${R}px 0 0`)}</tr></table>`
+        : kind === 'moved' ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${onlyWith('zmena.termin', `<tr>${stripHalf('bo', before(), `${R}px 0 0 0`)}${stripHalf('bw', after(), `0 ${R}px 0 0`)}</tr>`)}${onlyWith('zmena.jen_cinnost', `<tr>${stripHalf('bw', after(), `${R}px ${R}px 0 0`).replace('width="50%"', 'width="100%"')}</tr>`)}</table>`
           : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="c-term" height="30" bgcolor="${card('term')}" style="height:30px;background-color:${S('term').card};border-radius:${R}px ${R}px 0 0;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
       const inner = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bh" height="${HEIGHT}" style="height:${HEIGHT}px"><tr><td valign="top" style="padding:0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="px bp" valign="middle" style="padding:34px 0 0 ${pad}">${kit.logo}</td><td class="px bp" valign="middle" align="right" style="padding:34px ${pad} 0 0">${badge}</td></tr></table>
-        <div class="px" style="padding:0 ${pad}">${block(F('header', 'title'), `class="bt f-header" style="font:700 ${kind === 'remind' ? 50 : 54}px/1.06 ${H};letter-spacing:-2.4px;color:${s.fg};padding-top:${kind === 'cancelled' ? 34 : 44}px;max-width:${kind === 'cancelled' ? 360 : 390}px`)}${block(text('header', 'date'), `class="bd f-header" style="font:700 18px/1.4 ${B};color:${s.fg};margin-top:14px`)}</div>
+        <div class="px" style="padding:0 ${pad}">${byChange('title', (f) => block(F('header', f), `class="bt f-header" style="font:700 ${kind === 'remind' ? 50 : 54}px/1.06 ${H};letter-spacing:-2.4px;color:${s.fg};padding-top:${kind === 'cancelled' ? 34 : 44}px;max-width:${kind === 'cancelled' ? 360 : 390}px`))}${block(text('header', 'date'), `class="bd f-header" style="font:700 18px/1.4 ${B};color:${s.fg};margin-top:14px`)}</div>
         </td></tr><tr><td class="px" valign="bottom" style="padding:0 ${pad}">${strip}</td></tr></table>`;
       // Over a photo of one's own the title needs a quiet ground; the drawn pictures leave room for it themselves.
       const veil = own ? `linear-gradient(90deg,${hexA(s.bg, 0.94)} 0%,${hexA(s.bg, 0.7)} 45%,${hexA(s.bg, 0)} 88%),` : '';
@@ -70,6 +73,15 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
     /* ── the appointment: the booked service and the patient's name are always here ── */
     const service = (icon = true): string => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${icon ? chip('term', 'service') : ''}<td valign="middle">${label(text('term', 'l1'))}
       <div class="bs2" style="font:700 18px/1.4 ${B};margin-top:4px">${D('termin.nazev')}</div>${onlyWith('termin.skupina', `<div ${mu('term')};font:400 14px/1.5 ${B};margin-top:2px">${D('termin.skupina')}</div>`)}</td></tr></table>`;
+    /* Another activity: what was booked, crossed out, and what is booked now; the group only when that changed too. */
+    const changedService = (): string => {
+      const group = (key: string): string => onlyWith('zmena.sluzba', onlyWith(key, `<div ${mu('term')};font:400 14px/1.5 ${B};margin-top:2px">${D(key)}</div>`));
+      const icon = chip('term', 'service');
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>${icon === '' ? '' : '<td width="54" style="font-size:0;line-height:0">&nbsp;</td>'}<td valign="middle" style="padding-bottom:16px">${block(text('term', 'so'), `${mu('term')};font:700 11px/1.4 ${B};letter-spacing:1.4px;text-transform:uppercase`)}<div ${mu('term')};font:400 16px/1.4 ${B};margin-top:4px">${struck(D('termin.puvodni_nazev'))}</div>${group('termin.puvodni_skupina')}</td></tr>
+        <tr>${icon}<td valign="middle">${label(text('term', 'sn'))}<div class="bs2" style="font:700 18px/1.4 ${B};margin-top:4px">${D('termin.nazev')}</div>${group('termin.skupina')}</td></tr>
+        ${onlyWith('zmena.jina_delka', `<tr>${icon === '' ? '' : '<td width="54" style="font-size:0;line-height:0">&nbsp;</td>'}<td valign="middle" class="bs" style="padding-top:12px;font:600 15px/1.5 ${B}">${smallIco('term', 'time', accent, 18)}${text('term', 'len') === '' ? '' : `${F('term', 'len')}: `}<span ${mu('term')};font-weight:400">${struck(D('termin.puvodni_delka'))}</span> <span style="white-space:nowrap">&rarr; ${D('termin.delka')}</span></td></tr>`)}</table>`;
+    };
     const person = (length: boolean): string => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle" class="bs" style="font:600 16px/1.5 ${B}">${smallIco('term', 'person', accent, 18)}${D('klient.cele_jmeno')}</td>${length ? `<td valign="middle" align="right" class="bs" style="font:600 16px/1.5 ${B};white-space:nowrap">${smallIco('term', 'time', accent, 18)}${D('termin.delka')}</td>` : ''}</tr></table>`;
     const struck = (html: string): string => `<span style="text-decoration:line-through">${html}</span>`;
     const appointment = (): string => {
@@ -93,20 +105,24 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
             <tr><td align="center" style="padding:3px 4px 12px;font:600 14px/1.3 ${B};color:${now ? accent : quiet}">${D(key('den'))}</td></tr></table>`;
         };
         const half = (cls: string, bg: string, top: string, day: string, time: string): string => `<td class="${cls}" width="50%" valign="top" align="center" bgcolor="${bg}" style="background-color:${bg};padding:4px 10px 24px">${top}${day}<div style="margin-top:14px">${time}</div></td>`;
-        rows.push(`<tr>${half('bo', before(), block(text('term', 'old'), `${mu('term')};font:700 11px/1.4 ${B};letter-spacing:1.4px;text-transform:uppercase`), onlyWith('termin.puvodni_den_cislo', leaf(false, (k) => `termin.puvodni_${k}`)), `<span ${mu('term')};font:400 34px/1 ${H};letter-spacing:-1.4px;white-space:nowrap">${struck(D('termin.puvodni_zacatek'))}</span>`)}
-          ${half('bw', after(), label(text('term', 'neu')), leaf(true, (k) => `termin.${k}`), `<span class="tn" style="font:700 34px/1 ${H};letter-spacing:-1.4px;color:${accent};white-space:nowrap">${D('termin.zacatek')}</span>`)}</tr>`);
+        const newTime = `<span class="tn" style="font:700 34px/1 ${H};letter-spacing:-1.4px;color:${accent};white-space:nowrap">${D('termin.zacatek')}</span>`;
+        rows.push(onlyWith('zmena.termin', `<tr>${half('bo', before(), block(text('term', 'old'), `${mu('term')};font:700 11px/1.4 ${B};letter-spacing:1.4px;text-transform:uppercase`), leaf(false, (k) => `termin.puvodni_${k}`), `<span ${mu('term')};font:400 34px/1 ${H};letter-spacing:-1.4px;white-space:nowrap">${struck(D('termin.puvodni_zacatek'))}</span>`)}
+          ${half('bw', after(), label(text('term', 'neu')), leaf(true, (k) => `termin.${k}`), newTime)}</tr>`));
+        /* Only the activity changed: one leaf, and beside it that the time stays. */
+        rows.push(onlyWith('zmena.jen_cinnost', `<tr><td colspan="2" class="bw bc" bgcolor="${after()}" style="background-color:${after()};padding:0 30px 24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td valign="middle">${leaf(true, (k) => `termin.${k}`)}</td>
+          <td valign="middle" style="padding:14px 0 0 22px">${label(text('term', 'stay'))}<div class="bs2" style="font:700 18px/1.4 ${B};margin:4px 0 8px">${D('termin.datum_slovy')}</div>${newTime}</td></tr></table></td></tr>`));
       }
       if (kind === 'cancelled') {
         rows.push(`<tr><td colspan="2" ${cell}4px 30px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${chip('term', 'cancel', 48)}<td valign="middle">${label(text('term', 'old'))}
           <div class="bk" style="font:700 23px/1.35 ${H};letter-spacing:-.5px;margin-top:4px">${struck(`${D('termin.datum_slovy')} · ${D('termin.zacatek')}`)}</div><div class="bs" style="font:600 16px/1.5 ${B};margin-top:4px">${D('klient.cele_jmeno')}</div></td></tr></table></td></tr>`);
       }
-      rows.push(`<tr><td colspan="2" ${cell}0 30px">${kind === 'moved' ? '' : rule('term')}</td></tr><tr><td colspan="2" ${cell}22px 30px ${kind === 'cancelled' ? 28 : 20}px">${service()}</td></tr>`);
+      rows.push(`<tr><td colspan="2" ${cell}0 30px">${kind === 'moved' ? '' : rule('term')}</td></tr><tr><td colspan="2" ${cell}22px 30px ${kind === 'cancelled' ? 28 : 20}px">${kind === 'moved' ? `${onlyWith('zmena.jen_termin', service())}${onlyWith('zmena.cinnost', changedService())}` : service()}</td></tr>`);
       if (kind !== 'cancelled') rows.push(`<tr><td colspan="2" ${cell}0 30px">${rule('term', 'dashed')}</td></tr><tr><td colspan="2" ${cell}16px 30px 22px">${person(kind === 'created')}</td></tr>`);
       return sec('term', `<div class="px" style="padding:0 ${pad} 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-term hl" bgcolor="${card('term')}" style="background-color:${s.card};border:1px solid ${line('term')};border-top:0;border-radius:0 0 ${R}px ${R}px;border-collapse:separate;box-shadow:0 16px 32px -14px ${hexA(state.colors.ink, 0.22)}">${rows.join('')}</table></div>`);
     };
 
     /* ── the parts under it ── */
-    const intro = (): string => sec('intro', `<div class="px" style="padding:40px ${pad} 0">${heading('intro', 24)}${para('intro', 'text', 'margin-top:12px')}</div>`);
+    const intro = (): string => sec('intro', `<div class="px" style="padding:40px ${pad} 0">${heading('intro', 24)}${byChange('text', (f) => para('intro', f, 'margin-top:12px'))}</div>`);
     const mainButton = (key: string, icon: string): string => {
       const html = bigButton('button', F('button', 'text'), link(key), { icon });
       return onlyWith(key, sec('button', `<div class="px" style="padding:28px ${pad} ${kit.btnReach('button')}px;text-align:${S('button').b?.align ?? 'left'}">${html}</div>`));
@@ -125,7 +141,12 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       // Without an address the line about the place would be an empty one.
       const place = (html: string): string => (/klinika\.adresa/.test(state.sections.same?.fields.v2 ?? '') ? onlyWith('klinika.adresa', html) : html);
       const row = (slot: string, l: string, v: string, first: boolean): string => (text('same', l) === '' && text('same', v) === '' ? '' : `<tr>${S('same').icons[slot] ? `<td width="56" valign="middle" class="hl" style="padding:14px 0;${first ? '' : `border-top:1px solid ${line('same')}`}">${kit.ico('same', slot, 40)}</td>` : ''}<td valign="middle" class="hl" style="padding:14px 0;${first ? '' : `border-top:1px solid ${line('same')}`}"><div style="font:600 16px/1.4 ${B}">${F('same', l)}</div><div ${mu('same')};font:400 15px/1.5 ${B};margin-top:2px">${F('same', v)}</div></td></tr>`);
-      return sec('same', `<div class="px" style="padding:36px ${pad} 0">${heading('same', 23, 'margin-bottom:8px')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('i1', 'l1', 'v1', true)}${place(row('i2', 'l2', 'v2', false))}</table></div>`);
+      const all = (rows: string): string => sec('same', `<div class="px" style="padding:36px ${pad} 0">${heading('same', 23, 'margin-bottom:8px')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></div>`);
+      const whole = all(`${row('i1', 'l1', 'v1', true)}${place(row('i2', 'l2', 'v2', false))}`);
+      // Another activity may take another time: then the length is not among what stays, and without a place nothing is.
+      return /termin\.delka/.test(state.sections.same?.fields.v1 ?? '')
+        ? `${onlyWith('zmena.stejna_delka', whole)}${onlyWith('zmena.jina_delka', place(all(row('i2', 'l2', 'v2', true))))}`
+        : whole;
     };
     const arrive = (): string => sec('arrive', `<div class="px" style="padding:22px ${pad}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${chip('arrive', 'i1', 48)}<td valign="middle">${label(text('arrive', 'l1'))}<div style="font:700 24px/1.3 ${H};letter-spacing:-.5px;margin-top:3px">${F('arrive', 'v1')}</div>${block(text('arrive', 'hint'), `${mu('arrive')};font:400 14.5px/1.5 ${B};margin-top:2px`)}</td></tr></table></div>`);
     const plan = (): string => {
@@ -173,8 +194,10 @@ export function renderBooking({ kind, design, mode, data, clinic, origin, images
   const motif = BOOKING_MOTIFS[kind][design.design];
   if (motif === undefined) throw new Error(`The e-mail "${kind}" has no look "${design.design}".`);
   motifOf(design);
+  const live = CHANGES.find(({ key }) => (data[key] ?? '') !== '');
+  const subject = mode === 'template' ? savedSubject(kind, design) : bookingSubject(design, live?.field);
   return renderEmail({
-    kind: 'before', design, custom: { motif, subject: bookingSubject(design), body: bodyOf(kind), mobileCss: MOBILE_CSS },
+    kind: 'before', design, custom: { motif, subject, ...(mode === 'template' && kind === 'moved' ? { title: savedSubject(kind, design, esc) } : {}), body: bodyOf(kind), mobileCss: MOBILE_CSS },
     mode, data, clinicName: clinic.name,
     hours: clinic.hours.length > 0 || mode === 'template' ? clinic.hours : [[missingText('hours'), '']],
     mapsUrl: mapsUrlOf(clinic.address), address: clinic.address, origin, images, planOffsets: [], nowOffset: 0,

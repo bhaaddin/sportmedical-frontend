@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { clinicInfoOf } from '../validity/designer/clinicInfo';
 import { motifOf, serializeKind } from '../validity/designer/designModel';
-import { bookingDocOf, bookingProblems, bookingSample, BOOKING_LAYOUTS, BOOKING_PLACEHOLDERS, freshBooking, parseBooking } from './bookingDesign';
+import { bookingDocOf, bookingProblems, bookingSample, BOOKING_LAYOUTS, BOOKING_PLACEHOLDERS, freshBooking, parseBooking, savedSubject } from './bookingDesign';
 import type { BookingDesign } from './bookingDesign';
 import { buildAllBooking } from './bookingBuild';
 import { BOOKING_CODE, BOOKING_KINDS } from './bookingKinds';
@@ -55,6 +55,7 @@ describe.each(BOOKING_KINDS)('e-mail "%s"', (kind) => {
       'klient.cele_jmeno', 'termin.skupina', 'termin.konec', 'termin.prichod', 'termin.predem', 'termin.delka', 'termin.kdy_titulek', 'termin.datum_kratke',
       'termin.puvodni_den', 'termin.puvodni_datum_kratke', 'termin.puvodni_zacatek',
       'termin.den_cislo', 'termin.mesic', 'termin.puvodni_den_cislo', 'termin.puvodni_mesic',
+      'termin.puvodni_nazev', 'termin.puvodni_skupina', 'termin.puvodni_delka',
     ]);
     const html = template(kind);
     const used = [...html.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]!);
@@ -63,13 +64,13 @@ describe.each(BOOKING_KINDS)('e-mail "%s"', (kind) => {
     expect(html).not.toContain('odkaz.odhlasit');
   });
 
-  it('never puts one optional part inside another (the server reads them in one pass)', () => {
+  it('closes every optional part, and never puts one inside another of the same key (the server could not tell them apart)', () => {
     for (const design of [freshBooking(kind), ...layoutsOf(kind)]) {
-      let open: string | null = null;
+      const open: string[] = [];
       for (const mark of template(kind, design).matchAll(/<!--(\/?)if:([\w.]+)-->/g)) {
-        if (mark[1] === '') { expect(open).toBeNull(); open = mark[2]!; } else { expect(mark[2]).toBe(open); open = null; }
+        if (mark[1] === '') { expect(open).not.toContain(mark[2]); open.push(mark[2]!); } else expect(open.pop()).toBe(mark[2]);
       }
-      expect(open).toBeNull();
+      expect(open).toEqual([]);
     }
   });
 
@@ -110,6 +111,37 @@ describe('parts that are not always sent', () => {
     expect(template('created')).not.toContain('{{termin.den_cislo}}');
   });
 
+  it('says only what changed about a booking: the time, the activity, or both', () => {
+    const [time, activity, both] = [0, 1, 2].map((which) => preview('moved', which)) as [string, string, string];
+    expect(time).toMatch(/Původní termín[\s\S]*Nový termín[\s\S]*Rezervovaná služba/);
+    expect(time).not.toMatch(/Původní služba|Termín zůstává|45 minut|&rarr;/);
+    expect(activity).toMatch(/Termín zůstává[\s\S]*Původní služba[\s\S]*Základní sportovní prohlídka[\s\S]*Nová služba[\s\S]*30 minut[\s\S]*&rarr; 60 minut/);
+    expect(activity).not.toMatch(/Původní termín|line-through">13<|Fyzioterapie|Rezervovaná služba/);
+    expect(both).toMatch(/line-through">13<[\s\S]*Vstupní konzultace[\s\S]*Fyzioterapie[\s\S]*Sportovní lékařské prohlídky/);
+    expect(both).not.toContain('Termín zůstává');
+    // What takes longer now is not among what stays the same.
+    expect(time).toContain('>Délka<');
+    expect(activity).not.toContain('>Délka<');
+  });
+
+  it('never mentions a price', () => {
+    for (const which of [0, 1, 2]) expect(preview('moved', which)).not.toMatch(/Kč|\bcena\b/i);
+  });
+
+  it('has a title and a subject for each kind of change, in the preview and saved', () => {
+    const subject = (which: number) => renderBooking({ kind: 'moved', design: freshBooking('moved'), mode: 'preview', data: bookingSample('moved', 'M', which, 10, clinic), clinic, origin: 'https://app.test', images }).subject;
+    expect([0, 1, 2].map(subject)).toEqual([
+      'Změna termínu • nově ve čtvrtek 14. ledna v 9:00', 'Změna rezervace • Komplexní sportovní prohlídka, 14. ledna v 9:00', 'Změna rezervace • Komplexní sportovní prohlídka, nově ve čtvrtek 14. ledna v 9:00',
+    ]);
+    const saved = savedSubject('moved', freshBooking('moved'));
+    for (const key of ['zmena.jen_termin', 'zmena.jen_cinnost', 'zmena.oboji']) {
+      expect(saved).toContain(`<!--if:${key}-->`);
+      expect(template('moved')).toContain(`<!--if:${key}-->`);
+    }
+    expect(saved.length).toBeLessThan(1000);
+    expect(savedSubject('created', freshBooking('created'))).not.toContain('<!--');
+  });
+
   it('shows the sample map in the preview without an address, and never sends one', () => {
     const none = { ...clinic, address: '' };
     const html = (mode: 'preview' | 'template') => renderBooking({
@@ -147,5 +179,8 @@ describe('saving', () => {
     const doc = bookingDocOf([]);
     motifOf(doc.moved).subject = '<p>&nbsp;</p>';
     expect(Object.keys(bookingProblems(doc))).toEqual(['template.moved']);
+    const other = bookingDocOf([]);
+    motifOf(other.moved).subjects!.b = ' ';
+    expect(Object.keys(bookingProblems(other))).toEqual(['template.moved']);
   });
 });

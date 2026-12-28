@@ -7,7 +7,7 @@ import { serializeKind } from '../validity/designer/designModel';
 import type { ClinicInfo } from '../validity/designer/clinicInfo';
 import { drawSettled, replaceDataUrls } from '../validity/designer/emailBuild';
 import type { BuildImages } from '../validity/designer/emailBuild';
-import { bookingSubject } from './bookingDesign';
+import { savedSubject } from './bookingDesign';
 import type { BookingDesign, BookingDoc } from './bookingDesign';
 import { BOOKING_CODE, BOOKING_KINDS } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
@@ -24,7 +24,7 @@ export interface BookingBuildContext {
 export async function buildBooking(kind: BookingKind, design: BookingDesign, { clinic, origin, images, upload }: BookingBuildContext): Promise<BookingEmailDraft> {
   const result = await drawSettled(() => renderBooking({ kind, design, mode: 'template', data: {}, clinic, origin, images }), images);
   const [html, designJson] = await replaceDataUrls([result.html, serializeKind(design)], upload);
-  return { code: BOOKING_CODE[kind], subject: bookingSubject(design), html: html ?? '', designJson: designJson ?? '' };
+  return { code: BOOKING_CODE[kind], subject: savedSubject(kind, design), html: html ?? '', designJson: designJson ?? '' };
 }
 
 export async function buildAllBooking(doc: BookingDoc, ctx: BookingBuildContext): Promise<BookingEmailDraft[]> {

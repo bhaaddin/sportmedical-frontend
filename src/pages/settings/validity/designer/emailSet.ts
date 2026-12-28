@@ -24,7 +24,7 @@ export interface EmailSet {
   layouts: Record<string, Record<number, LayoutDef>>;
   photos: ReadonlyArray<readonly [string, string]>;
   placeholders: ReadonlyArray<readonly [string, string]>;
-  /** Labels of texts and icons that are not in the common list: `section.field`, then `field`. */
+  /** Labels of texts and icons that are not in the common list: `kind:section.field`, then `section.field`, then `field`. */
   fieldLabel?: Record<string, string>;
   iconLabel?: Record<string, string>;
   /** Buttons set in a section's panel. */
@@ -39,10 +39,15 @@ export interface EmailSet {
   caseLabel: string;
   defaultCase: (kind: string) => number;
   /** The case in which a part that is not always sent can be seen. */
-  caseOf?: (section: string) => number | undefined;
+  caseOf?: (section: string, kind: string) => number | undefined;
+  /** The case in which one text of a section can be seen, when only some cases have it. */
+  caseOfField?: (section: string, field: string, kind: string) => number | undefined;
+  /** An e-mail with a subject for every situation: the key in `subjects` (`null` = the main one), its label and its case. */
+  subjects?: (kind: string) => ReadonlyArray<{ key: string | null; label: string; which: number }> | undefined;
   fresh: (kind: string, logo: string | null) => AnyDesign;
   draw: (kind: string, design: AnyDesign, preview: PreviewCase & { images: BuildImages; dark: boolean; outline: string }) => RenderResult;
   /** Builds the e-mail as it would be saved and sends it to the test address. */
+  /** The result shows the same case as the preview where the server can. */
   testSend: (kind: string, preview: PreviewCase & { images: BuildImages }) => Promise<{ sentTo: string }>;
   /** The look of one e-mail for all of them (only where they share their looks). */
   copyLook?: { label: string; done: string; run: (doc: AnyDoc, from: string) => AnyDoc };

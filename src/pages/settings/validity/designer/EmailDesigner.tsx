@@ -21,7 +21,7 @@ import type { ClinicField } from '../clinicGaps';
 import { createBrowserImages, readImageFile } from './browserImages';
 import { clinicInfoOf } from './clinicInfo';
 import type { ClinicExtra, Gender } from './clinicInfo';
-import { ColorField, Disclosure, Group, Hint, PlaceholderContext, RangeRow, RichField, Seg, Swatch } from './controls';
+import { ColorField, Disclosure, FieldLabel, Group, Hint, PlaceholderContext, RangeRow, RichField, Seg, Swatch } from './controls';
 import { ICON_STYLES, LOGO_H, motifOf } from './designModel';
 import type { IconStyle, MotifState } from './designModel';
 import type { AnyDesign, AnyDoc, EmailSet } from './emailSet';
@@ -194,7 +194,10 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
     </Group>
   );
 
-  const ctx: PanelCtx = { set, kind, kd, motif, edit, fontBase: result.fontBase, btnDef: result.btnDef, pickImage };
+  const showCase = (which: number | undefined) => {
+    if (which !== undefined && which !== now && options.some(([value]) => value === which)) setCases((c) => ({ ...c, [kind]: which }));
+  };
+  const ctx: PanelCtx = { set, kind, kd, motif, edit, fontBase: result.fontBase, btnDef: result.btnDef, pickImage, showField: (secKey, field) => showCase(set.caseOfField?.(secKey, field, kind)) };
 
   const test = useMutation({
     mutationFn: () => set.testSend(kind, { gender, which: now, info, images }),
@@ -206,7 +209,7 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
   const usesHours = motif.sections.footer !== undefined && motif.sections.footer.show !== false;
   /* The header writes the clinic's name itself when there is no logo, or when the name stands beside or below it. */
   const headerNames = motif.sections.header?.show !== false && (!kd.logo || (kd.logoName ?? 'hide') !== 'hide');
-  const missing = missingClinicFields(JSON.stringify(shownSections) + motif.subject + (usesHours ? '{{klinika.hodiny}}' : '') + (headerNames ? '{{klinika.nazev}}' : ''), clinic, info);
+  const missing = missingClinicFields(JSON.stringify(shownSections) + motif.subject + Object.values(motif.subjects ?? {}).join(' ') + (usesHours ? '{{klinika.hodiny}}' : '') + (headerNames ? '{{klinika.nazev}}' : ''), clinic, info);
   const fillClinic = () => { if (mayFill) setFilling(missing); };
 
   const sectionKeys = look.sections.filter((s) => set.ownerOf(s.key, kind) === s.key);
@@ -214,8 +217,7 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
   /** Opening a part that is not always sent shows the preview in which it is. */
   const openSection = (key: string) => {
     setOpen(key);
-    const which = set.caseOf?.(key);
-    if (which !== undefined && options.some(([value]) => value === which)) setCases((c) => ({ ...c, [kind]: which }));
+    showCase(set.caseOf?.(key, kind));
   };
 
   const controls = (
@@ -250,7 +252,17 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
 
       <Disclosure id="g-subject" open={open === 'g-subject'} onToggle={() => setOpen(open === 'g-subject' ? '' : 'g-subject')} head="Předmět a náhled v e-mailové schránce">
         <Group title="Předmět e-mailu">
-          <RichField key={`${kind}-${kd.design}-subject`} label="Předmět e-mailu" value={motif.subject} accent={motif.colors.accent} onChange={(v) => edit((_, m) => { m.subject = v; })} />
+          {(set.subjects?.(kind) ?? [{ key: null, label: 'Předmět e-mailu', which: undefined }]).map(({ key, label, which }) => (
+            <Box key={`${kind}-${kd.design}-subject-${key ?? ''}`} onFocusCapture={() => showCase(which)} sx={which === undefined ? undefined : { mb: 1 }}>
+              {which === undefined ? null : <FieldLabel>{label}</FieldLabel>}
+              <RichField
+                label={label}
+                value={key === null ? motif.subject : (motif.subjects?.[key] ?? '')}
+                accent={motif.colors.accent}
+                onChange={(v) => edit((_, m) => { if (key === null) m.subject = v; else m.subjects = { ...m.subjects, [key]: v }; })}
+              />
+            </Box>
+          ))}
           {set.subjectExtra?.(kind, kd, result.subject, (change) => edit((k) => change(k)))}
         </Group>
         <Group title="Text náhledu v schránce">

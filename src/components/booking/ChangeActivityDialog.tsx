@@ -6,6 +6,9 @@
  * "Ponechat čas" a start that is not free is refused with the server's own sentence, which is shown as it is. The price
  * and the document requirements are read from the new činnost by the server and by the detail's own queries after the
  * change - nothing is computed here.
+ *
+ * "Upozornit klienta na změnu" is on every time the dialog opens: the patient is e-mailed what changed unless the desk
+ * says no. When the patient was to be told and could not be, the dialog stays and says why.
  */
 import { useMemo, useState } from 'react';
 import {
@@ -18,6 +21,8 @@ import { clinicServicesApi } from '../../api/clinicServices';
 import type { Activity, Appointment } from '../../api/bookingContracts';
 import { serviceChoices } from '../../pages/billing/invoicePrefill';
 import { errorText } from './errorText';
+import { GRID_TEXT } from './grid/gridText';
+import { notToldText } from './grid/moveDrag';
 
 const czk = (value: number | null): string => (value === null ? 'bez ceny' : `${value.toLocaleString('cs-CZ')} Kč`);
 
@@ -40,6 +45,11 @@ export function ChangeActivityDialog({
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [activityId, setActivityId] = useState('');
   const [keepTime, setKeepTime] = useState(true);
+  const [notify, setNotify] = useState(true);
+  const [untold, setUntold] = useState<string | null>(null);
+  /* A time booked for nobody has nobody to tell. */
+  const hasPatient = appointment.patientId !== '' && appointment.patientId !== '00000000-0000-0000-0000-000000000000';
+  const tell = notify && hasPatient;
 
   /* Starts on the služba the booking is in; with one služba there is nothing to choose. */
   const effectiveService = serviceId ?? current?.clinicServiceId ?? services[0]?.id ?? '';
@@ -52,17 +62,33 @@ export function ChangeActivityDialog({
   const chosen = options.find((a) => a.id === activityId) ?? null;
 
   const change = useMutation({
-    mutationFn: () => appointmentsApi.changeActivity(calendarId, appointment.id, activityId, keepTime),
-    onSuccess: async () => {
-      /* The price and the paperwork of the new činnost: read again, not guessed. */
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['appointment'] }),
-        queryClient.invalidateQueries({ queryKey: ['appointment-history'] }),
-        queryClient.invalidateQueries({ queryKey: ['availability'] }),
-      ]);
-      onChanged();
+    mutationFn: () => appointmentsApi.changeActivity(calendarId, appointment.id, activityId, keepTime, tell),
+    onSuccess: (notice) => {
+      if (tell && notice?.patientNotified === false) setUntold(notToldText(notice.reason));
+      else done();
     },
   });
+
+  /* Closed at once: the appointment may stand in another calendar now, and waiting for the old one to answer 404 took seconds. */
+  const done = () => {
+    onChanged();
+    /* The price and the paperwork of the new činnost: read again, not guessed. */
+    for (const key of ['appointment', 'appointment-history', 'availability']) void queryClient.invalidateQueries({ queryKey: [key] });
+  };
+
+  if (untold !== null) {
+    return (
+      <Dialog open onClose={done} fullWidth maxWidth="xs">
+        <DialogTitle>Činnost změněna</DialogTitle>
+        <DialogContent>
+          <Alert severity="warning">{`Změna je uložená, ale ${untold}. Dejte mu prosím vědět jinak.`}</Alert>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="contained" autoFocus onClick={done} sx={{ minHeight: 44 }}>Rozumím</Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open onClose={change.isPending ? undefined : onClose} fullWidth maxWidth="xs">
@@ -107,6 +133,13 @@ export function ChangeActivityDialog({
             label="Ponechat čas začátku (jinak se vezme nejbližší volný)"
             sx={{ minHeight: 44 }}
           />
+          {hasPatient ? (
+            <FormControlLabel
+              control={<Checkbox checked={notify} onChange={(event) => setNotify(event.target.checked)} />}
+              label={GRID_TEXT.moveNotify}
+              sx={{ minHeight: 44 }}
+            />
+          ) : null}
           {change.error ? <Alert severity="error">{errorText(change.error, t)}</Alert> : null}
         </Stack>
       </DialogContent>

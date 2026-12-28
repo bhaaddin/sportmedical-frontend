@@ -81,6 +81,8 @@ export interface MotifState {
   colors: MotifColors;
   photo: string;
   subject: string;
+  /** Subjects of the situations that have one of their own (a changed booking); `subject` is the first of them. */
+  subjects?: Record<string, string>;
   preheader: string;
   iconStyle: IconStyle;
   iconColor: string | null;

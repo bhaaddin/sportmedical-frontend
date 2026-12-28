@@ -20,7 +20,7 @@ const activities = [
   activity('a3', 'InBody', 's2', null),
   activity('a4', 'Archivní', 's1', 100, { isActive: false }),
 ];
-const appointment = { id: 'p1', activityId: 'a1', activityName: 'Prohlídka' } as unknown as Appointment;
+const appointment = { id: 'p1', patientId: 'pat1', activityId: 'a1', activityName: 'Prohlídka' } as unknown as Appointment;
 
 beforeEach(() => {
   setViewport(VIEWPORTS.desktop);
@@ -31,8 +31,8 @@ beforeEach(() => {
   ]);
 });
 
-const mount = (onChanged = vi.fn()) => {
-  renderScreen(<ChangeActivityDialog calendarId="c1" appointment={appointment} activities={activities} onClose={vi.fn()} onChanged={onChanged} />);
+const mount = (onChanged = vi.fn(), over: Partial<Appointment> = {}) => {
+  renderScreen(<ChangeActivityDialog calendarId="c1" appointment={{ ...appointment, ...over }} activities={activities} onClose={vi.fn()} onChanged={onChanged} />);
   return onChanged;
 };
 
@@ -54,7 +54,7 @@ describe('Změnit činnost', () => {
     await user.click(screen.getByRole('option', { name: /Spiroergometrie/ }));
     expect(within(dialog).getByText(/1\s?500\s?Kč/)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Změnit činnost' }));
-    await waitFor(() => expect(changeActivity).toHaveBeenCalledWith('c1', 'p1', 'a2', true));
+    await waitFor(() => expect(changeActivity).toHaveBeenCalledWith('c1', 'p1', 'a2', true, true));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
@@ -66,11 +66,51 @@ describe('Změnit činnost', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('combobox', { name: /Nová činnost/ }));
     await user.click(screen.getByRole('option', { name: /Spiroergometrie/ }));
-    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('checkbox', { name: /Ponechat čas/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Změnit činnost' }));
     expect(await within(dialog).findByText('V tomto čase už je obsazeno.')).toBeTruthy();
-    expect(changeActivity).toHaveBeenCalledWith('c1', 'p1', 'a2', false);
+    expect(changeActivity).toHaveBeenCalledWith('c1', 'p1', 'a2', false, true);
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  const choose = async (user: ReturnType<typeof userEvent.setup>) => {
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('combobox', { name: /Nová činnost/ }));
+    await user.click(screen.getByRole('option', { name: /Spiroergometrie/ }));
+    return dialog;
+  };
+
+  it('tells the patient unless the desk says no', async () => {
+    changeActivity.mockResolvedValue({ patientNotified: false, reason: 'not_requested' });
+    const user = userEvent.setup();
+    const onChanged = mount();
+    const dialog = await choose(user);
+    const notify = within(dialog).getByRole('checkbox', { name: 'Upozornit klienta na změnu' });
+    expect(notify).toBeChecked();
+    await user.click(notify);
+    await user.click(within(dialog).getByRole('button', { name: 'Změnit činnost' }));
+    await waitFor(() => expect(changeActivity).toHaveBeenCalledWith('c1', 'p1', 'a2', true, false));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it('has nobody to tell about a time booked for nobody', async () => {
+    const user = userEvent.setup();
+    mount(vi.fn(), { patientId: '' });
+    const dialog = await choose(user);
+    expect(within(dialog).queryByRole('checkbox', { name: 'Upozornit klienta na změnu' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Změnit činnost' }));
+    await waitFor(() => expect(changeActivity).toHaveBeenCalledWith('c1', 'p1', 'a2', true, false));
+  });
+
+  it('says why a patient who was to be told was not', async () => {
+    changeActivity.mockResolvedValue({ patientNotified: false, reason: 'no_email' });
+    const user = userEvent.setup();
+    const onChanged = mount();
+    await user.click(within(await choose(user)).getByRole('button', { name: 'Změnit činnost' }));
+    expect(await screen.findByText(/Změna je uložená, ale pacient nebyl upozorněn \(pacient nemá e-mail\)/)).toBeTruthy();
+    expect(onChanged).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Rozumím' }));
+    expect(onChanged).toHaveBeenCalled();
   });
 
   it('lists another služba’s činnosti only after the služba is switched', async () => {

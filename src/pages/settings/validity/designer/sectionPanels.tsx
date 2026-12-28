@@ -24,6 +24,8 @@ export interface PanelCtx {
   edit: Edit;
   fontBase: Record<string, { head: number; body: number }>;
   btnDef: Record<string, ButtonDefaults>;
+  /** Shows the preview in which this text can be seen. */
+  showField: (secKey: string, field: string) => void;
   pickImage: (maxSide: number, type: 'image/jpeg' | 'image/png', onDone: (dataUrl: string) => void) => void;
 }
 
@@ -38,10 +40,10 @@ const SHADOW_HINT: Record<string, string> = {
 /** One text of a section as a rich field. */
 function TextField({ ctx, secKey, field }: { ctx: PanelCtx; secKey: string; field: string }) {
   const { set, kind, kd, motif, edit } = ctx;
-  const label = set.fieldLabel?.[`${secKey}.${field}`] ?? set.fieldLabel?.[field] ?? FIELD_LABEL[field] ?? field;
+  const label = set.fieldLabel?.[`${kind}:${secKey}.${field}`] ?? set.fieldLabel?.[`${secKey}.${field}`] ?? set.fieldLabel?.[field] ?? FIELD_LABEL[field] ?? field;
   const value = motif.sections[secKey]?.fields[field] ?? '';
   return (
-    <>
+    <Box onFocusCapture={() => ctx.showField(secKey, field)}>
       <FieldLabel>{label}</FieldLabel>
       <RichField
         key={`${kind}-${kd.design}-${secKey}-${field}`}
@@ -51,7 +53,7 @@ function TextField({ ctx, secKey, field }: { ctx: PanelCtx; secKey: string; fiel
         accent={motif.colors.accent}
         onChange={(html) => edit((_, m) => { const s = m.sections[secKey]; if (s) s.fields[field] = html; })}
       />
-    </>
+    </Box>
   );
 }
 

@@ -57,6 +57,8 @@ export interface RenderKit {
 export interface CustomEmail {
   motif: MotifDef;
   subject: string;
+  /** The title of the document, ready to be written, when the subject is not plain text (it has parts). */
+  title?: string;
   /** Everything above the contact, as table rows. */
   body: (kit: RenderKit) => string[];
   mobileCss: string;
@@ -111,7 +113,7 @@ export interface RenderResult {
   missing: number;
 }
 
-const esc = (v: string): string => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
+export const esc = (v: string): string => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
 const fillWith = (html: string, data: Record<string, string>): string =>
   String(html).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m: string, k: string) => (k in data ? esc(data[k] ?? '') : m));
 const dayWord = (n: number): string => (n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní');
@@ -676,7 +678,7 @@ export function renderEmail(input: RenderInput): RenderResult {
   const interactive = pick === undefined ? '' : `[data-sec]{cursor:pointer}[data-sec]:hover{outline:3px dashed ${pick};outline-offset:-3px}[data-sec].sel{outline:3px solid ${pick};outline-offset:-3px}`;
   const rows = preview ? redMissing(r.join('')) : r.join(''); // the marks are for the clinic's eyes, never in the saved e-mail
   const html = `<!doctype html><html lang="cs" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"${input.dark ? ' class="force-dark"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subjectPlain)}</title>
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${custom?.title ?? esc(subjectPlain)}</title>
 <!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><style>*{font-family:Arial,Helvetica,sans-serif!important}</style><![endif]-->
 <style>${fontCss(input.origin)}
 body{margin:0;padding:0;-webkit-text-size-adjust:100%}table{border-collapse:collapse}img{-ms-interpolation-mode:bicubic}a{text-decoration:none}

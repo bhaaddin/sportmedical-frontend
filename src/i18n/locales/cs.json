@@ -289,6 +289,9 @@
       "undone": "Vráceno zpět",
       "completed": "Dokončeno",
       "overridden": "Přetlačeno",
+      "activityChanged": "Změněna činnost",
+      "patientAttached": "Přiřazen pacient",
+      "priceChanged": "Změněna cena",
       "unknown": "Neznámá akce ({{code}})"
     },
     "day": {
