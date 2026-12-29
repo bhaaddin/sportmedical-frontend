@@ -20,7 +20,7 @@ function PhoneEntryRow({ entry, onOpenEntry, member = false }: { entry: PhoneEnt
     <li className={member ? 'is-member' : undefined}>
       <button
         type="button"
-        className={`phone-entry${folded ? ' is-group' : ''}`}
+        className={`phone-entry${folded ? ' is-group' : ''}${entry.cancelled ? ' is-cancelled' : ''}`}
         data-kind={entry.kind}
         data-event={entry.id}
         data-testid={folded ? 'phone-group' : `phone-entry-${entry.id}`}

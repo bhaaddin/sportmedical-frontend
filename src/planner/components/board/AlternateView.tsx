@@ -34,7 +34,7 @@ export function InquiryChip({ inquiry, onOpen }: { inquiry: InquiryRef; onOpen?:
 function DayRow({ row, onOpen, member = false }: { row: DayRowModel; onOpen: (row: DayRowModel) => void; member?: boolean }) {
   return (
     <div
-      className={`alt-row${row.kind === 'booking' ? ' is-booking' : ''}${member ? ' is-member' : ''}`}
+      className={`alt-row${row.kind === 'booking' ? ' is-booking' : ''}${member ? ' is-member' : ''}${row.cancelled ? ' is-cancelled' : ''}`}
       data-event={row.id}
       data-kind={row.kind}
       role="button"

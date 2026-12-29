@@ -859,3 +859,37 @@
 
 /* R13: a patient who was already booked inside a club's hold sits ON the hold - the club's words stay at its top, in view, not centred under that card */
 .sm-planner .board-window.is-club { justify-content: flex-start; padding-top: 6px; }
+
+/* ---- "Zrušené (n)": the cancelled bookings are off the calendar; this quiet button at the end of the strip brings them back ---- */
+.sm-planner .cancelled-toggle {
+  margin-left: auto;
+  min-height: 34px;
+  padding: 0 13px;
+  border-width: 1px;
+  border-style: dashed;
+  border-color: #306077;
+  border-radius: 99px;
+  background: transparent;
+  color: #a9c3d2;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sm-planner .cancelled-toggle:hover { color: #f2fbff; }
+.sm-planner .cancelled-toggle.is-on { border-style: solid; background: #0b3047; color: #f2fbff; }
+.sm-planner .cancelled-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sm-planner.is-compact .cancelled-toggle { min-height: 44px; }
+.sm-planner .alt-row.is-cancelled strong,
+.sm-planner .phone-entry.is-cancelled strong { text-decoration: line-through; opacity: 0.7; }
+
+/* desktop: the day list and the month take the board's place UNDER the strip - as an overlay they covered it, chips and all */
+.sm-planner[data-layout='desktop'] #dashboard.live-mode .planner:not(.is-changing):has(> .calendar-strip) > .alternate-view:not([hidden]) {
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.sm-planner[data-layout='desktop'] #dashboard.live-mode .planner:not(.is-changing):has(> .calendar-strip):has(> .alternate-view:not([hidden])) > .week-board { display: none; }

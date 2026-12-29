@@ -968,11 +968,58 @@ describe('moving a booking', () => {
   it('a cancelled booking cannot be picked up', async () => {
     appointments = [appt('b5', '2026-12-08T08:00:00Z', '2026-12-08T08:30:00Z', { status: 4 })];
     mount();
+    fireEvent.click(await screen.findByTestId('cancelled-toggle'));
     const card = await screen.findByTestId('board-booking-b5');
     expect(card).not.toHaveAttribute('data-draggable');
     grab(card);
     moveTo(3, 11 * 60);
     expect(screen.queryByTestId('move-ghost')).toBeNull();
+  });
+});
+
+describe('cancelled bookings', () => {
+  const live = appt('b1', '2026-12-08T08:00:00Z', '2026-12-08T08:30:00Z');
+  const gone = appt('b5', '2026-12-08T08:00:00Z', '2026-12-08T08:30:00Z', { status: 4 });
+  const noShow = appt('b6', '2026-12-10T08:00:00Z', '2026-12-10T08:30:00Z', { status: 5 });
+
+  it('are off the board and take no room; "Zrušené (n)" shows them and hides them again', async () => {
+    appointments = [live, gone, noShow];
+    mount();
+    const card = await screen.findByTestId('board-booking-b1');
+    const full = card.style.width;
+    expect(screen.queryByTestId('board-booking-b5')).toBeNull();
+    expect(screen.getByTestId('board-booking-b6')).toBeInTheDocument(); /* who did not come stays: the term was valid */
+    const toggle = screen.getByTestId('cancelled-toggle');
+    expect(toggle).toHaveTextContent('Zrušené (1)');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(await screen.findByTestId('board-booking-b5')).toHaveClass('is-cancelled');
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('board-booking-b5')).toBeNull();
+    expect(screen.getByTestId('board-booking-b1').style.width).toBe(full);
+  });
+
+  it('offer no button when nothing on screen was cancelled', async () => {
+    appointments = [live, noShow];
+    mount();
+    await screen.findByTestId('board-booking-b1');
+    expect(screen.queryByTestId('cancelled-toggle')).toBeNull();
+  });
+
+  it('are counted per day in the day list, and never in the month', async () => {
+    appointments = [live, gone];
+    mount({ initialDate: '2026-12-08' });
+    await screen.findByTestId('board-booking-b1');
+    act(() => actions!.setView('month'));
+    const tile = await screen.findByTestId('tile-activities-2026-12-08');
+    expect(tile.getAttribute('title')).not.toContain('×2');
+    expect(screen.queryByTestId('cancelled-toggle')).toBeNull();
+    act(() => actions!.setView('day'));
+    const list = screen.getByTestId('alternate-view');
+    await waitFor(() => expect(list.querySelectorAll('.alt-row.is-booking')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('cancelled-toggle'));
+    expect(list.querySelectorAll('.alt-row.is-booking')).toHaveLength(2);
+    expect(list.querySelectorAll('.alt-row.is-cancelled')).toHaveLength(1);
   });
 });
 

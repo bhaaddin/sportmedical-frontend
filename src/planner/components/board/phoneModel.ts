@@ -48,6 +48,8 @@ export interface PhoneEntry {
   acts: { id: string; name: string; colour: string }[];
   /** A činnost with several bookings / terms on the day, folded into this one entry (reviewer 2.2): the entries behind it. */
   members: PhoneEntry[] | null;
+  /** A cancelled booking, shown because the desk asked for them. */
+  cancelled?: boolean;
 }
 
 /** The day's rows and the day's windows, in one list ordered by when they start. */
@@ -66,6 +68,7 @@ export function phoneEntries(rows: readonly DayRowModel[], windows: readonly Boa
     window: null,
     acts: [],
     members: null,
+    ...(r.cancelled ? { cancelled: true } : {}),
   });
   /* A činnost with several bookings (or terms) is ONE entry that opens to the rows behind it. */
   const out: PhoneEntry[] = groupDayRows(rows).map((item) => {

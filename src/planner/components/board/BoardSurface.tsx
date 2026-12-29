@@ -18,7 +18,7 @@ import { Button, ClickAwayListener, Paper, Popover, Popper, useTheme } from '@mu
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { appointmentsApi } from '../../../api/appointments';
-import { isTerminalStatus, statusName, type DayAppointment, type TimeBlock } from '../../../api/bookingContracts';
+import { isTerminalStatus, statusName, statusTally, type DayAppointment, type TimeBlock } from '../../../api/bookingContracts';
 import { CALENDAR_DISPLAY_OFFLINE } from '../../../api/displaySettings';
 import { NewAppointmentDialog } from '../../../components/booking/NewAppointmentDialog';
 import type { PickInGridKept } from '../../../components/booking/NewAppointmentDialog';
@@ -131,6 +131,8 @@ const DaysBlockDialog = lazy(() => import('./month/DaysBlockDialog').then((m) =>
 const GapChoice = lazy(() => import('./GapChoice'));
 const WorkerBusyDialog = lazy(() => import('../../../components/booking/WorkerBusyNotice').then((m) => ({ default: m.WorkerBusyDialog })));
 
+const isCancelled = (a: DayAppointment): boolean => statusTally(a.status) === 'cancelled';
+
 const hatchOf = (hex: string, strong: number, weak: number) =>
   `repeating-linear-gradient(135deg, ${withAlpha(hex, strong)} 0px, ${withAlpha(hex, strong)} 7px, ${withAlpha(hex, weak)} 7px, ${withAlpha(hex, weak)} 14px)`;
 
@@ -192,6 +194,9 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   const nowMinute = config.nowMinute ?? pragueMinuteOfDay(now);
   /* Standard ordering (`order.club === false`) has no club deck under the board: the board takes its room. */
   const standardLayout = order?.club === false;
+  /* A cancelled booking is not on the calendar until the desk asks for it ("Zrušené (n)" in the strip); never counted. */
+  const [cancelledOn, setCancelledOn] = useState(false);
+  const showCancelled = cancelledOn && !changing;
   /* In the standard layout the hours widen to what lies outside the planning window that week (a booking at 01:00 is
      not dropped off the top); club planning keeps the planning window - its overlays are measured against it. */
   const outside = useMemo(() => {
@@ -199,6 +204,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
     const spans: { start: number; end: number }[] = [];
     const inWeek = (day: string) => day >= weekStart && day <= addDays(weekStart, 6);
     for (const a of calendar.appointments) {
+      if (!showCancelled && isCancelled(a)) continue;
       const day = pragueDateKey(a.startUtc);
       if (inWeek(day)) spans.push(spanOnDay(a.startUtc, a.endUtc, day));
     }
@@ -209,7 +215,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
       }
     }
     return spans;
-  }, [standardLayout, calendar, weekStart]);
+  }, [standardLayout, calendar, weekStart, showCancelled]);
   const drawnWindow = useMemo(() => widenWindow(ctx.window, outside), [ctx.window, outside]);
   /* The fluid stage: the 12 hours of the planning window are drawn in the height the board really has (measured, design
      px), so extra height gives taller rows and extra width wider day columns (`PlannerMetrics`). Until it is measured
@@ -378,6 +384,8 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   );
 
   /* ---- the model ---- */
+  const live = useMemo(() => move.appointments.filter((a) => !isCancelled(a)), [move.appointments]);
+  const drawn = showCancelled ? move.appointments : live;
   const model = useMemo(
     () =>
       buildBoardModel({
@@ -390,7 +398,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
         calendar: calendar
           ? {
               calendars: calendar.calendars,
-              appointments: move.appointments,
+              appointments: drawn,
               blocksByCalendar: calendar.drawBlocksByCalendar as Map<string, TimeBlock[]>,
               catalogue: calendar.catalogue,
               mayBook: calendar.mayBook,
@@ -403,7 +411,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
           : null,
         nowMinute,
       }),
-    [ctx, weekStart, filter, geometry, dayMarks, catalogue, calendar, move.appointments, config.excludeClubId, config.excludeClubBlockIds, nowMinute, split, calendarOpen],
+    [ctx, weekStart, filter, geometry, dayMarks, catalogue, calendar, drawn, config.excludeClubId, config.excludeClubBlockIds, nowMinute, split, calendarOpen],
   );
 
   /* ---- zoom: 1x = the 12 hours fill the body; above, the body scrolls and the time under the pointer stays put ---- */
@@ -1008,8 +1016,8 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
     [t],
   );
   const dayRows = useMemo(
-    () => dayListModel(ctx, selectedDate, filter, calendar ? move.appointments : [], statusWord, calendar !== null),
-    [ctx, selectedDate, filter, calendar, move.appointments, statusWord],
+    () => dayListModel(ctx, selectedDate, filter, calendar ? drawn : [], statusWord, calendar !== null),
+    [ctx, selectedDate, filter, calendar, drawn, statusWord],
   );
   /* Club orders that block no time yet (a request, an offer): their days are marked in the week, the list and the month. */
   const inquiries = useInquiries(config.inquiryOrderId ?? null, calendar !== null);
@@ -1027,8 +1035,8 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
     [calendar, view, calendarMonth, dayMarks, config.excludeClubBlockIds],
   );
   const monthTiles = useMemo(
-    () => monthTilesModel(ctx, calendarMonth, filter, calendar ? move.appointments : [], dayMarks, calendar !== null, { inquiries, blockedDays, calendarColumns: namedColumns, holidayColor: catalogue?.dayMarkColors.holiday, ...(monthClubLines ? { clubLines: monthClubLines } : {}), ...(monthClubItems ? { clubItems: monthClubItems } : {}) }),
-    [ctx, calendarMonth, filter, calendar, move.appointments, dayMarks, inquiries, blockedDays, monthClubLines, monthClubItems, namedColumns, catalogue],
+    () => monthTilesModel(ctx, calendarMonth, filter, calendar ? live : [], dayMarks, calendar !== null, { inquiries, blockedDays, calendarColumns: namedColumns, holidayColor: catalogue?.dayMarkColors.holiday, ...(monthClubLines ? { clubLines: monthClubLines } : {}), ...(monthClubItems ? { clubItems: monthClubItems } : {}) }),
+    [ctx, calendarMonth, filter, calendar, live, dayMarks, inquiries, blockedDays, monthClubLines, monthClubItems, namedColumns, catalogue],
   );
   const [inquiryPop, setInquiryPop] = useState<{ day: IsoDate; x: number; y: number } | null>(null);
 
@@ -1041,7 +1049,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   /* ---- the phone's list: the day as an agenda with the week's strip, the month as a list of days ---- */
   const phoneAgenda = useMemo(() => {
     if (!phone || view !== 'day') return null;
-    const bookings = calendar ? move.appointments : [];
+    const bookings = calendar ? live : [];
     return {
       entries: phoneEntries(dayRows.rows, model.windows, selectedDate),
       strip: weekStripModel({
@@ -1055,7 +1063,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
         holidayColor: catalogue?.dayMarkColors.holiday,
       }),
     };
-  }, [phone, view, calendar, move.appointments, dayRows, model.windows, selectedDate, head, ctx, dayMarks, filter, statusWord, inquiries, catalogue]);
+  }, [phone, view, calendar, live, dayRows, model.windows, selectedDate, head, ctx, dayMarks, filter, statusWord, inquiries, catalogue]);
   const phoneMonth = useMemo(() => {
     if (!phone || view !== 'month') return null;
     const lines = calendar
@@ -1063,6 +1071,16 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
       : new Map<IsoDate, string[]>();
     return phoneMonthRows(monthTiles.tiles, lines, ctx.today);
   }, [phone, view, calendar, calendarMonth, dayMarks, config.excludeClubBlockIds, monthTiles, ctx.today]);
+
+  /* The month draws counts only, so there is nothing to show there: the toggle belongs to the day and the week. */
+  const cancelledCount = useMemo(() => {
+    if (!calendar || view === 'month') return 0;
+    return move.appointments.filter((a) => {
+      if (!isCancelled(a)) return false;
+      const day = pragueDateKey(a.startUtc);
+      return view === 'day' ? day === selectedDate : head.days.some((d) => d.date === day);
+    }).length;
+  }, [calendar, view, move.appointments, selectedDate, head]);
 
   /* On a club's own screen "Klub" is the order switcher's "Nová objednávka klubu"; the toolbar keeps room for the heading. */
   const onClubScreen = useClubPlanner() !== null;
@@ -1125,7 +1143,9 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
             onClose={() => endChange(beforeChange.current?.changed === true)}
           />
         </Suspense>
-      ) : config.mode === 'standard' && config.realCalendar ? <CalendarStrip columns={columns} /> : null}
+      ) : config.mode === 'standard' && config.realCalendar ? (
+        <CalendarStrip columns={columns} cancelled={{ count: cancelledCount, on: cancelledOn, onToggle: () => setCancelledOn((v) => !v) }} />
+      ) : null}
       <div
         id="week-board"
         className="week-board"

@@ -728,6 +728,8 @@ export interface DayRowModel {
   categoryId: string | null;
   /** Slots the row adds to a summary: the people of a booking (heads), the capacity of a term. */
   slots: number;
+  /** A cancelled booking (on the list only when the desk asked for them): struck through, never summed with the live ones. */
+  cancelled?: boolean;
 }
 
 export interface DayListModel {
@@ -861,8 +863,9 @@ export function dayListModel(
       tail: statusWord(a),
       priceText: shownPrice(a, category?.priceCzk ?? null).text,
       colour: cleanHex(category?.color),
-      categoryId: a.activityId || null,
-      slots: a.headcount && a.headcount > 0 ? a.headcount : 1,
+      ...(statusTally(a.status) === 'cancelled'
+        ? { categoryId: null, slots: 0, cancelled: true }
+        : { categoryId: a.activityId || null, slots: a.headcount && a.headcount > 0 ? a.headcount : 1 }),
     });
   }
   rows.sort((a, b) => a.sortStart - b.sortStart || a.key.localeCompare(b.key));
