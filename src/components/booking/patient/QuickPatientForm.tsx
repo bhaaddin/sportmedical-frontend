@@ -1,3 +1,4 @@
+import { EmailTextField } from "../../ui/EmailTextField";
 import { useState } from "react";
 import { Box, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
@@ -29,6 +30,7 @@ export type { QuickPatientDraft };
 export function QuickPatientForm({
   value,
   onChange,
+  onEmailRefused,
   activities,
   otherActivities = [],
   disabled = false,
@@ -38,6 +40,8 @@ export function QuickPatientForm({
 }: {
   value: QuickPatientDraft;
   onChange: (next: QuickPatientDraft) => void;
+  /** Told while the server refuses the typed address, so the booking can wait for a good one. */
+  onEmailRefused?: (refused: boolean) => void;
   /** The činnosti to offer under "Prohlídka, na kterou volal" - the day's first. */
   activities: Activity[];
   /**
@@ -123,11 +127,24 @@ export function QuickPatientForm({
               helperText={errors.phone}
             />
           </Box>
-          {field("E-mail", "email", {
-            type: "email",
-            placeholder: "filip@email.cz",
-            autoComplete: "email",
-          })}
+          <Box sx={{ minWidth: 0 }}>
+            <SectionLabel component="label" sx={{ mb: 0.5 }}>
+              E-mail
+            </SectionLabel>
+            <EmailTextField
+              fullWidth
+              disabled={disabled}
+              placeholder="filip@email.cz"
+              autoComplete="email"
+              value={value.email}
+              onChange={(next) => set("email", next)}
+              onRefusedChange={onEmailRefused}
+              onBlur={() => touch("email")}
+              error={errors.email !== undefined}
+              helperText={errors.email}
+              slotProps={{ htmlInput: { "aria-label": "E-mail", style: { minHeight: 24 } } }}
+            />
+          </Box>
         </Box>
         <Box sx={{ minWidth: 0 }}>
           <SectionLabel component="label" sx={{ mb: 0.5 }}>

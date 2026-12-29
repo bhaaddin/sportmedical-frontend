@@ -1,7 +1,7 @@
 /* Adds the DOM matchers (toBeInTheDocument, toHaveTextContent, ...) to
    vitest's expect. Without this they exist but throw at the call site. */
 import '@testing-library/jest-dom/vitest';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { configure } from '@testing-library/react';
 
 /*
@@ -13,6 +13,17 @@ import { configure } from '@testing-library/react';
  * failing test's time; it never slows a green run.
  */
 configure({ asyncUtilTimeout: 10_000 });
+
+/*
+ * No test asks a server about an address or a number. The e-mail field asks on the way out, and
+ * with the dev server running on this computer that question reached the real API: a test then
+ * passed or failed by who happened to have it running. A test about the answer mocks this itself.
+ */
+vi.mock('../api/publicContactCheck', () => ({
+  checkPublicEmail: () => Promise.reject(new Error('no server in tests')),
+  checkPublicPhone: () => Promise.reject(new Error('no server in tests')),
+  publicPhoneRegions: () => Promise.reject(new Error('no server in tests')),
+}));
 
 /* The notification bells keep the last list for a few seconds; a test must never start from the previous test's. */
 afterEach(() => (globalThis as { __smResetPublicClinic?: () => void }).__smResetPublicClinic?.());

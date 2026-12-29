@@ -4,6 +4,7 @@
  * many people there are (the headcount decides the tier discount).
  */
 import { Box, TextField } from '@mui/material';
+import { EmailTextField } from '../ui/EmailTextField';
 import type { GroupDraft } from '../../pages/billing/invoiceDraft';
 import { groupErrors } from '../../pages/billing/invoiceDraft';
 
@@ -59,11 +60,10 @@ export default function GroupRecipientForm({
         onChange={set('contactPhone')}
         fullWidth
       />
-      <TextField
+      <EmailTextField
         label="E-mail"
-        type="email"
         value={group.contactEmail}
-        onChange={set('contactEmail')}
+        onChange={(contactEmail) => onGroupChange({ ...group, contactEmail })}
         error={shown('contactEmail') !== undefined}
         helperText={shown('contactEmail')}
         fullWidth

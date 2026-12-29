@@ -109,6 +109,10 @@ const MESSAGE_BY_CODE: Record<string, string> = {
 
   /* Contacts */
   'patients.contact_address.email.invalid': 'E-mail není ve správném tvaru.',
+  'patients.contact_address.email.domain.typo':
+    'V e-mailu je překlep. Zkontrolujte část za zavináčem.',
+  'patients.contact_address.email.domain.takes_no_mail':
+    'Na tento e-mail nejde nic doručit. Zkontrolujte část za zavináčem.',
   'patients.contact_address.email.local_part.too_long': 'E-mail je příliš dlouhý.',
   'patients.contact_address.phone.invalid': 'Telefonní číslo není ve správném tvaru.',
   'patients.contact_address.phone.region.required': 'Vyberte zemi telefonního čísla.',

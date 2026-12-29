@@ -1,3 +1,4 @@
+import { EmailTextField } from '../../../components/ui/EmailTextField';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Box, ButtonBase, IconButton, TextField, Typography } from '@mui/material';
@@ -217,8 +218,8 @@ export function ContactSection({
         />
         <FieldErrors messages={phoneE} />
       </Box>
-      <TextField
-        label="E-mail" required type="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })}
+      <EmailTextField
+        label="E-mail" required value={value.email} onChange={(email) => onChange({ email })}
         error={emailE !== undefined} autoComplete="email" fullWidth sx={field}
       />
       <FieldErrors messages={emailE} />

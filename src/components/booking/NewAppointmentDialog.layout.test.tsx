@@ -22,12 +22,14 @@ const listActivities = vi.fn();
 const preview = vi.fn();
 const getAvailability = vi.fn();
 const createQuick = vi.fn();
+const checkPublicEmail = vi.fn();
 const create = vi.fn();
 const listPatients = vi.fn();
 const getProfile = vi.fn();
 const getById = vi.fn();
 const getAllClubs = vi.fn();
 
+vi.mock('../../api/publicContactCheck', () => ({ checkPublicEmail: (value: string) => checkPublicEmail(value) }));
 vi.mock('../../api/calendars', () => ({ calendarsApi: { list: listCalendars } }));
 vi.mock('../../api/activities', () => ({ activitiesApi: { list: listActivities } }));
 vi.mock('../../api/workingHours', () => ({ workingHoursApi: { preview } }));
@@ -97,6 +99,7 @@ beforeEach(() => {
     { date: '2026-09-24', isOpen: true, closedBecause: null, offeredActivityIds: ['a1'] },
   ]);
   getAvailability.mockReset().mockResolvedValue([{ startUtc: '2026-09-24T07:00:00Z', endUtc: '2026-09-24T07:30:00Z' }]);
+  checkPublicEmail.mockReset().mockResolvedValue({ parses: true, canonical: '', displayValue: '', rejectionCode: null });
   createQuick.mockReset().mockResolvedValue({
     appointment: {
       id: 'q1',
@@ -175,6 +178,34 @@ describe('which container the booking flow lives in', () => {
 });
 
 describe('the quick registration, on every device', () => {
+  it('books nothing while the address reaches nobody, and books once it is corrected', async () => {
+    checkPublicEmail.mockImplementation((value: string) =>
+      Promise.resolve(
+        value === 'filip@example.cz'
+          ? {
+              parses: false, canonical: '', displayValue: '',
+              rejectionCode: 'patients.contact_address.email.domain.typo', suggestedValue: 'filip@gmail.com',
+            }
+          : { parses: true, canonical: value, displayValue: value, rejectionCode: null },
+      ),
+    );
+    viewportFor('desktop');
+    renderDialog();
+    await fillQuick();
+    await screen.findByText('Slot je volný. Nekoliduje s žádnou rezervací ani s obědem.');
+    await userEvent.tab();
+
+    const fix = await screen.findByRole('button', { name: 'Opravit na filip@gmail.com' });
+    expect(screen.getByRole('button', { name: 'Vytvořit rezervaci' })).toBeDisabled();
+
+    await userEvent.click(fix);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Vytvořit rezervaci' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Vytvořit rezervaci' }));
+    await waitFor(() =>
+      expect(createQuick).toHaveBeenCalledWith('c1', expect.objectContaining({ email: 'filip@gmail.com' })),
+    );
+  });
+
   it.each(['phone', 'tablet', 'desktop'] as ViewportName[])(
     'books with four facts at %s width and shows the deadline, the link and the copy button',
     async (name) => {

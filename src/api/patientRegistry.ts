@@ -186,6 +186,8 @@ export interface EmailInspection {
   displayValue: string;
   /** `patients.contact_address.…`, or `null` when it is fine. */
   rejectionCode: string | null;
+  /** The address with the domain that was most likely meant, when the refusal is a slip in one. */
+  suggestedValue?: string | null;
 }
 
 export interface InspectEmailRequest {

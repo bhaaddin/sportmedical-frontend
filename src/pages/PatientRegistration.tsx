@@ -36,6 +36,7 @@
  * se takto and Zbývá vyplnit. After a quick registration: Zaregistrováno (the
  * link) and Co dál (karta, objednat, další pacient).
  */
+import { EmailComplaint } from '../components/ui/EmailTextField';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -1142,7 +1143,17 @@ export default function PatientRegistration() {
                         void askAboutEmail(form.email);
                       }}
                       error={errors.email !== undefined || emailState === 'invalid'}
-                      helperText={errors.email ?? (emailSays !== '' ? emailSays : undefined)}
+                      helperText={
+                        emailAnswer !== null && emailSays !== '' ? (
+                          <EmailComplaint
+                            inspection={emailAnswer}
+                            onFix={(corrected) => {
+                              update('email', corrected);
+                              void askAboutEmail(corrected);
+                            }}
+                          />
+                        ) : errors.email
+                      }
                     />
                   )}
                 </FormField>

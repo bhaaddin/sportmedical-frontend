@@ -1,3 +1,4 @@
+import { EmailTextField } from "../ui/EmailTextField";
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -123,6 +124,7 @@ export function NewPartnerOrderDialog({
   const [partnerName, setPartnerName] = useState(initial?.partnerName ?? "");
   const [partnerType, setPartnerType] = useState(0);
   const [contactEmail, setContactEmail] = useState(initial?.contactEmail ?? "");
+  const [emailRefused, setEmailRefused] = useState(false);
   const [note, setNote] = useState(initial?.note ?? "");
   const [items, setItems] = useState<ItemDraft[]>([]);
   const [windows, setWindows] = useState<WindowDraft[]>(() =>
@@ -330,6 +332,7 @@ export function NewPartnerOrderDialog({
   const canSave =
     partnerName.trim().length > 0 &&
     !emailInvalid &&
+    !emailRefused &&
     !duplicateActivity &&
     items.every((i) => i.activityId !== "" && i.requestedCount > 0) &&
     windows.every((w) => w.date !== "" && w.startTime !== "" && w.endTime !== "" && !windowBackwards(w)) &&
@@ -371,12 +374,13 @@ export function NewPartnerOrderDialog({
                   </MenuItem>
                 ))}
               </TextField>
-              <TextField
+              <EmailTextField
                 fullWidth
                 size="small"
                 label={t("booking.partner.email")}
                 value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
+                onChange={setContactEmail}
+                onRefusedChange={setEmailRefused}
                 error={emailInvalid}
                 helperText={emailInvalid ? "Zadejte e-mail ve tvaru klub@priklad.cz, nebo pole nechte prázdné." : undefined}
                 slotProps={{ htmlInput: { maxLength: PARTNER_EMAIL_MAX } }}

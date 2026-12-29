@@ -4,6 +4,7 @@
  * clubs screen was built; moved out of the page so the page can stay a page.
  * Full screen on a phone, with the buttons at the bottom.
  */
+import { EmailTextField } from '../../components/ui/EmailTextField';
 import { useRef, useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, IconButton, Stack, TextField, Typography } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/Delete';
@@ -219,7 +220,7 @@ export function PayerDialog({
               <TextField fullWidth size={phone ? 'medium' : 'small'} label="Jméno" value={m.fullName} onChange={(e) => setManager(index, { fullName: e.target.value })} helperText={m.source === 'ares' ? 'z ARES' : undefined} />
               <TextField fullWidth size={phone ? 'medium' : 'small'} label="Funkce" value={m.role} onChange={(e) => setManager(index, { role: e.target.value })} />
               <TextField fullWidth size={phone ? 'medium' : 'small'} label="Telefon" value={m.phone ?? ''} onChange={(e) => setManager(index, { phone: e.target.value })} slotProps={{ htmlInput: { inputMode: 'tel' } }} />
-              <TextField fullWidth size={phone ? 'medium' : 'small'} label="E-mail" value={m.email ?? ''} onChange={(e) => setManager(index, { email: e.target.value })} slotProps={{ htmlInput: { inputMode: 'email' } }} />
+              <EmailTextField fullWidth size={phone ? 'medium' : 'small'} label="E-mail" value={m.email ?? ''} onChange={(email) => setManager(index, { email })} slotProps={{ htmlInput: { inputMode: 'email' } }} />
               {phone ? (
                 <Button variant="text" color="inherit" startIcon={<DeleteOutlineIcon />} onClick={() => removeManager(index)} sx={{ minHeight: 44, alignSelf: 'flex-start' }}>
                   Odebrat osobu
@@ -257,7 +258,17 @@ export function PayerDialog({
         <SectionLabel sx={{ mt: 2 }}>Kontakt</SectionLabel>
         <Grid container spacing={2} sx={{ mb: 2 }}>
           {field('contactPerson', 'Kontaktní osoba')}
-          {field('contactEmail', 'E-mail')}
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <EmailTextField
+              fullWidth
+              size={phone ? 'medium' : 'small'}
+              label="E-mail"
+              value={form.contactEmail}
+              onChange={(next) => set('contactEmail', next)}
+              error={errors.contactEmail !== undefined}
+              helperText={errors.contactEmail}
+            />
+          </Grid>
           {field('contactPhone', 'Telefon')}
         </Grid>
 

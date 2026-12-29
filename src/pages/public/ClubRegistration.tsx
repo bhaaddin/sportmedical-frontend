@@ -18,6 +18,7 @@
    bottom. iPad and desktop: the same panels in the artboard's 880 px column.
    ══════════════════════════════════════════════════════════════ */
 
+import { EmailTextField } from '../../components/ui/EmailTextField';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
@@ -216,6 +217,7 @@ export default function ClubRegistration() {
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [emailRefused, setEmailRefused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [complaint, setComplaint] = useState<string | null>(null);
   const [booked, setBooked] = useState<BookedInfo | null>(null);
@@ -289,7 +291,7 @@ export default function ClubRegistration() {
   const choosesTime = infoMode || slotsByDay.length > 0;
   const dobRequired = offer?.requireDateOfBirth === true;
   const emailLooksOk = /^\S+@\S+\.\S+$/.test(email.trim());
-  const emailOk = email.trim() === '' ? !infoMode : emailLooksOk;
+  const emailOk = email.trim() === '' ? !infoMode : emailLooksOk && !emailRefused;
   const parentOk = !infoMode || !minor || parentName.trim() !== '';
   const canSubmit =
     name.trim() !== '' && activityId !== '' && (!choosesTime || slotUtc !== null)
@@ -574,14 +576,14 @@ export default function ClubRegistration() {
               fullWidth
             />
           </Box>
-          <TextField
-            type="email"
+          <EmailTextField
             required={infoMode}
             label="E-mail"
             placeholder="jan@email.cz"
             autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={setEmail}
+            onRefusedChange={setEmailRefused}
             error={email.trim() !== '' && !emailLooksOk}
             helperText={email.trim() !== '' && !emailLooksOk ? 'E-mail nevypadá správně.' : infoMode ? txt['formulare.club-reg.email.hint'] : undefined}
             sx={{ flex: '1 1 100%' }}

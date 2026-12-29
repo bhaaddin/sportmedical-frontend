@@ -27,8 +27,8 @@ const publicClient = axios.create({
  * screen's did: `jan@localhost` is stored by the server and was refused by the
  * form, because the form insisted on a dot in the domain.
  *
- * It can say whether an address is WELL FORMED and nothing else. Whether the
- * clinic already knows it is not askable here, and should not be: that would
+ * It says whether the address is well formed and whether its domain takes mail
+ * at all (`gmail.om` does not), and nothing else. Whether the clinic already knows it is not askable here, and should not be: that would
  * turn a public box into a way of testing who is a patient.
  *
  * Rate limited to 60 a minute per address — a field somebody is typing in,

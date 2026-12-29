@@ -397,6 +397,7 @@ export function NewAppointmentDialog({
   const [quickBooked, setQuickBooked] = useState<QuickBookedView | null>(null);
   /* The server's refusal of the four facts, pinned to the box it named. */
   const [quickRefusal, setQuickRefusal] = useState<QuickRegisterError | null>(null);
+  const [emailRefused, setEmailRefused] = useState(false);
   /* R4: the last refusal was an override that the server would not take (a non-admin). */
   const [overrideForbidden, setOverrideForbidden] = useState(false);
 
@@ -1138,6 +1139,7 @@ export function NewAppointmentDialog({
   const quickReady =
     mode === "quick" &&
     isQuickDraftComplete(quick) &&
+    !emailRefused &&
     activity !== null &&
     startUtc !== null &&
     !booking &&
@@ -1709,6 +1711,7 @@ export function NewAppointmentDialog({
             onSiteConsents={onSiteConsents}
             onOnSiteConsentsChange={setOnSiteConsents}
             value={quick}
+            onEmailRefused={setEmailRefused}
             onChange={(next) => {
               setQuick(next);
               /* What was refused is no longer what is typed. */

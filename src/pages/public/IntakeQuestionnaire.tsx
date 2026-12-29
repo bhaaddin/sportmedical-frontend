@@ -34,6 +34,7 @@
    mirrors the backend domain rules 1:1.
    ══════════════════════════════════════════════════════════════ */
 
+import { EmailComplaint } from '../../components/ui/EmailTextField';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -1441,8 +1442,15 @@ export default function IntakeQuestionnaire() {
                   onBlur={() => { void askAboutEmail(form.email); }}
                   error={errors.email !== undefined || emailSays !== ''}
                   helperText={
-                    errors.email
-                    ?? (emailSays !== '' ? emailSays : 'Pošleme na něj potvrzení rezervace.')
+                    emailAnswer !== null && emailSays !== '' ? (
+                      <EmailComplaint
+                        inspection={emailAnswer}
+                        onFix={(corrected) => {
+                          set('email', corrected);
+                          void askAboutEmail(corrected);
+                        }}
+                      />
+                    ) : (errors.email ?? 'Pošleme na něj potvrzení rezervace.')
                   }
                 />
                 <TextField
