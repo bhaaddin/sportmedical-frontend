@@ -48,6 +48,16 @@ describe('Historie karty', () => {
     expect(screen.queryByRole('region', { name: 'Přístupy' })).toBeNull();
   });
 
+  it('says a corrected contact in words', async () => {
+    listByEntity.mockResolvedValue([entry({ action: 'patient.contacts_changed', oldValue: null, newValue: { emailChange: 'replaced', phoneChange: null }, notes: 'Překlep' })]);
+    renderPage();
+
+    const row = await screen.findByTestId('history-entry');
+    expect(row).toHaveTextContent('změna kontaktu');
+    expect(row).toHaveTextContent('E-mail: změněn');
+    expect(row).not.toHaveTextContent('Telefon');
+  });
+
   it('puts opening and exporting the file on its own shelf', async () => {
     listByEntity.mockResolvedValue([entry(), entry({ id: 'e2', action: 'PatientViewed', oldValue: null, newValue: null, notes: null })]);
     renderPage();

@@ -51,6 +51,7 @@ const EMAIL_INVALID = 'patients.contact_address.email.invalid';
 const DOMAIN_TYPO = 'patients.contact_address.email.domain.typo';
 const DOMAIN_TAKES_NO_MAIL = 'patients.contact_address.email.domain.takes_no_mail';
 const LOCAL_PART_TOO_LONG = 'patients.contact_address.email.local_part.too_long';
+const LOCAL_PART_IMPOSSIBLE = 'patients.contact_address.email.local_part.impossible';
 const DISPLAY_VALUE_TOO_LONG = 'patients.contact_address.display_value.too_long';
 
 /**
@@ -78,6 +79,8 @@ export function emailComplaint(inspection: EmailInspection | null): string {
     }
     case DOMAIN_TAKES_NO_MAIL:
       return 'Na tento e-mail nejde nic doručit. Zkontrolujte část za zavináčem.';
+    case LOCAL_PART_IMPOSSIBLE:
+      return 'Takový Gmail neexistuje. Před zavináčem smí mít jen písmena, číslice a tečky.';
     case LOCAL_PART_TOO_LONG:
       return 'Část před zavináčem je příliš dlouhá.';
     case DISPLAY_VALUE_TOO_LONG:

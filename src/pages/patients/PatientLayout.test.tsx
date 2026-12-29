@@ -337,6 +337,7 @@ describe('the way into the edit form', () => {
     renderLayout();
 
     expect(await screen.findByRole('link', { name: 'Upravit kartu' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upravit e-mail a telefon' })).toBeInTheDocument();
   });
 
   it('is not offered to somebody who may only look', async () => {
@@ -346,6 +347,7 @@ describe('the way into the edit form', () => {
 
     await screen.findByRole('button', { name: 'Objednat termín' });
     expect(screen.queryByRole('link', { name: 'Upravit kartu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Upravit e-mail a telefon' })).not.toBeInTheDocument();
   });
 });
 

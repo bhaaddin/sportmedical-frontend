@@ -33,6 +33,8 @@ type Props = Omit<TextFieldProps, 'value' | 'onChange' | 'type'> & {
   onChange: (next: string) => void;
   /** True while what is in the box is an address the server refuses. */
   onRefusedChange?: (refused: boolean) => void;
+  /** Ask about the address the box opens with: it is on file already and may be the wrong one. */
+  askOnOpen?: boolean;
 };
 
 /**
@@ -42,7 +44,7 @@ type Props = Omit<TextFieldProps, 'value' | 'onChange' | 'type'> & {
  * The rule is the server's alone, and the server refuses again on save; an unreachable server says
  * nothing here. The anonymous route is used everywhere, so one box serves staff and public forms.
  */
-export function EmailTextField({ value, onChange, onRefusedChange, onBlur, error, helperText, ...rest }: Props) {
+export function EmailTextField({ value, onChange, onRefusedChange, onBlur, error, helperText, askOnOpen = false, ...rest }: Props) {
   const [answer, setAnswer] = useState<{ asked: string; inspection: EmailInspection } | null>(null);
   const latest = useRef('');
 
@@ -56,6 +58,11 @@ export function EmailTextField({ value, onChange, onRefusedChange, onBlur, error
       /* The save goes to the same server and will say it there. */
     }
   };
+
+  const opening = useRef(askOnOpen ? value : '');
+  useEffect(() => {
+    if (opening.current !== '') void ask(opening.current);
+  }, []);
 
   /* A verdict counts only for the value it was given. */
   const inspection = answer !== null && answer.asked === value ? answer.inspection : null;

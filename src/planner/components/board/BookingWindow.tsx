@@ -4,7 +4,8 @@
  * payment, documents, history - is in "Celý detail".
  *
  * Which facts it shows is the owner's `hoverFields` setting, as on the card under the mouse; the time, the length, the
- * patient, the telephone and the e-mail are always there ("nevyplněno" when the register has none). Cancelling asks for its reason right here instead of sending the desk to another window.
+ * patient, the telephone and the e-mail are always there ("nevyplněno" when the register has none). Cancelling asks for its reason right here instead of sending the desk to another window,
+ * and a wrong e-mail or telephone is corrected right here too.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import { usePermission } from '../../../auth/usePermission';
 import { appointmentsApi } from '../../../api/appointments';
 import { isTerminalStatus, type Appointment } from '../../../api/bookingContracts';
 import { CancelQuestion } from '../../../components/booking/CancelQuestion';
+import { ContactEdit, EDIT_CONTACTS } from '../../../components/patients/ContactEdit';
 import { errorText } from '../../../components/booking/errorText';
 import { GRID_TEXT } from '../../../components/booking/grid/gridText';
 import { longDate } from '../../../components/booking/grid/periodTitle';
@@ -35,6 +37,7 @@ const CONTACTS = [
   { key: 'email', label: 'E-mail', val: null, note: null },
 ];
 const hrefOf = (key: string, val: string): string | null => (key === 'phone' ? `tel:${val.replace(/[^+\d]/g, '')}` : key === 'email' ? `mailto:${val}` : null);
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 const place = (key: string): number => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 
 export interface BookingWindowProps {
@@ -52,6 +55,7 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
   const { t } = useTranslation();
   const client = useQueryClient();
   const mayCancel = usePermission('bookings.cancel');
+  const mayEdit = usePermission('patients.edit');
   const { appointment, calendar } = card;
   const calendarId = appointment.calendarId;
   const { rows, loading, unread } = useAppointmentFacts(appointment, calendar?.name, fields.length > 0 ? [...new Set(['patientName', 'phone', 'email', 'status', ...fields])] : fields);
@@ -60,6 +64,7 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
   const openedAt = useRef(0);
   useLayoutEffect(() => { openedAt.current = Date.now(); }, []);
   const [asking, setAsking] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [reason, setReason] = useState('');
   const [tell, setTell] = useState(false);
   const cancel = useMutation({
@@ -84,6 +89,8 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
     ...(papers?.ready ? [{ key: 'papers', label: 'Podklady', val: of('paperwork'), note: null }] : []),
   ];
   const cancellable = mayCancel && calendarId !== null && !isTerminalStatus(appointment.status);
+  /* The contacts belong to the patient's card; a booking without one has nowhere to keep them. */
+  const editable = mayEdit && !loading && !unread && appointment.patientId !== '' && appointment.patientId !== NOBODY;
   const line = { borderColor: 'divider', px: { xs: 2, sm: 3.25 } } as const;
 
   return (
@@ -131,7 +138,12 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
           <Box sx={{ alignSelf: 'flex-start', flexShrink: 0, px: 1.5, py: 0.5, borderRadius: 99, border: '1px solid', borderColor: 'primary.main', color: 'primary.main', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{of('status')}</Box>
         </Stack>
 
-        <Box component="dl" sx={{ m: 0, mt: 3, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '18px 20px' }}>
+        {editing ? (
+          <Box sx={{ mt: 3 }}>
+            <ContactEdit patientId={appointment.patientId} email={of('email') ?? ''} phone={of('phone') ?? ''} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} />
+          </Box>
+        ) : null}
+        <Box component="dl" hidden={editing} sx={{ m: 0, mt: 3, display: editing ? 'none' : 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '18px 20px' }}>
           {facts.map((f) => (
             <Box key={f.key} sx={{ minWidth: 0 }}>
               <Typography component="dt" sx={{ fontSize: 14, color: 'text.secondary' }}>{f.label}</Typography>
@@ -143,8 +155,9 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
           ))}
           {loading ? <Skeleton variant="rounded" height={46} aria-label="Načítám údaje pacienta" /> : null}
         </Box>
+        {editable && !editing && !asking ? <Button size="small" onClick={() => setEditing(true)} sx={{ mt: 1, ml: -0.75, minHeight: 44 }}>{EDIT_CONTACTS}</Button> : null}
 
-        {papers && !papers.ready && !asking ? (
+        {papers && !papers.ready && !asking && !editing ? (
           <Stack direction="row" sx={{ mt: 3, px: 2, py: 1, gap: 1.5, alignItems: 'center', justifyContent: 'space-between', border: '1px solid', borderColor: TONE_CSS.beige.line, bgcolor: TONE_CSS.beige.bg, borderRadius: '11px' }}>
             <Typography sx={{ fontSize: 15, lineHeight: 1.45 }}>
               <Box component="b" sx={{ color: TONE_CSS.beige.fg }}>Chybí podklady:</Box> {(of('paperwork') ?? '').replace(/chybí /g, '').replaceAll(' · ', ', ')}
@@ -159,7 +172,7 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
         ) : null}
       </Box>
 
-      {asking ? null : (
+      {asking || editing ? null : (
         <Box sx={{ ...line, py: 2, display: 'flex', flexWrap: 'wrap', gap: 1.25, flexShrink: 0, borderTop: '1px solid', borderTopColor: 'divider', '& .MuiButton-root': { minHeight: 46, fontSize: 15.5, flex: { xs: '1 1 40%', sm: '0 0 auto' } } }}>
           {cancellable ? <Button variant="outlined" color="error" onClick={() => setAsking(true)} sx={{ bgcolor: TONE_CSS.red.bg, color: TONE_CSS.red.fg, borderColor: TONE_CSS.red.line }}>Zrušit rezervaci</Button> : null}
           <Button variant="outlined" onClick={onOpenDetail} sx={{ ml: { sm: 'auto' } }}>Celý detail</Button>

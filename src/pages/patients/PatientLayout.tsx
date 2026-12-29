@@ -43,6 +43,7 @@ import { fetchUpcomingWindow } from '../../components/patients/appointmentsSourc
 import { birthYear, initialsOf, questionnaireMissing, shortDayTime } from '../../components/patients/patientActivity';
 import { PageFrame, PinButton, TARGET_SX, rememberOpened, type EntityRef } from '../../ui/shelf';
 import { formatDateOnly } from '../../utils/time';
+import { ContactEditButton } from '../../components/patients/ContactEdit';
 import { contactOfKind, profileContacts } from './cardContacts';
 import {
   NOTHING_REQUIRED_TEXT, anyBlocks, expiringSoon, requirementLine, stillMissing,
@@ -176,6 +177,14 @@ export default function PatientLayout() {
   const reloadDocuments = useCallback(() => {
     if (id === undefined) return;
     documentsApi.getPatientDocuments(id).then((docs) => { setDocuments(docs); setDocumentsKnown(true); }).catch(() => {});
+  }, [id]);
+
+  const reloadContacts = useCallback(() => {
+    if (id === undefined) return;
+    patientsApi.getById(id).then(setPatient).catch(() => {});
+    Promise.resolve(patientsApi.getProfile(id))
+      .then((data: unknown) => { if (data && typeof data === 'object') setProfile(data as Record<string, unknown>); })
+      .catch(() => {});
   }, [id]);
 
   useEffect(() => {
@@ -331,6 +340,7 @@ export default function PatientLayout() {
             </Button>
           )}
           {id && <SendMessageButton target={{ kind: 'patient', id }} />}
+          {mayEdit && <ContactEditButton patientId={id} email={displayEmail} phone={storedPhone} onSaved={reloadContacts} />}
           {mayEdit && <PortalPasswordReset patientId={id} />}
           {id && <PatientDataExport patientId={id} />}
         </>

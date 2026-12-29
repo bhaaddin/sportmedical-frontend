@@ -57,7 +57,25 @@ function requireReason(reason: string): string {
   return trimmed;
 }
 
+/** What the desk changed. A key left out stays as it is on file; an empty text removes the contact. */
+export interface ContactChange {
+  email?: string;
+  /** With its dialling code: `+420773539001`. */
+  phone?: string;
+}
+
 export const patientIdentityApi = {
+  /** The e-mail and the telephone. The server judges a new address by the rules of registration. */
+  updateContacts: async (patientId: string, change: ContactChange, changeReason: string): Promise<IdentityWriteResult> => {
+    const reason = requireReason(changeReason);
+    const res = await client.put(`/api/v1/patients/${patientId}/contacts`, {
+      email: change.email ?? null,
+      phone: change.phone ?? null,
+      changeReason: reason,
+    });
+    return res.data as IdentityWriteResult;
+  },
+
   /** Birth number, insurance number and insurer - contract route 3. */
   updateAdministrativeProfile: async (
     patientId: string,

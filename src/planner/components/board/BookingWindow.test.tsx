@@ -3,10 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
 
-const { getById, get, cancel, may } = vi.hoisted(() => ({ getById: vi.fn(), get: vi.fn(), cancel: vi.fn(), may: { value: true } }));
+const { updateContacts, getById, get, cancel, may } = vi.hoisted(() => ({ updateContacts: vi.fn(), getById: vi.fn(), get: vi.fn(), cancel: vi.fn(), may: { value: true } }));
 vi.mock('../../../api/patients', () => ({ patientsApi: { getById } }));
 vi.mock('../../../api/activities', () => ({ activitiesApi: { list: vi.fn().mockResolvedValue({ activities: [] }) } }));
 vi.mock('../../../api/appointments', () => ({ appointmentsApi: { get, cancel } }));
+vi.mock('../../../api/patientIdentity', () => ({ patientIdentityApi: { updateContacts } }));
 vi.mock('../../../auth/usePermission', () => ({ usePermission: () => may.value }));
 const { default: BookingWindow } = await import('./BookingWindow');
 
@@ -101,6 +102,33 @@ describe('the window of a booking', () => {
   it('a cancelled booking, or a desk that may not cancel, is not offered it', () => {
     const box = mount({ status: 4 });
     expect(within(box).queryByRole('button', { name: 'Zrušit rezervaci' })).toBeNull();
+  });
+
+  it('a wrong e-mail is corrected right here, and the window then shows the new one', async () => {
+    updateContacts.mockResolvedValue({ changed: true });
+    const box = mount();
+    fireEvent.click(await within(box).findByRole('button', { name: 'Upravit e-mail a telefon' }));
+    expect(within(box).queryByRole('button', { name: 'Zrušit rezervaci' })).toBeNull();
+    fireEvent.change(within(box).getByRole('textbox', { name: 'E-mail' }), { target: { value: 'nova@example.test' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Překlep' }));
+    getById.mockResolvedValue({ firstName: 'Jan', lastName: 'Zkušební', phone: '+420 600 000 000', email: 'nova@example.test' });
+    fireEvent.click(within(box).getByRole('button', { name: 'Uložit změnu' }));
+    await waitFor(() => expect(fact(box, 'E-mail')).toHaveTextContent('nova@example.test'));
+    expect(updateContacts).toHaveBeenCalledWith('p1', { email: 'nova@example.test' }, 'Překlep');
+    expect(within(box).getByRole('button', { name: 'Zrušit rezervaci' })).toBeInTheDocument();
+  });
+
+  it('a booking without a patient on file has no contacts to correct', async () => {
+    const box = mount({ patientId: '', unregisteredPhone: '+420600000000' });
+    expect(fact(box, 'Telefon')).toHaveTextContent('+420600000000');
+    expect(within(box).queryByRole('button', { name: 'Upravit e-mail a telefon' })).toBeNull();
+  });
+
+  it('without the permission nothing is corrected', async () => {
+    may.value = false;
+    const box = mount();
+    await waitFor(() => expect(fact(box, 'E-mail')).toHaveTextContent('zkouska@example.invalid'));
+    expect(within(box).queryByRole('button', { name: 'Upravit e-mail a telefon' })).toBeNull();
   });
 
   it('without the permission there is no cancelling', () => {

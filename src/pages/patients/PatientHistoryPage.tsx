@@ -37,6 +37,14 @@ function show(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** The changes the desk makes to contacts, said in words; the address and the number themselves are never recorded. */
+const WORDS: Record<string, string> = {
+  'patient.contacts_changed': 'změna kontaktu',
+  emailChange: 'E-mail', phoneChange: 'Telefon',
+  added: 'doplněn', replaced: 'změněn', removed: 'odstraněn',
+};
+const isContact = (key: string): boolean => key === 'emailChange' || key === 'phoneChange';
+
 /** The fields that differ between before and after, for a compact "x: a → b". */
 function changes(entry: AuditEntry): { key: string; from: string; to: string }[] {
   const before = asRecord(entry.oldValue);
@@ -72,7 +80,7 @@ function EntryRow({ entry }: { entry: AuditEntry }) {
       testId="history-entry"
       title={(
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
-          <StatusChip tone={actionTone(entry.action)}>{entry.action}</StatusChip>
+          <StatusChip tone={actionTone(entry.action)}>{WORDS[entry.action] ?? entry.action}</StatusChip>
           <Box component="span">{entry.userEmail || 'Systém'}</Box>
         </Stack>
       )}
@@ -92,7 +100,7 @@ function EntryRow({ entry }: { entry: AuditEntry }) {
             <Stack spacing={0.25}>
               {diff.map((c) => (
                 <Typography key={c.key} variant="body2" sx={{ color: 'text.secondary', fontSize: 13, overflowWrap: 'anywhere' }}>
-                  <strong>{c.key}</strong>: {c.from} → {c.to}
+                  {isContact(c.key) ? <>{WORDS[c.key]}: {WORDS[c.to] ?? c.to}</> : <><strong>{c.key}</strong>: {c.from} → {c.to}</>}
                 </Typography>
               ))}
             </Stack>
