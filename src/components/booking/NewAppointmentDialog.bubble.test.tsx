@@ -117,6 +117,20 @@ describe.each([['desktop', VIEWPORTS.desktop, 900], ['tablet', VIEWPORTS.tablet,
       expect(onClose).toHaveBeenCalledTimes(2);
     });
 
+    it('a second Esc is the answer: the typed form is discarded, a held key or a second click outside does not do it', async () => {
+      const user = userEvent.setup();
+      const { onClose } = open({ anchor: ANCHOR });
+      await user.click(await screen.findByRole('radio', { name: 'Rychlá registrace' }));
+      await user.type(screen.getByLabelText('Jméno a příjmení'), 'Filip');
+      fireEvent.keyDown(dialog(), { key: 'Escape' });
+      expect(screen.getByRole('alertdialog')).toHaveTextContent('Ještě jednou Esc = zahodit');
+      fireEvent.keyDown(dialog(), { key: 'Escape', repeat: true });
+      await user.click(document.querySelector('.MuiBackdrop-root') as HTMLElement);
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.keyDown(dialog(), { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('a click on the scrim outside asks the same question when something was typed', async () => {
       const user = userEvent.setup();
       const { onClose } = open({ anchor: ANCHOR });

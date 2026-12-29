@@ -217,6 +217,39 @@ describe('Změnit rezervaci v kalendáři', () => {
     expect(appointmentsApi.changeActivity).not.toHaveBeenCalled();
   });
 
+  it('Esc leaves also while the booking is read and when it could not be', async () => {
+    vi.mocked(appointmentsApi.get).mockReturnValue(new Promise(() => undefined));
+    mount();
+    expect(await screen.findByText('Načítám rezervaci…')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('change-dock')).toBeNull();
+    expect(screen.getByTestId('board-notice')).toHaveTextContent('Rezervace zůstala beze změny');
+  });
+
+  it('Esc known only by its place on the keyboard (a remote desktop) leaves too', async () => {
+    mount();
+    await place(/^Pátek 11/);
+    fireEvent.keyDown(window, { key: 'Unidentified', code: 'Escape' });
+    expect(screen.queryByTestId('change-dock')).toBeNull();
+  });
+
+  it('Esc leaves whatever a browser extension keeps on the page or does with the key', async () => {
+    const foreign = document.createElement('div');
+    foreign.setAttribute('role', 'dialog');
+    document.body.append(foreign);
+    const swallow = (event: Event) => { event.preventDefault(); event.stopPropagation(); };
+    document.addEventListener('keydown', swallow, true);
+    try {
+      mount();
+      await place(/^Pátek 11/);
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.queryByTestId('change-dock')).toBeNull();
+    } finally {
+      document.removeEventListener('keydown', swallow, true);
+      foreign.remove();
+    }
+  });
+
   it('Esc in an open list closes the list, not the change', async () => {
     mount();
     await open('Činnost');

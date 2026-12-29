@@ -75,21 +75,45 @@ export interface ChangeModeProps {
   onLeave: () => void;
 }
 
+/** A remote desktop may hand the key over with its position only, without its name. */
+const isEscape = (event: KeyboardEvent): boolean => event.key === 'Escape' || event.code === 'Escape';
+
+/**
+ * A window of THIS app over the panel: its Esc is its own. Asked of our own layers only - a browser extension may keep a
+ * `role="dialog"` of its own on the page all day, and the panel then never closed (the owner's desk, 29. 12. 2026).
+ */
+const windowOver = (): boolean =>
+  document.querySelector('.MuiModal-root:not(.MuiModal-hidden)') !== null
+  || [...document.querySelectorAll('.sm-planner [role="dialog"]:not([inert])')].some((d) => typeof d.checkVisibility !== 'function' || d.checkVisibility());
+
 export default function ChangeMode(props: ChangeModeProps) {
   const { request, onLeave } = props;
   const { t } = useTranslation();
   const { stageEl } = useStage();
+  /* Esc leaves at once - also while the booking is still read or could not be. Not while a window is open over it or a write runs.
+     Heard first (capture) and whatever anybody else on the page did with the key: an extension must not be able to keep it. */
+  const held = useRef(false);
+  const leave = useRef(onLeave);
+  leave.current = onLeave;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isEscape(event) || held.current || windowOver()) return;
+      leave.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   const booking = useQuery({
     queryKey: ['appointment', request.calendarId, request.appointmentId],
     queryFn: () => appointmentsApi.get(request.calendarId, request.appointmentId),
   });
-  if (booking.data) return <ChangeBody {...props} booking={booking.data} reread={() => void booking.refetch()} />;
+  if (booking.data) return <ChangeBody {...props} booking={booking.data} held={held} reread={() => void booking.refetch()} />;
   return <DockWaiting stageEl={stageEl} text={booking.isError ? errorText(booking.error, t) : 'Načítám rezervaci…'} onLeave={onLeave} />;
 }
 
 function ChangeBody({
-  calendar, days, view, selectedDate, today, geometry, split, boardEl, dayEl, onGo, onChanged, onClose, onLeave, booking, reread,
-}: ChangeModeProps & { booking: Appointment; reread: () => void }) {
+  calendar, days, view, selectedDate, today, geometry, split, boardEl, dayEl, onGo, onChanged, onClose, onLeave, booking, reread, held,
+}: ChangeModeProps & { booking: Appointment; reread: () => void; held: { current: boolean } }) {
   const { t } = useTranslation();
   const { stageEl, layout } = useStage();
   const queryClient = useQueryClient();
@@ -207,20 +231,11 @@ function ChangeBody({
     setChosen(place);
   }, [clearError]);
 
-  /* Esc leaves at once, a chosen place or not. Not while a dialog or a write is open. */
-  const escape = useRef<() => void>(() => undefined);
-  escape.current = () => {
-    if (change.isPending || untold !== null) return;
-    onLeave();
-  };
+  const holds = change.isPending || untold !== null;
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="dialog"]:not([inert])')) return;
-      escape.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    held.current = holds;
+    return () => { held.current = false; };
+  }, [held, holds]);
 
   if (untold !== null) {
     return (

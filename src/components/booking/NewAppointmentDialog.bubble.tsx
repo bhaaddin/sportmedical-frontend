@@ -24,7 +24,7 @@ import {
  * The same header / scrolling body / pinned footer the `DrawerFrame` has, so
  * the dialog's content does not know which one it is in. Esc and a click
  * outside close it - unless something was typed (`dirty`): then one strip asks
- * "Zahodit rozpracovanou objednávku?" first. The scrim is invisible: the slot
+ * "Zahodit rozpracovanou objednávku?" first, and a second Esc says yes. The scrim is invisible: the slot
  * the caret points at stays visible underneath.
  *
  * The phone never gets a bubble; the dialog keeps the full-screen drawer there.
@@ -78,9 +78,11 @@ export function BubbleFrame({
     return () => observer.disconnect();
   }, [open, children]);
 
-  /* The bubble is asked to close by Esc or by a click outside; a typed form asks first. */
-  const requestClose = () => {
-    if (dirty) setConfirming(true);
+  /* The bubble is asked to close by Esc or by a click outside; a typed form asks first. The second Esc is the answer "yes" - a second click outside is not. */
+  const requestClose = (event?: object, reason?: "backdropClick" | "escapeKeyDown") => {
+    /* one long press is one Esc: it must not ask and answer itself */
+    if (reason === "escapeKeyDown" && event && "repeat" in event && event.repeat) return;
+    if (dirty && !(confirming && reason === "escapeKeyDown")) setConfirming(true);
     else onClose();
   };
 
@@ -179,7 +181,7 @@ export function BubbleFrame({
               </Typography>
             ) : null}
           </Box>
-          <IconButton aria-label="Zavřít" onClick={requestClose} sx={{ width: 44, height: 44 }}>
+          <IconButton aria-label="Zavřít" onClick={() => requestClose()} sx={{ width: 44, height: 44 }}>
             <Close fontSize="small" />
           </IconButton>
         </Stack>
@@ -202,6 +204,7 @@ export function BubbleFrame({
             }
           >
             Zahodit rozpracovanou objednávku?
+            <Typography component="span" sx={{ display: "block", fontSize: 12.5 }}>Ještě jednou Esc = zahodit</Typography>
           </Alert>
         ) : null}
 
