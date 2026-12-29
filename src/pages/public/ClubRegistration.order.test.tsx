@@ -281,6 +281,7 @@ describe('legacy block token', () => {
     expect(screen.queryByRole('heading', { name: 'Než se zaregistrujete' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Hráč je mladší 18 let' })).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení sportovce/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     await userEvent.click(confirmBtn());
 
     await waitFor(() => expect(claimClubSlot).toHaveBeenCalledTimes(1));

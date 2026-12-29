@@ -179,7 +179,7 @@ describe('the drawer\'s words (board 2026-10-03)', () => {
     expect(quickDraftProblems({ name: 'Filip', phone: '', email: '', activityId: '' })).toEqual({
       name: 'Zadejte jméno i příjmení.',
     });
-    expect(quickDraftProblems({ name: '', phone: '', email: 'x@', activityId: '' }).email).toBe('E-mail nevypadá správně.');
+    expect(quickDraftProblems({ name: '', phone: '', email: 'x@', activityId: '' }).email).toBe('Zadaný e-mail není ve správném formátu.');
     expect(quickDraftProblems({ name: 'Filip Fehér', phone: '', email: 'f@x.cz', activityId: '' })).toEqual({});
   });
 

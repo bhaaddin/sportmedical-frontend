@@ -47,12 +47,27 @@ export function emailDisplayState(
  * that never matches, and a real complaint would have surfaced as the
  * catch-all below — right-looking and wrong.
  */
-const EMAIL_INVALID = 'patients.contact_address.email.invalid';
 const DOMAIN_TYPO = 'patients.contact_address.email.domain.typo';
-const DOMAIN_TAKES_NO_MAIL = 'patients.contact_address.email.domain.takes_no_mail';
-const LOCAL_PART_TOO_LONG = 'patients.contact_address.email.local_part.too_long';
-const LOCAL_PART_IMPOSSIBLE = 'patients.contact_address.email.local_part.impossible';
-const DISPLAY_VALUE_TOO_LONG = 'patients.contact_address.display_value.too_long';
+
+/** One wording for every form; the registration's error table takes its e-mail lines from here. */
+export const EMAIL_SENTENCES: Record<string, string> = {
+  'patients.contact_address.email.invalid': 'Zadaný e-mail není ve správném formátu.',
+  [DOMAIN_TYPO]: 'Zadaný e-mail není ve správném formátu. Zkontrolujte prosím část za zavináčem.',
+  'patients.contact_address.email.domain.takes_no_mail':
+    'Na zadaný e-mail nelze doručit zprávy. Zkontrolujte prosím část za zavináčem.',
+  'patients.contact_address.email.local_part.impossible':
+    'Zadaný e-mail není ve správném formátu. Gmail má před zavináčem 6 až 30 znaků, a to jen písmena, číslice a tečky.',
+  'patients.contact_address.email.placeholder':
+    'Zadejte prosím skutečný e-mail, na který lze posílat zprávy.',
+  'patients.contact_address.email.local_part.too_long': 'Část před zavináčem je příliš dlouhá.',
+};
+
+/** Codes a telephone number can cause as well; only next to an e-mail box do they speak of an e-mail. */
+const SHARED_CODES: Record<string, string> = {
+  'patients.contact_address.display_value.invalid_characters':
+    'Zadaný e-mail obsahuje skrytý znak. Napište ho prosím znovu.',
+  'patients.contact_address.display_value.too_long': 'E-mailová adresa je příliš dlouhá.',
+};
 
 /**
  * What to put under the field.
@@ -68,26 +83,12 @@ const DISPLAY_VALUE_TOO_LONG = 'patients.contact_address.display_value.too_long'
 export function emailComplaint(inspection: EmailInspection | null): string {
   if (inspection === null || inspection.parses) return '';
 
-  switch (inspection.rejectionCode) {
-    case EMAIL_INVALID:
-      return 'Zadaný e-mail není ve správném formátu.';
-    case DOMAIN_TYPO: {
-      const meant = inspection.suggestedValue?.split('@').at(-1) ?? '';
-      return meant === ''
-        ? 'Zadaný e-mail není ve správném formátu. Zkontrolujte prosím část za zavináčem.'
-        : `Zadaný e-mail není ve správném formátu. Za zavináčem má být ${meant}.`;
-    }
-    case DOMAIN_TAKES_NO_MAIL:
-      return 'Na zadaný e-mail nelze doručit zprávy. Zkontrolujte prosím část za zavináčem.';
-    case LOCAL_PART_IMPOSSIBLE:
-      return 'Zadaný e-mail není ve správném formátu. Gmail povoluje před zavináčem jen písmena, číslice a tečky.';
-    case LOCAL_PART_TOO_LONG:
-      return 'Část před zavináčem je příliš dlouhá.';
-    case DISPLAY_VALUE_TOO_LONG:
-      return 'E-mailová adresa je příliš dlouhá.';
-    default:
-      return 'E-mail se nepodařilo ověřit. Zkuste to znovu, nebo ho zadejte jinak.';
-  }
+  const code = inspection.rejectionCode ?? '';
+  const meant = code === DOMAIN_TYPO ? inspection.suggestedValue?.split('@').at(-1) ?? '' : '';
+  if (meant !== '') return `Zadaný e-mail není ve správném formátu. Za zavináčem má být ${meant}.`;
+
+  return EMAIL_SENTENCES[code] ?? SHARED_CODES[code]
+    ?? 'E-mail se nepodařilo ověřit. Zkuste to znovu, nebo ho zadejte jinak.';
 }
 
 /**

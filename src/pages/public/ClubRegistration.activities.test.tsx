@@ -82,6 +82,7 @@ describe.each(Object.entries(VIEWPORTS))('two činnosti at %s (%ipx)', (_n, widt
     await userEvent.click((await screen.findAllByTestId('club-activity-card'))[0]);
     expect(screen.getAllByTestId('club-activity-card')[0]).toHaveAttribute('aria-pressed', 'true');
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
     await waitFor(() => expect(claimClubSlot).toHaveBeenCalledTimes(1));
     expect(claimClubSlot).toHaveBeenCalledWith('tok-1', expect.objectContaining({ activityId: 'a-1', name: 'Jan Novák' }));
@@ -93,6 +94,7 @@ describe.each(Object.entries(VIEWPORTS))('two činnosti at %s (%ipx)', (_n, widt
     renderClub();
     await userEvent.click((await screen.findAllByTestId('club-activity-card'))[0]);
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
 
     expect(await screen.findByText('Na tuto činnost už nejsou volná místa.')).toBeInTheDocument();
@@ -107,6 +109,7 @@ describe.each(Object.entries(VIEWPORTS))('two činnosti at %s (%ipx)', (_n, widt
     renderClub();
     await userEvent.click((await screen.findAllByTestId('club-activity-card'))[0]);
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
     expect(await screen.findByText('Tento čas už si vzal někdo jiný.')).toBeInTheDocument();
     expect(screen.getAllByTestId('club-activity-card')[0]).toBeEnabled();
@@ -120,6 +123,7 @@ describe('one činnost', () => {
     expect(await screen.findByRole('heading', { name: '1 · Vyberte si termín' })).toBeInTheDocument();
     expect(screen.queryByTestId('club-activity-card')).toBeNull();
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
     await waitFor(() => expect(claimClubSlot).toHaveBeenCalledWith('tok-1', expect.objectContaining({ activityId: 'a-1' })));
   });

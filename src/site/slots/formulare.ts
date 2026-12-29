@@ -313,7 +313,7 @@ export const formulareSlots: SlotDef[] = [
   textSlot('formulare.club-reg.parent.hint', 'Klubová registrace — Registrace — nápověda ke jménu rodiče', CLUBREG,
     'U nezletilého hráče uveďte jméno rodiče nebo zákonného zástupce.'),
   textSlot('formulare.club-reg.email.hint', 'Klubová registrace — Registrace — nápověda k e-mailu', CLUBREG,
-    'Pošleme na něj potvrzení termínu.'),
+    'Ordinace vás na něm může kontaktovat ohledně termínu.'),
   textSlot('formulare.club-reg.slots.title', 'Klubová registrace — Výběr termínu — nadpis', CLUBREG,
     'Vyberte si termín'),
   textSlot('formulare.club-reg.slots.nearest', 'Klubová registrace — Výběr termínu — štítek nejbližšího volného', CLUBREG,

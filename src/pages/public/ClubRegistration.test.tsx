@@ -125,7 +125,7 @@ describe('choosing a time and registering', () => {
     expect(screen.getByText('Úterý 27. října v 09:15')).toBeInTheDocument();
 
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
-    await userEvent.type(screen.getByRole('textbox', { name: 'E-mail' }), 'jan@email.cz');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
 
     await waitFor(() => expect(claimClubSlot).toHaveBeenCalledTimes(1));
@@ -135,12 +135,23 @@ describe('choosing a time and registering', () => {
     expect(await screen.findByText('Máte rezervováno')).toBeInTheDocument();
   });
 
+  it('nobody registers without an e-mail', async () => {
+    renderClub();
+
+    await userEvent.click(await screen.findByRole('button', { name: /09:15/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+
+    expect(screen.getByRole('textbox', { name: /E-mail/ })).toBeRequired();
+    expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeDisabled();
+  });
+
   it('the server\'s own refusal is shown and the form stays', async () => {
     claimClubSlot.mockRejectedValue(new Error('Tento čas už si vzal někdo jiný.'));
     renderClub();
 
     await userEvent.click(await screen.findByRole('button', { name: /09:15/ }));
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
 
     expect(await screen.findByText('Tento čas už si vzal někdo jiný.')).toBeInTheDocument();
@@ -161,6 +172,7 @@ describe('the date of birth', () => {
 
     expect(await screen.findByLabelText(/Datum narození/)).toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
     expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeDisabled();
   });
 });

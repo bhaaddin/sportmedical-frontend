@@ -240,7 +240,7 @@ export function quickDraftProblems(
     out.name = 'Zadejte jméno i příjmení.';
   }
   if (draft.email.trim() !== '' && !EMAIL_SHAPE.test(draft.email.trim())) {
-    out.email = 'E-mail nevypadá správně.';
+    out.email = 'Zadaný e-mail není ve správném formátu.';
   }
   return out;
 }

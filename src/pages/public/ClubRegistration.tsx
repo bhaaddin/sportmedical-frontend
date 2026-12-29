@@ -290,8 +290,7 @@ export default function ClubRegistration() {
 
   const choosesTime = infoMode || slotsByDay.length > 0;
   const dobRequired = offer?.requireDateOfBirth === true;
-  const emailLooksOk = /^\S+@\S+\.\S+$/.test(email.trim());
-  const emailOk = email.trim() === '' ? !infoMode : emailLooksOk && !emailRefused;
+  const emailOk = email.trim() !== '' && !emailRefused;
   const parentOk = !infoMode || !minor || parentName.trim() !== '';
   const canSubmit =
     name.trim() !== '' && activityId !== '' && (!choosesTime || slotUtc !== null)
@@ -306,7 +305,7 @@ export default function ClubRegistration() {
         activityId,
         name: name.trim(),
         phone: phone.trim() === '' ? undefined : phone.trim(),
-        email: email.trim() === '' ? undefined : email.trim(),
+        email: email.trim(),
         dateOfBirth: dobRequired && dateOfBirth !== '' ? dateOfBirth : undefined,
         note: infoMode && note.trim() !== '' ? note.trim() : undefined,
         parentName: infoMode && minor && parentName.trim() !== '' ? parentName.trim() : undefined,
@@ -577,15 +576,14 @@ export default function ClubRegistration() {
             />
           </Box>
           <EmailTextField
-            required={infoMode}
+            required
             label="E-mail"
             placeholder="jan@email.cz"
             autoComplete="email"
             value={email}
             onChange={setEmail}
             onRefusedChange={setEmailRefused}
-            error={email.trim() !== '' && !emailLooksOk}
-            helperText={email.trim() !== '' && !emailLooksOk ? 'E-mail nevypadá správně.' : infoMode ? txt['formulare.club-reg.email.hint'] : undefined}
+            helperText={infoMode ? txt['formulare.club-reg.email.hint'] : undefined}
             sx={{ flex: '1 1 100%' }}
           />
           {infoMode && (

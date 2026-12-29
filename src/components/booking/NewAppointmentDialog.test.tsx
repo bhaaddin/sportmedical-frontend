@@ -578,7 +578,7 @@ describe('rychlá registrace — čtyři údaje', () => {
     expect(screen.getByText('Zadejte jméno i příjmení.')).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('E-mail'));
     await userEvent.tab();
-    expect(screen.getByText('E-mail nevypadá správně.')).toBeInTheDocument();
+    expect(screen.getByText('Zadaný e-mail není ve správném formátu.')).toBeInTheDocument();
   });
 
   it('shows the server refusal at the box it names, keeping the form as typed', async () => {

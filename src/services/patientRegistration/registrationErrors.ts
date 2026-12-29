@@ -12,6 +12,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { PatientRegistryError } from '../../api/patientRegistry';
+import { EMAIL_SENTENCES } from './emailInspection';
 import type { RegistrationFormState } from './validation';
 
 type FormField = keyof RegistrationFormState;
@@ -108,14 +109,7 @@ const MESSAGE_BY_CODE: Record<string, string> = {
     'Neplatné číslo dokladu.',
 
   /* Contacts */
-  'patients.contact_address.email.invalid': 'Zadaný e-mail není ve správném formátu.',
-  'patients.contact_address.email.domain.typo':
-    'Zadaný e-mail není ve správném formátu. Zkontrolujte prosím část za zavináčem.',
-  'patients.contact_address.email.domain.takes_no_mail':
-    'Na zadaný e-mail nelze doručit zprávy. Zkontrolujte prosím část za zavináčem.',
-  'patients.contact_address.email.local_part.impossible':
-    'Zadaný e-mail není ve správném formátu. Gmail povoluje před zavináčem jen písmena, číslice a tečky.',
-  'patients.contact_address.email.local_part.too_long': 'E-mail je příliš dlouhý.',
+  ...EMAIL_SENTENCES,
   'patients.contact_address.phone.invalid': 'Telefonní číslo není ve správném tvaru.',
   'patients.contact_address.phone.region.required': 'Vyberte zemi telefonního čísla.',
   'patients.contact_address.region_code.invalid': 'Neplatný kód země telefonního čísla.',
