@@ -49,7 +49,7 @@ describe('Historie karty', () => {
   });
 
   it('says a corrected contact in words', async () => {
-    listByEntity.mockResolvedValue([entry({ action: 'patient.contacts_changed', oldValue: null, newValue: { emailChange: 'replaced', phoneChange: null }, notes: 'Překlep' })]);
+    listByEntity.mockResolvedValue([entry({ action: 'patient.contacts_changed', oldValue: null, newValue: JSON.stringify({ changedEmail: 'replaced', changedPhone: null }), notes: 'Překlep' })]);
     renderPage();
 
     const row = await screen.findByTestId('history-entry');

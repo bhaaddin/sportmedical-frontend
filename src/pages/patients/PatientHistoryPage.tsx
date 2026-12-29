@@ -20,11 +20,13 @@ import type { AuditEntry } from '../../api/audit';
 import { StatusChip } from '../../components/ui';
 import { Shelf } from '../../ui/shelf';
 import { usePermission } from '../../auth/usePermission';
+import { readState } from '../auditLogModel';
 import { ShelfRow } from './ShelfRow';
 import type { ChipTone } from '../../components/ui';
 
-/** A recorded value is either a field map or a plain string; normalise to a map. */
-function asRecord(value: unknown): Record<string, unknown> | null {
+/** A recorded value is a field map, sent by the server as its JSON text, or a plain string; normalise to a map. */
+function asRecord(recorded: unknown): Record<string, unknown> | null {
+  const value = readState(recorded);
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
@@ -40,10 +42,10 @@ function show(value: unknown): string {
 /** The changes the desk makes to contacts, said in words; the address and the number themselves are never recorded. */
 const WORDS: Record<string, string> = {
   'patient.contacts_changed': 'změna kontaktu',
-  emailChange: 'E-mail', phoneChange: 'Telefon',
+  changedEmail: 'E-mail', changedPhone: 'Telefon',
   added: 'doplněn', replaced: 'změněn', removed: 'odstraněn',
 };
-const isContact = (key: string): boolean => key === 'emailChange' || key === 'phoneChange';
+const isContact = (key: string): boolean => key === 'changedEmail' || key === 'changedPhone';
 
 /** The fields that differ between before and after, for a compact "x: a → b". */
 function changes(entry: AuditEntry): { key: string; from: string; to: string }[] {
