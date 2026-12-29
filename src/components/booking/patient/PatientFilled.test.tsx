@@ -50,7 +50,7 @@ describe('the e-mail of the picked patient', () => {
 
   it('a wrong one stops the booking until it is corrected here', async () => {
     const { onEmailReady } = show();
-    expect(await screen.findByText(/E-mail pacienta je špatně/)).toBeInTheDocument();
+    expect(await screen.findByText(/opravte e-mail pacienta/)).toBeInTheDocument();
     expect(onEmailReady).toHaveBeenLastCalledWith(false);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Opravit na jan@gmail.com' }));
@@ -65,7 +65,7 @@ describe('the e-mail of the picked patient', () => {
   it('a missing one stops the booking until it is filled in here', async () => {
     getProfile.mockResolvedValue({ phone: '+420777123456', email: null });
     const { onEmailReady } = show();
-    expect(await screen.findByText(/Pacient nemá e-mail/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pacient nemá zadaný e-mail/)).toBeInTheDocument();
     expect(onEmailReady).toHaveBeenLastCalledWith(false);
 
     await userEvent.type(screen.getByLabelText('E-mail'), 'jan@gmail.com');

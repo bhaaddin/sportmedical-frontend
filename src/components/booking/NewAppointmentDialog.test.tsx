@@ -222,7 +222,7 @@ describe('step 1 — kdo přijde', () => {
     await userEvent.type(screen.getByLabelText('Jméno nebo příjmení'), 'Fehér');
     const list = await screen.findByRole('list', { name: 'Nalezení pacienti' });
     await userEvent.click(within(list).getByText('Filip Fehér'));
-    expect(await screen.findByText(/Pacient nemá e-mail/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pacient nemá zadaný e-mail/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pokračovat' })).toBeDisabled();
   });
 

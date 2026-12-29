@@ -70,7 +70,7 @@ describe('what it says under the field', () => {
   });
 
   it('names a bad shape', () => {
-    expect(emailComplaint(ownersTypo())).toMatch(/tvaru/);
+    expect(emailComplaint(ownersTypo())).toMatch(/formátu/);
   });
 
   /*

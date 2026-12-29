@@ -70,17 +70,17 @@ export function emailComplaint(inspection: EmailInspection | null): string {
 
   switch (inspection.rejectionCode) {
     case EMAIL_INVALID:
-      return 'E-mail není ve správném tvaru.';
+      return 'Zadaný e-mail není ve správném formátu.';
     case DOMAIN_TYPO: {
       const meant = inspection.suggestedValue?.split('@').at(-1) ?? '';
       return meant === ''
-        ? 'V e-mailu je překlep. Zkontrolujte část za zavináčem.'
-        : `V e-mailu je překlep. Za zavináčem má být ${meant}.`;
+        ? 'Zadaný e-mail není ve správném formátu. Zkontrolujte prosím část za zavináčem.'
+        : `Zadaný e-mail není ve správném formátu. Za zavináčem má být ${meant}.`;
     }
     case DOMAIN_TAKES_NO_MAIL:
-      return 'Na tento e-mail nejde nic doručit. Zkontrolujte část za zavináčem.';
+      return 'Na zadaný e-mail nelze doručit zprávy. Zkontrolujte prosím část za zavináčem.';
     case LOCAL_PART_IMPOSSIBLE:
-      return 'Takový Gmail neexistuje. Před zavináčem smí mít jen písmena, číslice a tečky.';
+      return 'Zadaný e-mail není ve správném formátu. Gmail povoluje před zavináčem jen písmena, číslice a tečky.';
     case LOCAL_PART_TOO_LONG:
       return 'Část před zavináčem je příliš dlouhá.';
     case DISPLAY_VALUE_TOO_LONG:

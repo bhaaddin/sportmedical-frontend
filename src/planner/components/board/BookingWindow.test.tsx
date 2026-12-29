@@ -141,7 +141,7 @@ describe('the window of a booking', () => {
     sendConfirmationAgain.mockResolvedValue({ patientNotified: false, reason: 'wrong_email' });
     const box = mount(AHEAD);
     fireEvent.click(await within(box).findByRole('button', { name: 'Poslat potvrzení znovu' }));
-    expect(await within(box).findByText('E-mail pacienta je špatně. Nejdřív ho opravte.')).toBeInTheDocument();
+    expect(await within(box).findByText('E-mail pacienta není ve správném formátu. Nejdříve ho prosím opravte.')).toBeInTheDocument();
     expect(within(box).getByRole('button', { name: 'Poslat potvrzení znovu' })).toBeEnabled();
   });
 

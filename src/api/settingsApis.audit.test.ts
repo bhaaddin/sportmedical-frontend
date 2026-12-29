@@ -264,7 +264,7 @@ describe('accounts', () => {
   it.each([
     ['account.last_owner_protected', 'Posledního aktivního vlastníka nejde vypnout ani mu vzít roli.'],
     ['account.email_already_exists', 'Účet s tímto e-mailem už existuje.'],
-    ['account.email_invalid', 'E-mail není ve správném tvaru.'],
+    ['account.email_invalid', 'Zadaný e-mail není ve správném formátu.'],
     ['account.display_name_invalid', 'Vyplňte jméno a příjmení.'],
     ['account.not_found', 'Tenhle účet už neexistuje. Obnovte seznam.'],
     ['access.denied', 'Na tohle nemáte oprávnění.'],

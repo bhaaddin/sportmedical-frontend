@@ -10,9 +10,10 @@ import { usePermission } from '../../../auth/usePermission';
 import { ContactEdit } from '../../patients/ContactEdit';
 import type { PatientCardData } from './patientCard';
 
+/* The box itself says what is wrong with the address; the sentence above it says what to do. */
 const SAYS = {
-  missing: 'Pacient nemá e-mail, nic by mu nepřišlo. Doplňte ho, pak ho objednáte.',
-  wrong: 'E-mail pacienta je špatně, nic by mu nepřišlo. Opravte ho, pak ho objednáte.',
+  missing: { fix: 'Pacient nemá zadaný e-mail. Před objednáním ho prosím doplňte.', ask: 'Pacient nemá zadaný e-mail, proto ho nelze objednat.' },
+  wrong: { fix: 'Před objednáním prosím opravte e-mail pacienta.', ask: 'E-mail pacienta není ve správném formátu, proto ho nelze objednat.' },
 } as const;
 
 export interface PatientEmailNeededProps {
@@ -50,8 +51,7 @@ export function PatientEmailNeeded({ patientId, card, onReady, onBack }: Patient
   return (
     <Box sx={{ mt: 1.5 }}>
       <Alert severity="error">
-        {SAYS[problem]}
-        {mayEdit ? null : ' K úpravě pacienta nemáte oprávnění, požádejte správce.'}
+        {mayEdit ? SAYS[problem].fix : `${SAYS[problem].ask} K úpravě pacienta nemáte oprávnění, požádejte správce.`}
       </Alert>
       {mayEdit ? (
         <Box sx={{ mt: 2 }}>

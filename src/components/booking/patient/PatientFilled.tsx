@@ -68,7 +68,7 @@ export function PatientFilled({
       {card.error ? (
         <Alert severity={notInRegistry ? "info" : "warning"} sx={{ mt: 1.5 }}>
           {notInRegistry
-            ? "Tento záznam registr nevede, takže k němu není e-mail a objednat ho nejde. Zapište ho přes Rychlou registraci."
+            ? "Tento záznam není v registru pacientů, proto ho nelze objednat. Použijte prosím Rychlou registraci."
             : "Kontaktní údaje se nepodařilo načíst. E-mail se ověří při objednání."}
         </Alert>
       ) : null}

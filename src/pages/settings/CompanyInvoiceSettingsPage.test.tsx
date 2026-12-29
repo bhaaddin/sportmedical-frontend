@@ -122,7 +122,7 @@ describe('CompanyInvoiceSettingsPage', () => {
     expect(await screen.findByText('IČO má osm číslic.')).toBeInTheDocument();
     expect(screen.getByText('PSČ má pět číslic, např. 252 65.')).toBeInTheDocument();
     expect(screen.getByText('IBAN nemá správný kontrolní součet. Zkontrolujte ho.')).toBeInTheDocument();
-    expect(screen.getByText('E-mail nemá správný tvar.')).toBeInTheDocument();
+    expect(screen.getByText('Zadaný e-mail není ve správném formátu.')).toBeInTheDocument();
     expect(screen.getByText('Splatnost je celý počet dní od 1 do 365.')).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
   });

@@ -60,11 +60,11 @@ describe('the e-mail field', () => {
 
     await userEvent.type(box(), 'jan@neexistuje.cz');
     await userEvent.tab();
-    expect(await screen.findByText(/nejde nic doručit/)).toBeInTheDocument();
+    expect(await screen.findByText(/Na zadaný e-mail nelze doručit zprávy/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Opravit/ })).toBeNull();
 
     await userEvent.type(box(), 'x');
-    expect(screen.queryByText(/nejde nic doručit/)).toBeNull();
+    expect(screen.queryByText(/Na zadaný e-mail nelze doručit zprávy/)).toBeNull();
   });
 
   it('blames nobody when the server cannot be asked', async () => {

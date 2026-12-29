@@ -13,8 +13,8 @@ import { errorText } from './errorText';
 export const SEND_CONFIRMATION_AGAIN = 'Poslat potvrzení znovu';
 
 const NOT_SENT: Record<string, string> = {
-  no_email: 'Pacient nemá e-mail. Nejdřív ho doplňte.',
-  wrong_email: 'E-mail pacienta je špatně. Nejdřív ho opravte.',
+  no_email: 'Pacient nemá zadaný e-mail. Nejdříve ho prosím doplňte.',
+  wrong_email: 'E-mail pacienta není ve správném formátu. Nejdříve ho prosím opravte.',
   no_patient: 'Rezervace nemá pacienta, není komu potvrzení poslat.',
   just_sent: 'Potvrzení odešlo před chvílí. Znovu ho můžete poslat za minutu.',
   switched_off: 'Potvrzení rezervace je vypnuté v Nastavení, Komunikace.',

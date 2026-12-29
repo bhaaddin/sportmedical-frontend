@@ -102,7 +102,7 @@ export function accountRefusal(error: unknown): string {
     case 'account.email_already_exists':
       return 'Účet s tímto e-mailem už existuje.';
     case 'account.email_invalid':
-      return 'E-mail není ve správném tvaru.';
+      return 'Zadaný e-mail není ve správném formátu.';
     case 'account.display_name_invalid':
       return 'Vyplňte jméno a příjmení.';
     case 'account.not_found':
