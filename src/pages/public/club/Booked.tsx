@@ -15,6 +15,8 @@ export interface BookedInfo {
   activityName: string | null;
   /** What to bring / what the činnost is, when the činnost carries it. */
   bring: string | null;
+  /** Where the confirmation went; null when none was sent. */
+  email?: string | null;
   /** Etapa 12: "1 200 Kč · hradí klub" / "bez ceny" for the chosen činnost; null on a legacy block token. */
   priceLine?: string | null;
 }
@@ -23,10 +25,12 @@ const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text
 const hhmm = (time: string): string => time.slice(0, 5);
 
 export function Booked({
-  booked, title, next, bringTitle, addLabel, onAdd, calendarLine, calendar, priceLabel = 'Cena',
+  booked, title, next, bringTitle, addLabel, onAdd, calendarLine, emailLine = '', calendar, priceLabel = 'Cena',
 }: {
   booked: BookedInfo; title: string; next: string; bringTitle: string; addLabel: string; onAdd: (() => void) | null;
   calendarLine: string;
+  /** "Potvrzení posíláme na {email}."; an editable slot. */
+  emailLine?: string;
   /** The "add to calendar" buttons (components/calendar/AddToCalendar). */
   calendar: ReactNode;
   /** The word before the price line ("Cena"); an editable slot. */
@@ -53,6 +57,9 @@ export function Booked({
           <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{bringTitle}</Typography>
           <Typography sx={{ fontSize: 15, color: SOFT_TEXT, whiteSpace: 'pre-line' }}>{booked.bring}</Typography>
         </Box>
+      )}
+      {booked.email != null && emailLine !== '' && (
+        <Typography data-testid="booked-email" sx={{ fontSize: 16, overflowWrap: 'anywhere' }}>{emailLine.replace('{email}', booked.email)}</Typography>
       )}
       <Typography sx={{ color: LABEL_COLOR }}>{next}</Typography>
       <Typography data-testid="booked-calendar-line" sx={{ color: SOFT_TEXT, fontSize: 15 }}>{calendarLine}</Typography>

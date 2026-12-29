@@ -322,6 +322,7 @@ export default function ClubRegistration() {
           calendarName: claim.calendarName ?? null,
           activityName: claim.activityName ?? (infoMode ? chosen?.activityName ?? null : null),
           bring: chosen?.description ?? null,
+          email: claim.confirmationQueued === true ? email.trim() : null,
           priceLine: chosen === undefined ? null : priceLabel(chosen.unitPriceCzk, paysClub, cal),
         });
       } else setComplaint('Rezervaci se nepodařilo dokončit.');
@@ -422,6 +423,7 @@ export default function ClubRegistration() {
         addLabel={txt['formulare.club-reg.done.add']}
         onAdd={infoMode ? addAnother : null}
         calendarLine={cal['formulare.club-reg.done.calendar']}
+        emailLine={cal['formulare.club-reg.done.email']}
         priceLabel={cal['formulare.club-reg.price.label']}
         calendar={<AddToCalendar heading={cal['formulare.club-reg.done.ics']} event={calendarEvent(booked)} fileName="termin-prohlidky.ics" centered buttonSx={ghostSx(50)} />}
       />,
@@ -583,7 +585,7 @@ export default function ClubRegistration() {
             value={email}
             onChange={setEmail}
             onRefusedChange={setEmailRefused}
-            helperText={infoMode ? txt['formulare.club-reg.email.hint'] : undefined}
+            helperText={txt['formulare.club-reg.email.hint']}
             sx={{ flex: '1 1 100%' }}
           />
           {infoMode && (

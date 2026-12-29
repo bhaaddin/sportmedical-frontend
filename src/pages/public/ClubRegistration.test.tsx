@@ -133,6 +133,7 @@ describe('choosing a time and registering', () => {
       activityId: 'act-1', name: 'Jan Novák', email: 'jan@email.cz', startUtc: '2026-10-27T08:15:00Z',
     }));
     expect(await screen.findByText('Máte rezervováno')).toBeInTheDocument();
+    expect(screen.queryByTestId('booked-email')).not.toBeInTheDocument();
   });
 
   it('nobody registers without an e-mail', async () => {
@@ -143,6 +144,20 @@ describe('choosing a time and registering', () => {
 
     expect(screen.getByRole('textbox', { name: /E-mail/ })).toBeRequired();
     expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeDisabled();
+  });
+
+  it('says where the confirmation went, so a mistyped address is seen', async () => {
+    claimClubSlot.mockResolvedValue({
+      failure: 'None', startUtc: '2026-10-27T08:15:00Z', endUtc: '2026-10-27T08:30:00Z', manageToken: null, confirmationQueued: true,
+    });
+    renderClub();
+
+    await userEvent.click(await screen.findByRole('button', { name: /09:15/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
+
+    expect(await screen.findByTestId('booked-email')).toHaveTextContent('Potvrzení posíláme na jan@email.cz.');
   });
 
   it('the server\'s own refusal is shown and the form stays', async () => {

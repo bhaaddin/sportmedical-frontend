@@ -16,6 +16,7 @@ export const CAL_DEFAULTS = {
   'formulare.club-reg.cal.times': 'Volné časy — {day}',
   'formulare.club-reg.cal.reserved': 'Klub rezervoval: {days}',
   'formulare.club-reg.done.calendar': 'Váš termín uvidí i ordinace v kalendáři.',
+  'formulare.club-reg.done.email': 'Potvrzení posíláme na {email}.',
   'formulare.club-reg.done.ics': 'Přidat do kalendáře',
   /* Etapa 12, "Ceny doplnit všude": the price beside every činnost, and who pays it. */
   'formulare.club-reg.price.club': 'hradí klub',

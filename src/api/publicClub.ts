@@ -132,6 +132,8 @@ export interface ClubClaim {
   startUtc: string | null;
   endUtc: string | null;
   manageToken: string | null;
+  /** The confirmation is on its way to the athlete's e-mail. */
+  confirmationQueued?: boolean;
   /** Order links: where and when exactly (all optional; a legacy token returns only the above). */
   date?: string | null;
   startLocal?: string | null;
