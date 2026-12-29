@@ -2,12 +2,12 @@
  * "Změnit rezervaci" - a booking changed straight in the calendar (the owner, 28. 12. 2026: "najlepšie bude, ak ma to hodí do
  * kalendára a rovno to tam zmením").
  *
- *   - the bar in place of the "Kalendáře" chips says whose booking it is and holds Služba and Činnost (služba first, never a
- *     flat list); another služba switches the board to the calendar that runs it;
+ *   - ONE panel under the calendar (`ChangeDock`) says whose booking it is and holds Služba, Činnost and Den a čas, each as
+ *     "bylo -> bude" (služba first, never a flat list); another služba switches the board to the calendar that runs it;
  *   - the free places of that činnost light up on the board (Týden) or stand as tiles (Den, and the phone); the week arrows
- *     go on working, "Nejbližší volno" jumps over full weeks;
- *   - a click on a place writes nothing: the dock says what it was and what it will be, and its button does the change;
- *   - Esc and "Zrušit" leave the booking and the board's filters as they were.
+ *     go on working, "Nejbližší volno" jumps over full weeks. The day and the time are chosen here and nowhere else;
+ *   - a click on a place writes nothing: the panel shows it and its button does the change;
+ *   - Esc and "Neměnit, nechat jak je" leave the booking and the board's filters as they were.
  *
  * What is free is the server's answer for THIS booking (`appointmentsApi.places`), and the change sends back exactly the
  * place chosen, so the server never picks a different one. The same činnost in the same calendar is the plain move - it keeps
@@ -26,18 +26,19 @@ import { longDate } from '../../../../components/booking/grid/periodTitle';
 import { formatMinutes, spanLabel } from '../../../../components/booking/grid/timeRange';
 import { GRID_TEXT } from '../../../../components/booking/grid/gridText';
 import { notToldText } from '../../../../components/booking/grid/moveDrag';
-import { addDaysToDateOnly, formatPragueTime, pragueDateKey } from '../../../../utils/time';
+import { addDaysToDateOnly } from '../../../../utils/time';
 import type { IsoDate } from '../../../model';
 import type { PlannerView } from '../../../state/plannerState';
-import { Icon } from '../../Icons';
+import { useStage } from '../../PlannerStage';
 import type { BoardCalendarData } from '../boardCalendar';
+import { calendarIconName } from '../calendarIcon';
 import { cardLeftWidth, type BoardGeometry } from '../boardGeometry';
 import { boardSettings } from '../boardSettings';
 import { yOfMinute } from '../spanBox';
 import type { MoveUndo } from '../undoState';
 import type { BoardNotice } from '../useBoardMove';
 import { ChangeDay } from './ChangeDay';
-import { ChangeDock, LEAVE_TEXT } from './ChangeDock';
+import { ChangeDock, DockWaiting, type DockOption } from './ChangeDock';
 import { freePlaces, neighbour, type FreePlace } from './changeModel';
 import './change.css';
 
@@ -77,23 +78,20 @@ export interface ChangeModeProps {
 export default function ChangeMode(props: ChangeModeProps) {
   const { request, onLeave } = props;
   const { t } = useTranslation();
+  const { stageEl } = useStage();
   const booking = useQuery({
     queryKey: ['appointment', request.calendarId, request.appointmentId],
     queryFn: () => appointmentsApi.get(request.calendarId, request.appointmentId),
   });
   if (booking.data) return <ChangeBody {...props} booking={booking.data} reread={() => void booking.refetch()} />;
-  return (
-    <div className="calendar-strip change-bar" role="group" aria-label="Změna rezervace" data-testid="change-bar">
-      <span className="change-status" role="status">{booking.isError ? errorText(booking.error, t) : 'Načítám rezervaci…'}</span>
-      <button type="button" className="control change-cancel" onClick={onLeave}>{LEAVE_TEXT}</button>
-    </div>
-  );
+  return <DockWaiting stageEl={stageEl} text={booking.isError ? errorText(booking.error, t) : 'Načítám rezervaci…'} onLeave={onLeave} />;
 }
 
 function ChangeBody({
   calendar, days, view, selectedDate, today, geometry, split, boardEl, dayEl, onGo, onChanged, onClose, onLeave, booking, reread,
 }: ChangeModeProps & { booking: Appointment; reread: () => void }) {
   const { t } = useTranslation();
+  const { stageEl, layout } = useStage();
   const queryClient = useQueryClient();
   const { catalogue, groups, calendarById, alias } = calendar;
   const current = catalogue.activities.get(booking.activityId) ?? null;
@@ -240,58 +238,30 @@ function ChangeBody({
 
   const full = !loading && !answer.isError && activityId !== '' && places.length === 0;
   const status = activityId === ''
-    ? 'Vyberte činnost'
+    ? 'nejdřív vyberte činnost'
     : answer.isError
       ? errorText(answer.error, t)
       : loading
-        ? 'Hledám volná místa…'
+        ? 'hledám volné časy…'
         : full
-          ? (look.data === null ? 'V příštích 12 týdnech není volno' : look.isError ? errorText(look.error, t) : 'Tento týden není volno')
+          ? (look.data === null ? 'v příštích 12 týdnech není volno' : look.isError ? errorText(look.error, t) : 'tento týden není volno')
           : view === 'month'
-            ? 'Vyberte den'
-            : view === 'day'
-              ? 'Vyberte nový čas'
-              : 'Klikněte na volné místo';
+            ? 'nejdřív vyberte den v kalendáři'
+            : 'nový čas vyberte v kalendáři';
   const nameOf = (id: string) => calendarById.get(id)?.name ?? '';
-  const dayOf = pragueDateKey(booking.startUtc);
   const earlier = chosen ? neighbour(places, chosen, -1) : null;
   const later = chosen ? neighbour(places, chosen, 1) : null;
   const columns = days.map((d) => d.date);
+  /* ---- the panel's two choices ---- */
+  const serviceOption = (g: (typeof services)[number]): DockOption => ({ id: g.serviceId!, name: g.name, icon: calendarIconName(g.calendarName, g.name) });
+  const activityOption = (id: string, name: string): DockOption => ({ id, name, minutes: catalogue.activities.get(id)?.durationMinutes });
+  const wasService = services.find((g) => g.serviceId === current?.serviceId);
+  /* a činnost taken off the price list is still what this booking is for */
+  const offered = (service?.activities ?? []).map((a) => activityOption(a.id, a.name));
+  const wasActivity: DockOption = { ...activityOption(booking.activityId, booking.activityName), minutes: Math.round((Date.parse(booking.endUtc) - Date.parse(booking.startUtc)) / 60_000) };
 
   return (
     <>
-      <div className="calendar-strip change-bar" role="group" aria-label="Změna rezervace" data-testid="change-bar">
-        <span className="change-who">
-          <strong>{who}</strong>
-          <small>{longDate(dayOf, false).toLowerCase()} v {formatPragueTime(booking.startUtc)}, {booking.activityName}</small>
-        </span>
-        {services.length > 1 ? (
-          <label className="filter-select change-select">
-            <span className="change-label">Služba</span>
-            <select value={serviceId} disabled={change.isPending} onChange={(event) => chooseService(event.target.value)}>
-              {service === null ? <option value={serviceId}>Vyberte službu</option> : null}
-              {services.map((g) => <option key={g.id} value={g.serviceId!}>{g.name}</option>)}
-            </select>
-            <Icon name="chevron-down" />
-          </label>
-        ) : null}
-        <label className="filter-select change-select">
-          <span className="change-label">Činnost</span>
-          <select value={activityId} disabled={change.isPending} onChange={(event) => { setActivityId(event.target.value); choose(null); }}>
-            {activityId === '' ? <option value="">Vyberte činnost</option> : null}
-            {/* a činnost taken off the price list is still what this booking is for */}
-            {activityId !== '' && !service?.activities.some((a) => a.id === activityId) ? <option value={activityId}>{activityName}</option> : null}
-            {(service?.activities ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}, {catalogue.activities.get(a.id)?.durationMinutes} min</option>)}
-          </select>
-          <Icon name="chevron-down" />
-        </label>
-        <span className={`change-status${full || answer.isError ? ' is-empty' : ''}`} role="status">{status}</span>
-        {full && look.data !== null ? (
-          <button type="button" className="control change-look" disabled={look.isPending} onClick={() => look.mutate()}>{look.isPending ? 'Hledám…' : 'Nejbližší volno'}</button>
-        ) : null}
-        <button type="button" className="control change-cancel" disabled={change.isPending} onClick={onLeave}>{LEAVE_TEXT}</button>
-      </div>
-
       {view === 'week' && boardEl
         ? createPortal(
             <div className="change-places" data-testid="change-places">
@@ -338,20 +308,39 @@ function ChangeBody({
           )
         : null}
 
-      {chosen ? (
-        <ChangeDock
-          was={{ startUtc: booking.startUtc, endUtc: booking.endUtc, activity: booking.activityName, calendar: nameOf(booking.calendarId) }}
-          will={{ startUtc: chosen.startUtc, endUtc: chosen.endUtc, activity: activityName, calendar: nameOf(chosen.calendarId) }}
-          mayTell={hasPatient}
-          busy={change.isPending}
-          error={change.error ? errorText(change.error, t) : null}
-          onEarlier={earlier ? () => { choose(earlier); if (view === 'day') onGo(earlier.day); } : null}
-          onLater={later ? () => { choose(later); if (view === 'day') onGo(later.day); } : null}
-          onLeave={onLeave}
-          onBack={() => choose(null)}
-          onConfirm={(notify) => change.mutate({ place: chosen, notify })}
-        />
-      ) : null}
+      <ChangeDock
+        stageEl={stageEl}
+        layout={layout}
+        who={who}
+        service={services.length > 1 ? {
+          was: wasService ? serviceOption(wasService) : { id: '', name: 'Bez služby', icon: 'calendar' },
+          will: service ? serviceOption(service) : null,
+          options: services.map(serviceOption),
+          onPick: chooseService,
+        } : null}
+        activity={{
+          was: wasActivity,
+          will: activityId === '' ? null : activityId === booking.activityId ? wasActivity : activityOption(activityId, activityName),
+          options: activityId === '' || offered.some((a) => a.id === activityId) ? offered : [wasActivity, ...offered],
+          onPick: (id) => { setActivityId(id); choose(null); },
+        }}
+        time={{
+          was: booking,
+          will: chosen,
+          calendarName: chosen && chosen.calendarId !== booking.calendarId ? nameOf(chosen.calendarId) : null,
+          status,
+          statusTone: full || answer.isError ? 'warning' : 'info',
+          onLook: full && look.data !== null ? () => look.mutate() : null,
+          looking: look.isPending,
+          onEarlier: earlier ? () => { choose(earlier); if (view === 'day') onGo(earlier.day); } : null,
+          onLater: later ? () => { choose(later); if (view === 'day') onGo(later.day); } : null,
+        }}
+        mayTell={hasPatient}
+        busy={change.isPending}
+        error={change.error ? errorText(change.error, t) : null}
+        onLeave={onLeave}
+        onConfirm={(notify) => { if (chosen) change.mutate({ place: chosen, notify }); }}
+      />
     </>
   );
 }

@@ -885,14 +885,14 @@
 .sm-planner .phone-entry.is-cancelled strong { text-decoration: line-through; opacity: 0.7; }
 
 /* desktop: the day list and the month take the board's place UNDER the strip - as an overlay they covered it, chips and all */
-.sm-planner[data-layout='desktop'] #dashboard.live-mode .planner:not(.is-changing):has(> .calendar-strip) > .alternate-view:not([hidden]) {
+.sm-planner[data-layout='desktop'] #dashboard.live-mode .planner:is(.is-changing, :has(> .calendar-strip)) > .alternate-view:not([hidden]) {
   position: relative;
   inset: auto;
   flex: 1 1 0;
   min-height: 0;
   height: auto;
 }
-.sm-planner[data-layout='desktop'] #dashboard.live-mode .planner:not(.is-changing):has(> .calendar-strip):has(> .alternate-view:not([hidden])) > .week-board { display: none; }
+.sm-planner[data-layout='desktop'] #dashboard.live-mode .planner:is(.is-changing, :has(> .calendar-strip)):has(> .alternate-view:not([hidden])) > .week-board { display: none; }
 
 /* phone and tablet: the page scrolls, so a notice pinned to the board's own edge is off the screen; it stays above the bottom menu */
 .sm-planner.is-compact .board-notice { position: fixed; top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; }

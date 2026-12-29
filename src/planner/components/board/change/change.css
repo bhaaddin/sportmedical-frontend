@@ -1,21 +1,10 @@
-/* "Změnit rezervaci" in the calendar: the bar, the free places on the board, the day's leaves and tiles. Dark first; the light copy is generated (scripts/planner-light-css.mjs). */
-.sm-planner .change-bar { flex-wrap: nowrap; height: 54px; margin: 0 0 6px; padding: 0 10px; gap: 12px; border: 1px solid hsl(from #10d9c6 var(--sm-hsl, h s l)); border-radius: 9px; background: #052f3f; }
-.sm-planner .change-who { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; line-height: 1.3; }
-.sm-planner .change-who strong { font-size: 15px; color: #f4fbff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sm-planner .change-who small { font-size: 12.5px; color: #a9cbd9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sm-planner .change-select { flex: 0 1 290px; width: auto; min-width: 130px; }
-.sm-planner .change-select select { font-size: 14px; }
-/* the field's name sits on its frame: what can be changed here must be seen, not guessed */
-.sm-planner .change-label { position: absolute; left: 9px; top: -8px; z-index: 1; padding: 0 5px; border-radius: 4px; font-size: 11px; line-height: 15px; font-weight: 700; color: #cfe6f0; background: #052f3f; pointer-events: none; }
-.sm-planner .change-status { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 14px; font-weight: 650; color: hsl(from #7ff5e6 var(--sm-hsl, h s l)); }
-.sm-planner .change-status.is-empty { color: #ffd9a3; }
-.sm-planner .change-bar .control { flex: none; padding: 0 14px; font-size: 14px; }
-.sm-planner .change-bar .change-cancel { border-color: #f2fbff; background: #f2fbff; color: #04141f; font-weight: 700; white-space: nowrap; }
-.sm-planner .change-look { border-color: hsl(from #10d9c6 var(--sm-hsl, h s l)); }
-.sm-planner[data-layout='desktop'] .planner.is-changing .alternate-view { top: 122px; }
+/* "Změnit rezervaci" in the calendar: the free places on the board, the day's leaves and tiles. Dark first; the light copy is generated (scripts/planner-light-css.mjs). */
+
+/* the panel (ChangeDock) covers nothing: the planner ends where it begins */
+.sm-planner.sm-planner { margin-bottom: var(--change-dock, 0px); }
 
 .sm-planner .change-places { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-.sm-planner .change-place.change-place { position: absolute; display: flex; align-items: center; min-width: 0; min-height: 0; pointer-events: auto; padding: 0 6px; border: 1px solid hsl(from #14cdbc var(--sm-hsl, h s l)); border-radius: 5px; background: color-mix(in srgb, hsl(from #10edda var(--sm-hsl, h s l)) 24%, #002033); color: #dffffa; font: inherit; font-size: 11.5px; font-weight: 700; line-height: 1; text-align: left; font-variant-numeric: tabular-nums; cursor: pointer; }
+.sm-planner .change-place.change-place { position: absolute; display: flex; align-items: center; min-width: 0; min-height: 0; pointer-events: auto; padding: 0 6px; border: 1px solid hsl(from #14cdbc var(--sm-hsl, h s l)); border-radius: 5px; background: color-mix(in srgb, hsl(from #10edda var(--sm-hsl, h s l)) 24%, #002033); color: #dffffa; font: inherit; font-size: clamp(11.5px, calc(8.5px / var(--stage-scale, 1)), 13.5px); font-weight: 700; line-height: 1; text-align: left; font-variant-numeric: tabular-nums; cursor: pointer; }
 .sm-planner .change-place.is-original.is-original { border-color: #ffd28a; color: #fff0d6; background: #4a3a1c; }
 .sm-planner .change-place > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* the whole length it would take, shown over the neighbours on hover, focus and once chosen */
@@ -43,17 +32,14 @@
 .sm-planner .change-tile[aria-pressed='true'] { border-color: hsl(from #10d9c6 var(--sm-hsl, h s l)); background: hsl(from #0fae9f var(--sm-hsl, h s l)); color: #00231f; }
 .sm-planner .change-empty { margin: 18px 0; font-size: 14px; color: #ffd9a3; }
 
-.sm-planner.is-compact .planner .change-bar { flex-wrap: wrap; height: auto; padding: 8px 10px; gap: 12px 8px; }
 /* the day's own leaves are the way through the week there: the second strip of days, the zoom and the settings only push the free times down */
 .sm-planner.is-compact .planner.is-changing:has(.alternate-view:not([hidden])) .compact-strip,
 .sm-planner.is-compact .planner.is-changing .zoom-segment,
 .sm-planner.is-compact .planner.is-changing .settings-control { display: none; }
-.sm-planner.is-compact .change-cancel { order: -1; }
-.sm-planner.is-compact .change-who { order: -2; }
-.sm-planner.is-compact .change-who { flex: 1 1 60%; }
-.sm-planner.is-compact .change-select { flex: 1 1 40%; }
-.sm-planner.is-compact .change-status { text-align: left; }
 .sm-planner[data-layout='phone'] .change-leaves { gap: 4px; }
 .sm-planner[data-layout='phone'] .change-leaf { min-height: 76px; }
 .sm-planner[data-layout='phone'] .change-leaf > small { font-size: 10.5px; }
-.sm-planner[data-layout='phone'] .change-day { padding: 10px 6px 220px; }
+.sm-planner[data-layout='phone'] .change-day { padding: 10px 6px 24px; }
+.sm-planner[data-layout='phone'] .change-tiles { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+/* a phone needs the height for the free times */
+.sm-planner.is-compact[data-layout='phone'] #dashboard.live-mode:has(.planner.is-changing) > .club-unified-header.is-slim { display: none !important; }

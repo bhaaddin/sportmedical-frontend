@@ -1120,7 +1120,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
     >
       <BoardToolbar head={head} view={view} filter={filter} categories={ctx.categories} today={ctx.today} act={act} entry={entry} filterActive={filterActive} zoomControl={zoomControl} serviceFilter={!clubMode} />
       {change && calendar ? (
-        <Suspense fallback={<CalendarStrip columns={columns} />}>
+        <Suspense fallback={null}>
           <ChangeMode
             key={change.appointmentId}
             request={change}

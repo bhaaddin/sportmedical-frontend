@@ -41,9 +41,6 @@ html[data-sm-mode="light"] .sm-planner .schedule-event.schedule-event {
 /* a cancelled booking is dimmed, but its text still reads (ink at 50 % over a pale card was 3:1) */
 html[data-sm-mode="light"] .sm-planner .schedule-event.is-cancelled { opacity: 0.72; }
 
-/* the way out of "Změnit rezervaci": the one filled button of the bar */
-html[data-sm-mode="light"] .sm-planner .change-bar .change-cancel { background: #1A1D21; border-color: #1A1D21; color: #fff; }
-
 /* "Zrušené (n)" switched on: a filled ink pill, or it reads the same as switched off */
 html[data-sm-mode="light"] .sm-planner .cancelled-toggle.is-on { background: #1A1D21; border-color: #1A1D21; color: #fff; }
 

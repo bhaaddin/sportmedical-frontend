@@ -120,8 +120,13 @@ function mount(state: unknown = handed, layout: 'desktop' | 'phone' = 'desktop')
     </MemoryRouter>,
   );
 }
-/* the bar is drawn anew once the booking is read: wait for its fields, not for the first bar */
-const pick = async (label: string, value: string) => fireEvent.change(await screen.findByLabelText(label), { target: { value } });
+const dock = () => within(screen.getByTestId('change-dock'));
+/* the panel is drawn anew once the booking is read: wait for its cards */
+const open = async (card: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${card}: `) }));
+const pick = async (card: string, option: RegExp) => {
+  await open(card);
+  fireEvent.click(await screen.findByRole('menuitem', { name: option }));
+};
 const place = (name: RegExp) => screen.findByRole('button', { name });
 const confirm = () => fireEvent.click(within(screen.getByTestId('change-dock')).getByRole('button', { name: 'Změnit rezervaci' }));
 
@@ -130,8 +135,12 @@ describe('Změnit rezervaci v kalendáři', () => {
     mount(null);
     fireEvent.click(await screen.findByTestId('board-booking-b1'));
     fireEvent.click(await screen.findByRole('button', { name: 'Změnit rezervaci' }));
-    await screen.findByLabelText('Činnost');
-    await waitFor(() => expect(screen.getByTestId('change-bar')).toHaveTextContent('Jan Novák'));
+    /* the whole panel is there from the start, with what holds now */
+    expect(await screen.findByRole('button', { name: 'Služba: Prohlídky' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Činnost: Kontrola' })).toHaveTextContent('30 min');
+    expect(screen.getByTestId('change-time')).toHaveTextContent('09:00–09:30');
+    expect(dock().getByRole('button', { name: 'Změnit rezervaci' })).toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId('change-dock')).toHaveTextContent('Změnit rezervaci: Jan Novák'));
     /* its own time is not offered: nothing would change */
     expect(await place(/^Pátek 11\. prosince v 10:00, volno/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /původní čas/ })).toBeNull();
@@ -143,17 +152,19 @@ describe('Změnit rezervaci v kalendáři', () => {
     fireEvent.click(await place(/^Pátek 11/));
     expect(appointmentsApi.reschedule).not.toHaveBeenCalled();
     expect(within(screen.getByTestId('change-dock')).getByRole('button', { name: 'Změnit rezervaci' })).toHaveFocus();
-    expect(screen.getByTestId('change-was')).toHaveTextContent('09:00–09:30');
-    expect(screen.getByTestId('change-will')).toHaveTextContent('10:00–10:30');
+    expect(screen.getByTestId('change-time')).toHaveTextContent('čt 09:00–09:30');
+    expect(screen.getByTestId('change-time')).toHaveTextContent('10:00–10:30');
+    expect(screen.getByTestId('change-time')).toHaveTextContent('pátek 11. prosince');
     confirm();
     await waitFor(() => expect(appointmentsApi.reschedule).toHaveBeenCalledWith('c1', 'b1', '2026-12-11T09:00:00Z', undefined, { notifyPatient: true, ifMatch: 'pg-xmin-v1.7' }));
     expect(appointmentsApi.changeActivity).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByTestId('change-bar')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('change-dock')).toBeNull());
   });
 
   it('another činnost names the original time first and sends exactly that place', async () => {
     mount();
-    await pick('Činnost', 'a2');
+    await pick('Činnost', /^Velká prohlídka/);
+    expect(screen.getByRole('button', { name: 'Činnost: Velká prohlídka, bylo Kontrola' })).toHaveTextContent('60 min');
     fireEvent.click(await place(/^Čtvrtek 10\. prosince v 09:00, původní čas/));
     fireEvent.click(screen.getByLabelText('Upozornit klienta na změnu'));
     confirm();
@@ -162,11 +173,24 @@ describe('Změnit rezervaci v kalendáři', () => {
 
   it('another služba takes its only činnost and switches the board to its calendar', async () => {
     mount();
-    await pick('Služba', 's2');
+    await pick('Služba', /^Fyzioterapie/);
     fireEvent.click(await place(/^Pátek 11\. prosince v 11:00/));
+    expect(screen.getByRole('button', { name: 'Služba: Fyzioterapie, bylo Prohlídky' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Činnost: Konzultace, bylo Kontrola' })).toBeInTheDocument();
     expect(boardSettings.getState().ticked).toEqual(new Set(['c2']));
     confirm();
     await waitFor(() => expect(appointmentsApi.changeActivity).toHaveBeenCalledWith('c1', 'b1', expect.objectContaining({ activityId: 'a3', calendarId: 'c2', startUtc: '2026-12-11T10:00:00Z' })));
+  });
+
+  it('another služba with more činnosti asks for one before any time can be picked', async () => {
+    vi.mocked(appointmentsApi.get).mockResolvedValue({ ...booking, calendarId: 'c2', activityId: 'a3', activityName: 'Konzultace' } as Appointment);
+    mount({ changeAppointment: { id: 'b1', calendarId: 'c2', startUtc: booking.startUtc } });
+    await pick('Služba', /^Prohlídky/);
+    expect(screen.getByRole('button', { name: 'Činnost: Vyberte činnost' })).toBeInTheDocument();
+    expect(screen.getByTestId('change-time')).toHaveTextContent('nejdřív vyberte činnost');
+    expect(dock().getByRole('button', { name: 'Změnit rezervaci' })).toBeDisabled();
+    await pick('Činnost', /^Kontrola/);
+    expect(await place(/^Pátek 11\. prosince v 10:00/)).toBeInTheDocument();
   });
 
   it('Esc leaves at once, a chosen place or not: nothing is written, the filters are back and the board says so', async () => {
@@ -175,26 +199,42 @@ describe('Změnit rezervaci v kalendáři', () => {
     fireEvent.click(await place(/^Pátek 11/));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('change-dock')).toBeNull();
-    expect(screen.queryByTestId('change-bar')).toBeNull();
     expect(screen.getByTestId('board-notice')).toHaveTextContent('Rezervace zůstala beze změny');
     expect(boardSettings.getState().ticked).toEqual(new Set(['c1', 'c2']));
     expect(appointmentsApi.reschedule).not.toHaveBeenCalled();
   });
 
-  it('"Neměnit, nechat jak je" leaves from the bar and from the dock; "Vybrat jiný čas" only drops the place', async () => {
+  it('"Neměnit, nechat jak je" leaves before a time is picked and after it', async () => {
     mount();
     fireEvent.click(await place(/^Pátek 11/));
-    fireEvent.click(within(screen.getByTestId('change-dock')).getByRole('button', { name: 'Vybrat jiný čas' }));
+    fireEvent.click(dock().getByRole('button', { name: /Neměnit, nechat jak je/ }));
     expect(screen.queryByTestId('change-dock')).toBeNull();
-    fireEvent.click(await place(/^Pátek 11/));
-    fireEvent.click(within(screen.getByTestId('change-dock')).getByRole('button', { name: /Neměnit, nechat jak je/ }));
-    expect(screen.queryByTestId('change-bar')).toBeNull();
     fireEvent.click(await screen.findByTestId('board-booking-b1'));
     fireEvent.click(await screen.findByRole('button', { name: 'Změnit rezervaci' }));
-    fireEvent.click(within(await screen.findByTestId('change-bar')).getByRole('button', { name: /Neměnit, nechat jak je/ }));
-    expect(screen.queryByTestId('change-bar')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /Neměnit, nechat jak je/ }));
+    expect(screen.queryByTestId('change-dock')).toBeNull();
     expect(appointmentsApi.reschedule).not.toHaveBeenCalled();
     expect(appointmentsApi.changeActivity).not.toHaveBeenCalled();
+  });
+
+  it('Esc in an open list closes the list, not the change', async () => {
+    mount();
+    await open('Činnost');
+    fireEvent.keyDown(await screen.findByRole('menu', { name: 'Činnost' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(screen.getByTestId('change-dock')).toBeInTheDocument();
+  });
+
+  it('the arrows step to the neighbouring free time and keep the keyboard', async () => {
+    mount();
+    await pick('Činnost', /^Velká prohlídka/);
+    fireEvent.click(await place(/^Čtvrtek 10\. prosince v 09:00/));
+    expect(screen.getByRole('button', { name: 'Dřívější volný čas' })).toBeDisabled();
+    const later = screen.getByRole('button', { name: 'Pozdější volný čas' });
+    later.focus();
+    fireEvent.click(later);
+    expect(screen.getByTestId('change-time')).toHaveTextContent('pátek 11. prosince');
+    expect(dock().getByRole('button', { name: 'Změnit rezervaci' })).not.toHaveFocus();
   });
 
   it('a full week offers the nearest free place and goes there', async () => {
@@ -211,7 +251,7 @@ describe('Změnit rezervaci v kalendáři', () => {
     fireEvent.click(await place(/^Pátek 11/));
     confirm();
     expect(await screen.findByText('Tento čas už není volný.')).toBeInTheDocument();
-    expect(screen.getByTestId('change-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('change-dock')).toBeInTheDocument();
   });
 
   it('says when the patient could not be told', async () => {
@@ -221,7 +261,7 @@ describe('Změnit rezervaci v kalendáři', () => {
     confirm();
     expect(await screen.findByText(/Změna je uložená, ale/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Rozumím' }));
-    await waitFor(() => expect(screen.queryByTestId('change-bar')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('change-dock')).toBeNull());
   });
 
   it('a phone gets one day with tiles', async () => {
@@ -229,7 +269,7 @@ describe('Změnit rezervaci v kalendáři', () => {
     const day = await screen.findByTestId('change-day');
     fireEvent.click(await within(day).findByRole('button', { name: /^Pátek 11\. prosince, 1 volný čas/ }));
     fireEvent.click(await within(day).findByRole('button', { name: '10:00' }));
-    expect(screen.getByTestId('change-will')).toHaveTextContent('10:00–10:30');
+    expect(screen.getByTestId('change-time')).toHaveTextContent('10:00–10:30');
     expect(screen.queryByTestId('change-places')).toBeNull();
   });
 });
