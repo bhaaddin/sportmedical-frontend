@@ -1,6 +1,6 @@
 /*
  * The bottom of "Změnit rezervaci": what the booking was and what it will be, as two calendar leaves, the arrows to the
- * neighbouring free time, whether the patient hears about it, and the one button that writes. It is drawn at real size over
+ * neighbouring free time, the way out that changes nothing, whether the patient hears about it, and the one button that writes. It is drawn at real size over
  * the page (the planner's stage is scaled), so it lives in a portal.
  */
 import { useState } from 'react';
@@ -12,6 +12,8 @@ import { formatPragueTime, parseDateOnly, pragueDateKey } from '../../../../util
 import { Icon } from '../../Icons';
 
 const monthName = (day: string): string => parseDateOnly(day).toLocaleDateString('cs-CZ', { month: 'long' });
+
+export const LEAVE_TEXT = '✕ Neměnit, nechat jak je';
 
 export interface DockSide {
   startUtc: string;
@@ -47,7 +49,7 @@ function Side({ title, side, old }: { title: string; side: DockSide; old: boolea
 }
 
 export function ChangeDock({
-  was, will, mayTell, busy, error, onEarlier, onLater, onBack, onConfirm,
+  was, will, mayTell, busy, error, onEarlier, onLater, onBack, onLeave, onConfirm,
 }: {
   was: DockSide;
   will: DockSide;
@@ -57,7 +59,9 @@ export function ChangeDock({
   error: string | null;
   onEarlier: (() => void) | null;
   onLater: (() => void) | null;
+  /** Only the chosen place is dropped; the free places stay. */
   onBack: () => void;
+  onLeave: () => void;
   onConfirm: (notify: boolean) => void;
 }) {
   const [notify, setNotify] = useState(rememberedNotify);
@@ -85,7 +89,10 @@ export function ChangeDock({
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <IconButton aria-label="Dřívější volný čas" title="Dřívější volný čas" disabled={busy || onEarlier === null} onClick={() => onEarlier?.()} sx={arrow}><Icon name="chevron-left" /></IconButton>
               <IconButton aria-label="Pozdější volný čas" title="Pozdější volný čas" disabled={busy || onLater === null} onClick={() => onLater?.()} sx={arrow}><Icon name="chevron-right" /></IconButton>
-              <Button onClick={onBack} disabled={busy} sx={{ minHeight: 44 }}>Zpět</Button>
+              <Button onClick={onBack} disabled={busy} sx={{ minHeight: 44, whiteSpace: 'nowrap' }}>Vybrat jiný čas</Button>
+            </Stack>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 1 }}>
+              <Button variant="outlined" color="inherit" onClick={onLeave} disabled={busy} sx={{ minHeight: 44, flex: '1 0 auto', px: 2, whiteSpace: 'nowrap' }}>{LEAVE_TEXT}</Button>
               <Button
                 variant="contained"
                 /* the place is chosen: Enter confirms it, and the keyboard is where the change is */
@@ -95,7 +102,7 @@ export function ChangeDock({
                   if (mayTell) rememberNotify(notify);
                   onConfirm(notify && mayTell);
                 }}
-                sx={{ minHeight: 44, flex: { xs: 1, md: 'none' } }}
+                sx={{ minHeight: 44, flex: '1 0 auto', whiteSpace: 'nowrap' }}
               >
                 Změnit rezervaci
               </Button>

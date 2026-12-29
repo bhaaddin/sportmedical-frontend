@@ -37,7 +37,7 @@ import { yOfMinute } from '../spanBox';
 import type { MoveUndo } from '../undoState';
 import type { BoardNotice } from '../useBoardMove';
 import { ChangeDay } from './ChangeDay';
-import { ChangeDock } from './ChangeDock';
+import { ChangeDock, LEAVE_TEXT } from './ChangeDock';
 import { freePlaces, neighbour, type FreePlace } from './changeModel';
 import './change.css';
 
@@ -68,11 +68,14 @@ export interface ChangeModeProps {
   onGo: (day: IsoDate) => void;
   /** Written: the board reloads and, for a plain move, offers the way back. */
   onChanged: (notice: BoardNotice | null, undo: MoveUndo | null) => Promise<void>;
+  /** The change is over (it was written). */
   onClose: () => void;
+  /** The desk leaves without a change: "Neměnit, nechat jak je", Esc. */
+  onLeave: () => void;
 }
 
 export default function ChangeMode(props: ChangeModeProps) {
-  const { request, onClose } = props;
+  const { request, onLeave } = props;
   const { t } = useTranslation();
   const booking = useQuery({
     queryKey: ['appointment', request.calendarId, request.appointmentId],
@@ -82,13 +85,13 @@ export default function ChangeMode(props: ChangeModeProps) {
   return (
     <div className="calendar-strip change-bar" role="group" aria-label="Změna rezervace" data-testid="change-bar">
       <span className="change-status" role="status">{booking.isError ? errorText(booking.error, t) : 'Načítám rezervaci…'}</span>
-      <button type="button" className="control" onClick={onClose}>Zrušit</button>
+      <button type="button" className="control change-cancel" onClick={onLeave}>{LEAVE_TEXT}</button>
     </div>
   );
 }
 
 function ChangeBody({
-  calendar, days, view, selectedDate, today, geometry, split, boardEl, dayEl, onGo, onChanged, onClose, booking, reread,
+  calendar, days, view, selectedDate, today, geometry, split, boardEl, dayEl, onGo, onChanged, onClose, onLeave, booking, reread,
 }: ChangeModeProps & { booking: Appointment; reread: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -206,12 +209,11 @@ function ChangeBody({
     setChosen(place);
   }, [clearError]);
 
-  /* Esc: first the chosen place, then the whole change. Not while a dialog or a write is open. */
+  /* Esc leaves at once, a chosen place or not. Not while a dialog or a write is open. */
   const escape = useRef<() => void>(() => undefined);
   escape.current = () => {
     if (change.isPending || untold !== null) return;
-    if (chosen) choose(null);
-    else onClose();
+    onLeave();
   };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -265,7 +267,7 @@ function ChangeBody({
         </span>
         {services.length > 1 ? (
           <label className="filter-select change-select">
-            <span className="sr-only">Služba</span>
+            <span className="change-label">Služba</span>
             <select value={serviceId} disabled={change.isPending} onChange={(event) => chooseService(event.target.value)}>
               {service === null ? <option value={serviceId}>Vyberte službu</option> : null}
               {services.map((g) => <option key={g.id} value={g.serviceId!}>{g.name}</option>)}
@@ -274,7 +276,7 @@ function ChangeBody({
           </label>
         ) : null}
         <label className="filter-select change-select">
-          <span className="sr-only">Činnost</span>
+          <span className="change-label">Činnost</span>
           <select value={activityId} disabled={change.isPending} onChange={(event) => { setActivityId(event.target.value); choose(null); }}>
             {activityId === '' ? <option value="">Vyberte činnost</option> : null}
             {/* a činnost taken off the price list is still what this booking is for */}
@@ -287,7 +289,7 @@ function ChangeBody({
         {full && look.data !== null ? (
           <button type="button" className="control change-look" disabled={look.isPending} onClick={() => look.mutate()}>{look.isPending ? 'Hledám…' : 'Nejbližší volno'}</button>
         ) : null}
-        <button type="button" className="control change-cancel" disabled={change.isPending} onClick={onClose}>Zrušit</button>
+        <button type="button" className="control change-cancel" disabled={change.isPending} onClick={onLeave}>{LEAVE_TEXT}</button>
       </div>
 
       {view === 'week' && boardEl
@@ -345,6 +347,7 @@ function ChangeBody({
           error={change.error ? errorText(change.error, t) : null}
           onEarlier={earlier ? () => { choose(earlier); if (view === 'day') onGo(earlier.day); } : null}
           onLater={later ? () => { choose(later); if (view === 'day') onGo(later.day); } : null}
+          onLeave={onLeave}
           onBack={() => choose(null)}
           onConfirm={(notify) => change.mutate({ place: chosen, notify })}
         />

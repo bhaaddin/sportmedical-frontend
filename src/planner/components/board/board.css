@@ -893,3 +893,7 @@
   height: auto;
 }
 .sm-planner[data-layout='desktop'] #dashboard.live-mode .planner:not(.is-changing):has(> .calendar-strip):has(> .alternate-view:not([hidden])) > .week-board { display: none; }
+
+/* phone and tablet: the page scrolls, so a notice pinned to the board's own edge is off the screen; it stays above the bottom menu */
+.sm-planner.is-compact .board-notice { position: fixed; top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; }
+.sm-planner.is-compact .board-undo { position: fixed; top: auto; bottom: calc(142px + env(safe-area-inset-bottom)); z-index: 60; width: max-content; }

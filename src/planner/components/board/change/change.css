@@ -5,9 +5,12 @@
 .sm-planner .change-who small { font-size: 12.5px; color: #a9cbd9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sm-planner .change-select { flex: 0 1 290px; width: auto; min-width: 130px; }
 .sm-planner .change-select select { font-size: 14px; }
+/* the field's name sits on its frame: what can be changed here must be seen, not guessed */
+.sm-planner .change-label { position: absolute; left: 9px; top: -8px; z-index: 1; padding: 0 5px; border-radius: 4px; font-size: 11px; line-height: 15px; font-weight: 700; color: #cfe6f0; background: #052f3f; pointer-events: none; }
 .sm-planner .change-status { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 14px; font-weight: 650; color: hsl(from #7ff5e6 var(--sm-hsl, h s l)); }
 .sm-planner .change-status.is-empty { color: #ffd9a3; }
 .sm-planner .change-bar .control { flex: none; padding: 0 14px; font-size: 14px; }
+.sm-planner .change-bar .change-cancel { border-color: #f2fbff; background: #f2fbff; color: #04141f; font-weight: 700; white-space: nowrap; }
 .sm-planner .change-look { border-color: hsl(from #10d9c6 var(--sm-hsl, h s l)); }
 .sm-planner[data-layout='desktop'] .planner.is-changing .alternate-view { top: 122px; }
 
@@ -40,7 +43,7 @@
 .sm-planner .change-tile[aria-pressed='true'] { border-color: hsl(from #10d9c6 var(--sm-hsl, h s l)); background: hsl(from #0fae9f var(--sm-hsl, h s l)); color: #00231f; }
 .sm-planner .change-empty { margin: 18px 0; font-size: 14px; color: #ffd9a3; }
 
-.sm-planner.is-compact .planner .change-bar { flex-wrap: wrap; height: auto; padding: 8px 10px; gap: 8px; }
+.sm-planner.is-compact .planner .change-bar { flex-wrap: wrap; height: auto; padding: 8px 10px; gap: 12px 8px; }
 /* the day's own leaves are the way through the week there: the second strip of days, the zoom and the settings only push the free times down */
 .sm-planner.is-compact .planner.is-changing:has(.alternate-view:not([hidden])) .compact-strip,
 .sm-planner.is-compact .planner.is-changing .zoom-segment,

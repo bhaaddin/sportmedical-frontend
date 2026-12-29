@@ -169,17 +169,32 @@ describe('Změnit rezervaci v kalendáři', () => {
     await waitFor(() => expect(appointmentsApi.changeActivity).toHaveBeenCalledWith('c1', 'b1', expect.objectContaining({ activityId: 'a3', calendarId: 'c2', startUtc: '2026-12-11T10:00:00Z' })));
   });
 
-  it('Esc puts the place back, then leaves everything as it was, filters too', async () => {
+  it('Esc leaves at once, a chosen place or not: nothing is written, the filters are back and the board says so', async () => {
     boardSettings.show({ ticked: new Set(['c1', 'c2']), serviceSet: null, employeeId: null });
     mount();
     fireEvent.click(await place(/^Pátek 11/));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('change-dock')).toBeNull();
-    expect(screen.getByTestId('change-bar')).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('change-bar')).toBeNull();
+    expect(screen.getByTestId('board-notice')).toHaveTextContent('Rezervace zůstala beze změny');
     expect(boardSettings.getState().ticked).toEqual(new Set(['c1', 'c2']));
     expect(appointmentsApi.reschedule).not.toHaveBeenCalled();
+  });
+
+  it('"Neměnit, nechat jak je" leaves from the bar and from the dock; "Vybrat jiný čas" only drops the place', async () => {
+    mount();
+    fireEvent.click(await place(/^Pátek 11/));
+    fireEvent.click(within(screen.getByTestId('change-dock')).getByRole('button', { name: 'Vybrat jiný čas' }));
+    expect(screen.queryByTestId('change-dock')).toBeNull();
+    fireEvent.click(await place(/^Pátek 11/));
+    fireEvent.click(within(screen.getByTestId('change-dock')).getByRole('button', { name: /Neměnit, nechat jak je/ }));
+    expect(screen.queryByTestId('change-bar')).toBeNull();
+    fireEvent.click(await screen.findByTestId('board-booking-b1'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Změnit rezervaci' }));
+    fireEvent.click(within(await screen.findByTestId('change-bar')).getByRole('button', { name: /Neměnit, nechat jak je/ }));
+    expect(screen.queryByTestId('change-bar')).toBeNull();
+    expect(appointmentsApi.reschedule).not.toHaveBeenCalled();
+    expect(appointmentsApi.changeActivity).not.toHaveBeenCalled();
   });
 
   it('a full week offers the nearest free place and goes there', async () => {

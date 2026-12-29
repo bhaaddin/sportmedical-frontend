@@ -1141,6 +1141,10 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
               await refreshCalendar();
             }}
             onClose={() => endChange(beforeChange.current?.changed === true)}
+            onLeave={() => {
+              endChange(false);
+              showNotice({ text: 'Rezervace zůstala beze změny', tone: 'info' });
+            }}
           />
         </Suspense>
       ) : config.mode === 'standard' && config.realCalendar ? (
