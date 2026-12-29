@@ -14,7 +14,7 @@
  */
 import { handoffFromSearch } from '../../handoffFromSearch';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { Button, ClickAwayListener, Paper, Popover, Popper, useTheme } from '@mui/material';
+import { Button, Paper, Popover, useTheme } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { appointmentsApi } from '../../../api/appointments';
@@ -23,7 +23,6 @@ import { CALENDAR_DISPLAY_OFFLINE } from '../../../api/displaySettings';
 import { NewAppointmentDialog } from '../../../components/booking/NewAppointmentDialog';
 import type { PickInGridKept } from '../../../components/booking/NewAppointmentDialog';
 import { writeLastPlace } from '../../state/lastPlace';
-import { AppointmentHoverCard } from '../../../components/booking/grid/AppointmentHoverCard';
 import { BlockDetailDialog, BlockReasonDialog, type BlockTarget } from '../../../components/booking/grid/BlockDialogs';
 import { CAL_TEXT } from '../../../components/booking/calendar/calendarText';
 import { GRID_TEXT } from '../../../components/booking/grid/gridText';
@@ -123,6 +122,7 @@ const ClubBlockPopover = lazy(() => import('../../../components/booking/calendar
 /* The appointment's detail opens on a click: loaded then (as `useRecordOpener` already does for the reservation drawer) */
 const AppointmentDetail = lazy(() => import('../../../components/booking/AppointmentDetail').then((m) => ({ default: m.AppointmentDetail })));
 const ChangeMode = lazy(() => import('./change/ChangeMode'));
+const BookingWindow = lazy(() => import('./BookingWindow'));
 const LunchLayer = lazy(() => import('./LunchLayer'));
 const ClashLayer = lazy(() => import('./ClashLayer'));
 const OfferedAsk = lazy(() => import('./OfferedAsk'));
@@ -309,7 +309,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   );
 
   /* ---- a selected card shows its summary; the click goes on to the detail ---- */
-  const [selected, setSelected] = useState<{ card: BookingCardModel; element: HTMLElement } | null>(null);
+  const [selected, setSelected] = useState<BookingCardModel | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
   /* ---- moving a booking ---- */
@@ -926,9 +926,9 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
   const [changeDayEl, setChangeDayEl] = useState<HTMLDivElement | null>(null);
   const changingRef = useRef(false);
   changingRef.current = changing;
-  const selectBooking = useCallback((card: BookingCardModel, element: HTMLElement) => {
+  const selectBooking = useCallback((card: BookingCardModel) => {
     if (changingRef.current) return;
-    setSelected((current) => (current?.card.appointment.id === card.appointment.id ? null : { card, element }));
+    setSelected(card);
   }, []);
   const openBookingDetail = useCallback((id: string) => {
     if (changingRef.current) return;
@@ -952,16 +952,6 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
       setOpenBlock({ calendarId: w.calendarId, calendarName: w.calendarName, block: w.block });
     }
   }, []);
-
-  /* Escape closes the summary. */
-  useEffect(() => {
-    if (!selected) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelected(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
 
   const openApp = openId && calendar ? calendar.appointments.find((a) => a.id === openId) ?? null : null;
 
@@ -1388,7 +1378,7 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
                   <BookingCard
                     key={card.key}
                     card={card}
-                    selected={selected?.card.appointment.id === card.appointment.id}
+                    selected={selected?.appointment.id === card.appointment.id}
                     proposed={move.proposal?.appointment.id === card.appointment.id}
                     moving={move.moving?.appointment.id === card.appointment.id || change?.appointmentId === card.appointment.id}
                     dragEnabled={card.draggable && !planningOwnsPointer}
@@ -1633,34 +1623,25 @@ export function BoardSurface({ calendar }: { calendar: BoardCalendarData | null 
         onClose={select.clear}
       />
 
-      <Popper
-        open={selected !== null && selected.element.isConnected && move.moving === null}
-        anchorEl={selected !== null && selected.element.isConnected ? selected.element : null}
-        placement="right-start"
-        modifiers={[{ name: 'offset', options: { offset: [0, 8] } }, { name: 'flip', enabled: true }, { name: 'preventOverflow', options: { padding: 8 } }]}
-        sx={{ zIndex: (th) => th.zIndex.modal - 1 }}
-      >
-        {selected ? (
-          <ClickAwayListener onClickAway={() => setSelected(null)} mouseEvent="onPointerDown" touchEvent="onTouchStart">
-            <Paper
-              role="dialog"
-              aria-label={GRID_TEXT.openDetail}
-              data-testid="appointment-summary"
-              sx={{ p: 1, borderRadius: '10px', boxShadow: DESIGN.shadow.menu, border: '1px solid', borderColor: 'divider', maxWidth: 300 }}
-            >
-              <AppointmentHoverCard appointment={selected.card.appointment} calendarName={selected.card.calendar?.name} fields={calendar?.display.hoverFields ?? []} />
-              <Button size="small" onClick={() => openBookingDetail(selected.card.appointment.id)} sx={{ mt: 0.5, minHeight: 36, width: '100%' }}>
-                {GRID_TEXT.openDetail}
-              </Button>
-              {changeable && !isTerminalStatus(selected.card.appointment.status) && selected.card.appointment.calendarId ? (
-                <Button size="small" variant="contained" onClick={() => startChange(selected.card.appointment.id, selected.card.appointment.calendarId!, selected.card.appointment.startUtc)} sx={{ mt: 0.5, minHeight: 36, width: '100%' }}>
-                  {GRID_TEXT.changeBooking}
-                </Button>
-              ) : null}
-            </Paper>
-          </ClickAwayListener>
-        ) : null}
-      </Popper>
+      {selected ? (
+        <Suspense fallback={null}>
+          <BookingWindow
+            key={selected.appointment.id}
+            card={selected}
+            fields={calendar?.display.hoverFields ?? []}
+            onClose={() => setSelected(null)}
+            onOpenDetail={() => openBookingDetail(selected.appointment.id)}
+            onCancelled={(was) => {
+              setSelected(null);
+              void refreshCalendar();
+              if (was) armCancelUndo(was);
+            }}
+            {...(changeable && !isTerminalStatus(selected.appointment.status) && selected.appointment.calendarId
+              ? { onChange: () => startChange(selected.appointment.id, selected.appointment.calendarId!, selected.appointment.startUtc) }
+              : {})}
+          />
+        </Suspense>
+      ) : null}
 
       {busyMove ? (
         <Suspense fallback={null}>

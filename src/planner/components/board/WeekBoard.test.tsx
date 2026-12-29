@@ -790,16 +790,16 @@ describe('marking free time', () => {
 /* ------------------------------------------------------------------------ */
 
 describe('clicking a booking', () => {
-  it('one click selects it and shows the summary; "Otevřít detail" and a double click open the detail', async () => {
+  it('one click selects it and shows its window; "Celý detail" and a double click open the detail', async () => {
     mount();
     const card = await screen.findByTestId('board-booking-b1');
     fireEvent.click(card, { detail: 1 });
     expect(screen.queryByTestId('appointment-detail')).toBeNull();
     const summary = await screen.findByTestId('appointment-summary');
-    expect(summary).toHaveTextContent('09:00–09:30');
+    expect(summary).toHaveTextContent('09:00 – 09:30');
     expect(summary).toHaveTextContent('Pacient b1');
     expect(card).toHaveClass('is-selected');
-    fireEvent.click(within(summary).getByRole('button', { name: 'Otevřít detail' }));
+    fireEvent.click(within(summary).getByRole('button', { name: 'Celý detail' }));
     /* the detail is a lazy dialog: it appears a moment after the click */
     expect(await screen.findByTestId('appointment-detail')).toHaveAttribute('data-id', 'b1');
     expect(screen.getByTestId('appointment-detail')).toHaveAttribute('data-calendar', 'c1');
@@ -813,11 +813,10 @@ describe('clicking a booking', () => {
     expect(await screen.findByTestId('appointment-detail')).toHaveAttribute('data-id', 'b2');
   });
 
-  it('Esc closes the summary', async () => {
+  it('Esc closes the window', async () => {
     mount();
     fireEvent.click(await screen.findByTestId('board-booking-b1'), { detail: 1 });
-    await screen.findByTestId('appointment-summary');
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(await screen.findByTestId('appointment-summary'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('appointment-summary')).toBeNull());
   });
 });

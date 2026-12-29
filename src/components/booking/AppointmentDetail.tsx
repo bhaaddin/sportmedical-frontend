@@ -56,6 +56,7 @@ import { AsyncSection } from "./AsyncSection";
 import { CHANGE_BOOKING_PATH, changeBookingState } from "./changeBooking";
 import { useSafeNavigate } from "../../planner/components/board/useSafeNavigate";
 import { errorText } from "./errorText";
+import { CancelQuestion } from "./CancelQuestion";
 import { PortalLinkButton } from "./patient/PortalLinkButton";
 import { usePermission } from "../../auth/usePermission";
 /* Its own chunk: the calendar's bundle does not carry the diagnostics client (planner budget). */
@@ -425,51 +426,16 @@ function DetailBody({
 
   const cancelBox =
     cancelling && mayCancel ? (
-      <Box
-        sx={{
-          border: "1px solid",
-          borderColor: TONE_CSS.red.line,
-          bgcolor: TONE_CSS.red.bg,
-          borderRadius: 2.5,
-          p: 2,
-        }}
-      >
-        <Typography variant="body2" sx={{ mb: 1, color: TONE_CSS.red.fg }}>
-          {t("booking.detail.cancelIsFinal")}
-        </Typography>
-        <TextField
-          fullWidth
-          size="small"
-          autoFocus
-          label={t("booking.detail.reason")}
-          value={cancelReason}
-          onChange={(e) => setCancelReason(e.target.value)}
-        />
-        <FormControlLabel
-          control={<Checkbox checked={tellReason} onChange={(e) => setTellReason(e.target.checked)} />}
-          label={t("booking.detail.tellReason")}
-          sx={{ minHeight: 44, mt: 0.5 }}
-        />
-        {cancelMutation.error && !conflict ? (
-          <Alert severity="error" sx={{ mt: 1 }}>
-            {errorText(cancelMutation.error, t)}
-          </Alert>
-        ) : null}
-        <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-          <Button
-            size="small"
-            color="error"
-            variant="contained"
-            disabled={cancelReason.trim().length === 0 || busy}
-            onClick={() => cancelMutation.mutate(cancelReason.trim())}
-          >
-            {t("booking.detail.cancelConfirm")}
-          </Button>
-          <Button size="small" variant="outlined" onClick={() => setCancelling(false)}>
-            {t("booking.detail.keep")}
-          </Button>
-        </Stack>
-      </Box>
+      <CancelQuestion
+        reason={cancelReason}
+        onReason={setCancelReason}
+        tellReason={tellReason}
+        onTellReason={setTellReason}
+        error={cancelMutation.error && !conflict ? errorText(cancelMutation.error, t) : null}
+        busy={busy}
+        onCancel={() => cancelMutation.mutate(cancelReason.trim())}
+        onKeep={() => setCancelling(false)}
+      />
     ) : null;
 
   if (mode === "edit") {
