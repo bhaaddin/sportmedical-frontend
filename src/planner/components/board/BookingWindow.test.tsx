@@ -3,10 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
 
-const { updateContacts, getById, get, cancel, may } = vi.hoisted(() => ({ updateContacts: vi.fn(), getById: vi.fn(), get: vi.fn(), cancel: vi.fn(), may: { value: true } }));
+const { sendConfirmationAgain, updateContacts, getById, get, cancel, may } = vi.hoisted(() => ({ sendConfirmationAgain: vi.fn(), updateContacts: vi.fn(), getById: vi.fn(), get: vi.fn(), cancel: vi.fn(), may: { value: true } }));
 vi.mock('../../../api/patients', () => ({ patientsApi: { getById } }));
 vi.mock('../../../api/activities', () => ({ activitiesApi: { list: vi.fn().mockResolvedValue({ activities: [] }) } }));
-vi.mock('../../../api/appointments', () => ({ appointmentsApi: { get, cancel } }));
+vi.mock('../../../api/appointments', () => ({ appointmentsApi: { get, cancel, sendConfirmationAgain } }));
 vi.mock('../../../api/patientIdentity', () => ({ patientIdentityApi: { updateContacts } }));
 vi.mock('../../../auth/usePermission', () => ({ usePermission: () => may.value }));
 const { default: BookingWindow } = await import('./BookingWindow');
@@ -116,6 +116,39 @@ describe('the window of a booking', () => {
     await waitFor(() => expect(fact(box, 'E-mail')).toHaveTextContent('nova@example.test'));
     expect(updateContacts).toHaveBeenCalledWith('p1', { email: 'nova@example.test' }, 'Překlep');
     expect(within(box).getByRole('button', { name: 'Zrušit rezervaci' })).toBeInTheDocument();
+  });
+
+  const AHEAD = { startUtc: '2099-12-08T08:00:00Z', endUtc: '2099-12-08T09:00:00Z' };
+
+  it('after the correction the confirmation is offered to the new address; one click sends it', async () => {
+    updateContacts.mockResolvedValue({ changed: true });
+    sendConfirmationAgain.mockResolvedValue({ patientNotified: true, reason: null });
+    const box = mount(AHEAD);
+    fireEvent.click(await within(box).findByRole('button', { name: 'Upravit e-mail a telefon' }));
+    fireEvent.change(within(box).getByRole('textbox', { name: 'E-mail' }), { target: { value: 'nova@example.test' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Překlep' }));
+    getById.mockResolvedValue({ firstName: 'Jan', lastName: 'Zkušební', phone: '+420 600 000 000', email: 'nova@example.test' });
+    fireEvent.click(within(box).getByRole('button', { name: 'Uložit změnu' }));
+
+    expect(await within(box).findByText('E-mail je uložený. Poslat na něj potvrzení této rezervace?')).toBeInTheDocument();
+    expect(sendConfirmationAgain).not.toHaveBeenCalled();
+    fireEvent.click(within(box).getByRole('button', { name: 'Poslat potvrzení znovu' }));
+    expect(await within(box).findByText('Potvrzení odchází na nova@example.test.')).toBeInTheDocument();
+    expect(sendConfirmationAgain).toHaveBeenCalledExactlyOnceWith('c1', 'a1');
+  });
+
+  it('the confirmation can be sent again without any correction; what was not sent says why', async () => {
+    sendConfirmationAgain.mockResolvedValue({ patientNotified: false, reason: 'wrong_email' });
+    const box = mount(AHEAD);
+    fireEvent.click(await within(box).findByRole('button', { name: 'Poslat potvrzení znovu' }));
+    expect(await within(box).findByText('E-mail pacienta je špatně. Nejdřív ho opravte.')).toBeInTheDocument();
+    expect(within(box).getByRole('button', { name: 'Poslat potvrzení znovu' })).toBeEnabled();
+  });
+
+  it.each([['past', {}], ['cancelled', { ...AHEAD, status: 4 }]])('a %s booking has no confirmation to send', async (_, over) => {
+    const box = mount(over);
+    await waitFor(() => expect(fact(box, 'E-mail')).toHaveTextContent('zkouska@example.invalid'));
+    expect(within(box).queryByRole('button', { name: 'Poslat potvrzení znovu' })).toBeNull();
   });
 
   it('a booking without a patient on file has no contacts to correct', async () => {

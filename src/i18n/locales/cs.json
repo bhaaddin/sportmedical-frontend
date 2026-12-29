@@ -290,6 +290,7 @@
       "activityChanged": "Změněna činnost",
       "patientAttached": "Přiřazen pacient",
       "priceChanged": "Změněna cena",
+      "confirmationSent": "Potvrzení odesláno znovu",
       "unknown": "Neznámá akce ({{code}})"
     },
     "day": {

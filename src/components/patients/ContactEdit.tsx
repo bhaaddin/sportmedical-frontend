@@ -9,10 +9,15 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Alert, Box, Button, Dialog, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import type { DayAppointment } from '../../api/bookingContracts';
 import { patientIdentityApi, type ContactChange } from '../../api/patientIdentity';
+import { usePermission } from '../../auth/usePermission';
+import { formatPragueTime } from '../../utils/time';
+import { ConfirmationAgain, confirmable } from '../booking/ConfirmationAgain';
 import FormField from '../registration/FormField';
 import { EmailTextField } from '../ui/EmailTextField';
 import { PhoneField } from '../ui/PhoneField';
+import { shortDay } from './patientActivity';
 
 export const EDIT_CONTACTS = 'Upravit e-mail a telefon';
 const REASONS = ['Překlep', 'Nový kontakt'];
@@ -34,15 +39,18 @@ export interface ContactEditProps {
   patientId: string;
   email: string;
   phone: string;
-  onSaved: () => void;
+  /** With the new e-mail when that is what changed: a confirmation can be sent to it. */
+  onSaved: (newEmail: string | null) => void;
   onCancel: () => void;
+  /** The reason to start with, where the screen knows it. */
+  why?: string;
 }
 
-export function ContactEdit({ patientId, email, phone, onSaved, onCancel }: ContactEditProps) {
+export function ContactEdit({ patientId, email, phone, onSaved, onCancel, why = '' }: ContactEditProps) {
   const client = useQueryClient();
   const [nextEmail, setNextEmail] = useState(email);
   const [nextPhone, setNextPhone] = useState(phone);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(why);
   const [refused, setRefused] = useState(false);
 
   const change: ContactChange = {
@@ -52,9 +60,9 @@ export function ContactEdit({ patientId, email, phone, onSaved, onCancel }: Cont
   const save = useMutation({
     mutationFn: () => patientIdentityApi.updateContacts(patientId, change, reason),
     onSuccess: async () => {
-      await Promise.all([['patient', patientId], ['patient-profile', patientId], ['patient-audit', patientId], ['patients']]
+      await Promise.all([['patient', patientId], ['patient-card', patientId], ['patient-profile', patientId], ['patient-audit', patientId], ['patients']]
         .map((queryKey) => client.invalidateQueries({ queryKey })));
-      onSaved();
+      onSaved(change.email || null);
     },
   });
   const refusal = save.error ? refusalOf(save.error) : {};
@@ -125,7 +133,7 @@ export function ContactEdit({ patientId, email, phone, onSaved, onCancel }: Cont
         {removed !== '' ? <Alert severity="warning">{removed} se z karty pacienta odstraní.</Alert> : null}
         {refusal.general !== undefined ? <Alert severity="error">{refusal.general}</Alert> : null}
         <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-          Další e-maily půjdou na novou adresu. Už odeslané se znovu nepošlou.
+          Další e-maily půjdou na novou adresu.
         </Typography>
         <Stack direction="row" spacing={1.25} sx={{ justifyContent: 'flex-end', '& .MuiButton-root': { minHeight: 46 } }}>
           <Button variant="outlined" onClick={onCancel} disabled={save.isPending}>Zpět</Button>
@@ -138,17 +146,49 @@ export function ContactEdit({ patientId, email, phone, onSaved, onCancel }: Cont
   );
 }
 
-/** The same form behind a button, for a screen that has no place of its own for it. */
-export function ContactEditButton({ onSaved, ...contact }: Omit<ContactEditProps, 'onCancel'>) {
+export interface ContactEditButtonProps extends Omit<ContactEditProps, 'onCancel' | 'onSaved' | 'why'> {
+  /** The bookings of the coming two months, of any patient; null when they could not be read. */
+  bookings: readonly DayAppointment[] | null;
+  onSaved: () => void;
+}
+
+/** The same form behind a button, for a screen that has no place of its own for it. A new e-mail offers the confirmations. */
+export function ContactEditButton({ bookings, onSaved, ...contact }: ContactEditButtonProps) {
+  const mayConfirm = usePermission('bookings.edit');
   const [open, setOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState<string | null>(null);
+  const close = () => setOpen(false);
+  const own = (bookings ?? [])
+    .filter((a) => a.patientId === contact.patientId && confirmable(a))
+    .sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc));
+
   return (
     <>
-      <Button size="small" variant="outlined" onClick={() => setOpen(true)}>{EDIT_CONTACTS}</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>{EDIT_CONTACTS}</DialogTitle>
+      <Button size="small" variant="outlined" onClick={() => { setNewEmail(null); setOpen(true); }}>{EDIT_CONTACTS}</Button>
+      <Dialog open={open} onClose={close} maxWidth="xs" fullWidth>
+        <DialogTitle>{newEmail === null ? EDIT_CONTACTS : 'E-mail je uložený'}</DialogTitle>
         <DialogContent>
           <Box sx={{ pt: 1 }}>
-            <ContactEdit {...contact} onCancel={() => setOpen(false)} onSaved={() => { setOpen(false); onSaved(); }} />
+            {newEmail === null ? (
+              <ContactEdit {...contact} onCancel={close} onSaved={(saved) => { onSaved(); if (saved !== null && mayConfirm) setNewEmail(saved); else close(); }} />
+            ) : (
+              <Stack spacing={2}>
+                <Typography sx={{ overflowWrap: 'anywhere' }}>
+                  {own.length > 0 ? `Poslat potvrzení rezervace na ${newEmail}?`
+                    : bookings === null ? 'Rezervace pacienta se nepodařilo načíst. Potvrzení pošlete z kalendáře.'
+                      : 'V příštích dvou měsících pacient žádnou rezervaci nemá. Potvrzení pozdější rezervace pošlete z kalendáře.'}
+                </Typography>
+                {own.map((a) => (
+                  <Box key={a.id}>
+                    <Typography sx={{ fontWeight: 700, mb: 0.75 }}>
+                      {shortDay(a.startUtc)} v {formatPragueTime(a.startUtc)}{a.activityName === '' ? '' : `, ${a.activityName}`}
+                    </Typography>
+                    <ConfirmationAgain calendarId={a.calendarId!} appointmentId={a.id} email={newEmail} variant="contained" />
+                  </Box>
+                ))}
+                <Button variant="outlined" onClick={close} sx={{ alignSelf: 'flex-end', minHeight: 46 }}>Hotovo</Button>
+              </Stack>
+            )}
           </Box>
         </DialogContent>
       </Dialog>

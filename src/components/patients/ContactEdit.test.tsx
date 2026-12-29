@@ -5,11 +5,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailInspection } from '../../api/patientRegistry';
 
-const put = vi.hoisted(() => vi.fn());
-vi.mock('../../api/client', () => ({ default: { put } }));
+const { put, post } = vi.hoisted(() => ({ put: vi.fn(), post: vi.fn() }));
+vi.mock('../../api/client', () => ({ default: { put, post } }));
+vi.mock('../../auth/usePermission', () => ({ usePermission: () => true }));
 vi.mock('../../api/publicContactCheck', () => ({ checkPublicEmail: vi.fn() }));
 const { checkPublicEmail } = await import('../../api/publicContactCheck');
-const { ContactEdit } = await import('./ContactEdit');
+const { ContactEdit, ContactEditButton } = await import('./ContactEdit');
 const asked = vi.mocked(checkPublicEmail);
 
 const verdict = (value: string): EmailInspection => value.endsWith('@gmail.om')
@@ -42,7 +43,7 @@ describe('correcting the contacts of a patient', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Překlep' }));
     await userEvent.click(save());
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledExactlyOnceWith('jan@gmail.com'));
     expect(put).toHaveBeenCalledExactlyOnceWith('/api/v1/patients/p1/contacts', { email: 'jan@gmail.com', phone: null, changeReason: 'Překlep' });
   });
 
@@ -105,5 +106,37 @@ describe('correcting the contacts of a patient', () => {
     await userEvent.click(save());
 
     expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+  });
+});
+
+describe('the button on the patient\'s card', () => {
+  const booking = (id: string, over: object = {}) => ({ id, calendarId: 'c1', patientId: 'p1', activityName: 'Prohlídka', status: 0, startUtc: '2099-01-06T07:00:00Z', ...over }) as never;
+  const correct = async (bookings: never[] | null) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ContactEditButton patientId="p1" email="jan@gmail.om" phone="" bookings={bookings} onSaved={onSaved} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Upravit e-mail a telefon' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Opravit na jan@gmail.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Překlep' }));
+    await userEvent.click(save());
+  };
+
+  it('after a new e-mail it offers the confirmations of this patient\'s bookings to come, and only those', async () => {
+    post.mockResolvedValue({ data: { data: { patientNotified: true, reason: null } } });
+    await correct([booking('a1'), booking('a2', { patientId: 'p2' }), booking('a3', { startUtc: '2020-01-06T07:00:00Z' }), booking('a4', { status: 4 })]);
+
+    expect(await screen.findByText('Poslat potvrzení rezervace na jan@gmail.com?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Poslat potvrzení znovu' }));
+    expect(await screen.findByText('Potvrzení odchází na jan@gmail.com.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledExactlyOnceWith('/api/calendars/c1/appointments/a1/confirmation');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[[], /žádnou rezervaci nemá/], [null, /nepodařilo načíst/]])('without a booking to offer it says so', async (bookings, sentence) => {
+    await correct(bookings as never[] | null);
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Poslat potvrzení znovu' })).toBeNull();
   });
 });

@@ -215,6 +215,17 @@ describe('step 1 — kdo přijde', () => {
     expect(screen.getByRole('button', { name: 'Pokračovat' })).toBeEnabled();
   });
 
+  it('a patient without an e-mail cannot be taken further', async () => {
+    getProfile.mockResolvedValue({ phone: '+420 777 123 456', email: null });
+    renderDialog();
+
+    await userEvent.type(screen.getByLabelText('Jméno nebo příjmení'), 'Fehér');
+    const list = await screen.findByRole('list', { name: 'Nalezení pacienti' });
+    await userEvent.click(within(list).getByText('Filip Fehér'));
+    expect(await screen.findByText(/Pacient nemá e-mail/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pokračovat' })).toBeDisabled();
+  });
+
   it('"Změnit" offers the quick choices, and "Vybrat v kalendáři" closes the drawer', async () => {
     const { onClose } = renderDialog();
     await userEvent.click(await screen.findByRole('button', { name: 'Změnit' }));

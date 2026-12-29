@@ -340,7 +340,7 @@ export default function PatientLayout() {
             </Button>
           )}
           {id && <SendMessageButton target={{ kind: 'patient', id }} />}
-          {mayEdit && <ContactEditButton patientId={id} email={displayEmail} phone={storedPhone} onSaved={reloadContacts} />}
+          {mayEdit && <ContactEditButton patientId={id} email={displayEmail} phone={storedPhone} bookings={upcoming} onSaved={reloadContacts} />}
           {mayEdit && <PortalPasswordReset patientId={id} />}
           {id && <PatientDataExport patientId={id} />}
         </>

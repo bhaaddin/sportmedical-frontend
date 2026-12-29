@@ -15,6 +15,7 @@ import { usePermission } from '../../../auth/usePermission';
 import { appointmentsApi } from '../../../api/appointments';
 import { isTerminalStatus, type Appointment } from '../../../api/bookingContracts';
 import { CancelQuestion } from '../../../components/booking/CancelQuestion';
+import { ConfirmationAgain, confirmable } from '../../../components/booking/ConfirmationAgain';
 import { ContactEdit, EDIT_CONTACTS } from '../../../components/patients/ContactEdit';
 import { errorText } from '../../../components/booking/errorText';
 import { GRID_TEXT } from '../../../components/booking/grid/gridText';
@@ -56,6 +57,7 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
   const client = useQueryClient();
   const mayCancel = usePermission('bookings.cancel');
   const mayEdit = usePermission('patients.edit');
+  const mayConfirm = usePermission('bookings.edit');
   const { appointment, calendar } = card;
   const calendarId = appointment.calendarId;
   const { rows, loading, unread } = useAppointmentFacts(appointment, calendar?.name, fields.length > 0 ? [...new Set(['patientName', 'phone', 'email', 'status', ...fields])] : fields);
@@ -65,6 +67,8 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
   useLayoutEffect(() => { openedAt.current = Date.now(); }, []);
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false);
+  /** The address has just been corrected: the confirmation went to the old one. */
+  const [corrected, setCorrected] = useState(false);
   const [reason, setReason] = useState('');
   const [tell, setTell] = useState(false);
   const cancel = useMutation({
@@ -91,6 +95,8 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
   const cancellable = mayCancel && calendarId !== null && !isTerminalStatus(appointment.status);
   /* The contacts belong to the patient's card; a booking without one has nowhere to keep them. */
   const editable = mayEdit && !loading && !unread && appointment.patientId !== '' && appointment.patientId !== NOBODY;
+  const again = mayConfirm && calendarId !== null && confirmable(appointment) && !loading && of('email') !== null
+    ? <ConfirmationAgain key={String(corrected)} calendarId={calendarId} appointmentId={appointment.id} email={of('email')!} {...(corrected ? { variant: 'contained', ask: 'E-mail je uložený. Poslat na něj potvrzení této rezervace?' } : {})} /> : null;
   const line = { borderColor: 'divider', px: { xs: 2, sm: 3.25 } } as const;
 
   return (
@@ -140,7 +146,7 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
 
         {editing ? (
           <Box sx={{ mt: 3 }}>
-            <ContactEdit patientId={appointment.patientId} email={of('email') ?? ''} phone={of('phone') ?? ''} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} />
+            <ContactEdit patientId={appointment.patientId} email={of('email') ?? ''} phone={of('phone') ?? ''} onCancel={() => setEditing(false)} onSaved={(newEmail) => { setEditing(false); setCorrected(newEmail !== null); }} />
           </Box>
         ) : null}
         <Box component="dl" hidden={editing} sx={{ m: 0, mt: 3, display: editing ? 'none' : 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '18px 20px' }}>
@@ -155,7 +161,13 @@ export default function BookingWindow({ card, fields, onClose, onOpenDetail, onC
           ))}
           {loading ? <Skeleton variant="rounded" height={46} aria-label="Načítám údaje pacienta" /> : null}
         </Box>
-        {editable && !editing && !asking ? <Button size="small" onClick={() => setEditing(true)} sx={{ mt: 1, ml: -0.75, minHeight: 44 }}>{EDIT_CONTACTS}</Button> : null}
+        {editing || asking ? null : (
+          <Stack direction="row" sx={{ mt: 1, ml: -0.75, flexWrap: 'wrap', columnGap: 1.5, alignItems: 'flex-start' }}>
+            {editable ? <Button size="small" onClick={() => setEditing(true)} sx={{ minHeight: 44 }}>{EDIT_CONTACTS}</Button> : null}
+            {corrected ? null : again}
+          </Stack>
+        )}
+        {corrected && !editing && !asking ? <Box sx={{ mt: 1 }}>{again}</Box> : null}
 
         {papers && !papers.ready && !asking && !editing ? (
           <Stack direction="row" sx={{ mt: 3, px: 2, py: 1, gap: 1.5, alignItems: 'center', justifyContent: 'space-between', border: '1px solid', borderColor: TONE_CSS.beige.line, bgcolor: TONE_CSS.beige.bg, borderRadius: '11px' }}>

@@ -423,7 +423,7 @@ describe('what the server says is missing or happened', () => {
       expect(isKnownPaperworkReason(code)).toBe(true);
       expect(cs.booking.paperwork).toHaveProperty(code);
     }
-    for (let action = 0; action <= 11; action += 1) expect(cs.booking.history).toHaveProperty(historyActionName(action) ?? 'missing');
+    for (let action = 0; action <= 12; action += 1) expect(cs.booking.history).toHaveProperty(historyActionName(action) ?? 'missing');
   });
 
   it('keeps a long history in its own scrolling place, so the actions stay in reach', async () => {

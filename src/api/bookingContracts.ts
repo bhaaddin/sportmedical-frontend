@@ -653,6 +653,7 @@ export const HISTORY_ACTION_NAMES: Record<number, string> = {
   9: "activityChanged",
   10: "patientAttached",
   11: "priceChanged",
+  12: "confirmationSent",
 };
 
 export function historyActionName(code: number): string | null {

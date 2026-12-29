@@ -386,6 +386,8 @@ export function NewAppointmentDialog({
   const [step, setStep] = useState<DrawerStep>(1);
   const [mode, setMode] = useState<DrawerMode>(initialQuick ? "quick" : "database");
   const [patient, setPatient] = useState<PatientHit | null>(null);
+  /* Nobody is booked without an e-mail that works; the picked patient's card says so and puts it right. */
+  const [emailReady, setEmailReady] = useState(true);
   const [onSiteConsents, setOnSiteConsents] = useState<OnSiteConsentSelection>(EMPTY_ON_SITE_CONSENTS);
   const [quick, setQuick] = useState<QuickPatientDraft>(() => ({
     ...EMPTY_QUICK_DRAFT,
@@ -1120,7 +1122,7 @@ export function NewAppointmentDialog({
   /* Who the slot is for is ready when a patient is picked or nothing is needed
      (event). A new caller (quick) never continues to step 2 - the four facts book
      the slot straight away. */
-  const whoReady = patient !== null || mode === "event";
+  const whoReady = (patient !== null && emailReady) || mode === "event";
 
   const canContinue = whoReady && whenComplete;
 
@@ -1687,7 +1689,7 @@ export function NewAppointmentDialog({
           <SectionLabel>{TEXT.findPatient}</SectionLabel>
           {patient ? (
             <>
-              <PatientFilled hit={patient} onChange={() => setPatient(null)} />
+              <PatientFilled hit={patient} onEmailReady={setEmailReady} onChange={() => setPatient(null)} />
               {sameDayNotice ? <Box sx={{ mt: 1 }}>{sameDayNotice}</Box> : null}
             </>
           ) : (
@@ -1759,7 +1761,7 @@ export function NewAppointmentDialog({
   /* ── Step 2: the činnost, the time, the note ── */
   const whoCard =
     patient ? (
-      <PatientFilled hit={patient} onChange={() => setStep(1)} />
+      <PatientFilled hit={patient} onEmailReady={setEmailReady} onChange={() => setStep(1)} />
     ) : (
       <SoftCard tone="soft" sx={{ p: 2 }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>

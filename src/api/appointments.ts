@@ -191,6 +191,13 @@ function noticeOf(body: unknown): MoveNotice | null {
 }
 
 export const appointmentsApi = {
+  /** The confirmation once more, with a new link (the one sent before stops working); the answer says whether it is on its way. */
+  sendConfirmationAgain: (calendarId: string, id: string): Promise<MoveNotice> =>
+    request(async () => {
+      const res = await client.post(`/api/calendars/${requireId(calendarId, 'calendarId')}/appointments/${id}/confirmation`);
+      return noticeOf(res.data) ?? { patientNotified: false, reason: null };
+    }),
+
   /* ── The whole visible window (4.5) ── */
 
   /**

@@ -3,6 +3,7 @@ import { BookingApiError } from "../../../api/apiError";
 import { SoftCard } from "../../ui";
 import { formatDateOnly } from "../../../utils/time";
 import { initials } from "../NewAppointmentDialog.logic";
+import { PatientEmailNeeded } from "./PatientEmailNeeded";
 import { usePatientCard } from "./patientCard";
 import { displayName } from "./patientTypeahead";
 import type { PatientHit } from "./patientTypeahead";
@@ -12,19 +13,20 @@ import type { PatientHit } from "./patientTypeahead";
  * under it the telephone and the e-mail the clinic already holds, so nobody
  * types them again. "Změnit" hands the choice back.
  *
- * Nothing here is editable on purpose. An appointment carries only the
- * patient's id (contract 4.5); a changed telephone number belongs in the
- * registry, where a change to a patient's data is recorded with its author and
- * its reason. A box that looked editable here would accept a correction and
- * then drop it.
+ * An appointment carries only the patient's id (contract 4.5), so the card
+ * itself is not editable. The one thing put right here is an e-mail that is
+ * missing or wrong, and it is saved in the registry with its author and reason.
  */
 export function PatientFilled({
   hit,
   onChange,
+  onEmailReady,
   changeLabel = "Změnit",
 }: {
   hit: PatientHit;
   onChange: () => void;
+  /** False while the patient has no e-mail that works and so cannot be booked. */
+  onEmailReady: (ready: boolean) => void;
   changeLabel?: string;
 }) {
   const card = usePatientCard(hit.id, true);
@@ -59,11 +61,15 @@ export function PatientFilled({
         </Stack>
       </SoftCard>
 
+      {card.data ? (
+        <PatientEmailNeeded key={hit.id} patientId={hit.id} card={card.data} onReady={onEmailReady} onBack={onChange} />
+      ) : null}
+
       {card.error ? (
         <Alert severity={notInRegistry ? "info" : "warning"} sx={{ mt: 1.5 }}>
           {notInRegistry
-            ? "Tento záznam registr nevede, takže k němu nejsou kontaktní údaje. Objednat ho lze; registraci je dobré doplnit."
-            : "Kontaktní údaje se nepodařilo načíst. Objednat lze i tak."}
+            ? "Tento záznam registr nevede, takže k němu není e-mail a objednat ho nejde. Zapište ho přes Rychlou registraci."
+            : "Kontaktní údaje se nepodařilo načíst. E-mail se ověří při objednání."}
         </Alert>
       ) : null}
     </Box>
