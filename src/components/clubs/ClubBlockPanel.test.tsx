@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { setViewport, VIEWPORTS } from '../../test/viewport';
 import { pragueWallClockToInstant } from '../../utils/time';
 import type { ClubBlockAthlete, ClubBlockView } from '../../api/clubBlocks';
+import { clubLinkEmailApi } from '../../api/clubLinkEmail';
 import { athletesToCsv } from './athleteList';
 vi.mock('../../api/exports', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/exports')>();
@@ -128,7 +129,23 @@ describe('what a block shows', () => {
     open();
     await user.click(screen.getByRole('button', { name: 'Kopírovat' }));
     expect(write).toHaveBeenCalledWith('https://app.test/klub/tok');
-    expect(screen.getByRole('link', { name: 'Poslat klubu' })).toHaveAttribute('href', expect.stringContaining('mailto:klub%40fkslany.cz'));
+  });
+
+  it('sends the club the designed e-mail, only for who may edit bookings', async () => {
+    const user = userEvent.setup();
+    const { unmount } = open();
+    expect(screen.queryByRole('button', { name: 'Odeslat klubu e-mailem' })).toBeNull();
+    unmount();
+    localStorage.setItem('permissions', JSON.stringify(['bookings.edit']));
+    const send = vi.spyOn(clubLinkEmailApi, 'sendReservation').mockResolvedValue();
+    vi.spyOn(clubLinkEmailApi, 'previewReservation').mockResolvedValue({ subject: 'Rezervace', bodyHtml: '<html><head></head><body></body></html>', missingDetails: [] });
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Odeslat klubu e-mailem' }));
+    expect(screen.getByLabelText('E-mail klubu')).toHaveValue('klub@fkslany.cz');
+    await user.click(screen.getByRole('button', { name: 'Odeslat e-mail' }));
+    expect(await screen.findByTestId('club-link-sent')).toHaveTextContent('klub@fkslany.cz');
+    expect(send).toHaveBeenCalledWith('b-1', { email: 'klub@fkslany.cz' });
+    localStorage.removeItem('permissions');
   });
 
   it('says so when nobody has registered, and offers no download then', async () => {

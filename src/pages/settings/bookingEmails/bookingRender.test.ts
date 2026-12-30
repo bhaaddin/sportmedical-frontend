@@ -4,7 +4,7 @@ import { clinicInfoOf } from '../validity/designer/clinicInfo';
 import { motifOf, serializeKind } from '../validity/designer/designModel';
 import { bookingDocOf, bookingProblems, bookingSample, BOOKING_LAYOUTS, BOOKING_PLACEHOLDERS, freshBooking, parseBooking, savedSubject } from './bookingDesign';
 import type { BookingDesign } from './bookingDesign';
-import { buildAllBooking } from './bookingBuild';
+import { buildAllBooking, neededByBooking } from './bookingBuild';
 import { BOOKING_CODE, BOOKING_KINDS } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
 import { renderBooking } from './bookingRender';
@@ -51,7 +51,7 @@ describe.each(BOOKING_KINDS)('e-mail "%s"', (kind) => {
     const known = new Set([
       ...BOOKING_PLACEHOLDERS.map(([key]) => key),
       'odkaz.sprava', 'odkaz.kalendar', 'odkaz.dokonceni', 'odkaz.objednat', 'duvod',
-      'klinika.nazev', 'klinika.telefon', 'klinika.email', 'klinika.adresa', 'klinika.mesto', 'klinika.parkovani', 'klinika.hodiny', 'klinika.vchod',
+      'klinika.nazev', 'klinika.telefon', 'klinika.email', 'klinika.adresa', 'klinika.mesto', 'klinika.parkovani', 'klinika.hodiny', 'klinika.vchod', 'klinika.cesta',
       'klient.cele_jmeno', 'termin.skupina', 'termin.konec', 'termin.prichod', 'termin.predem', 'termin.delka', 'termin.kdy_titulek', 'termin.datum_kratke',
       'termin.puvodni_den', 'termin.puvodni_datum_kratke', 'termin.puvodni_zacatek',
       'termin.den_cislo', 'termin.mesic', 'termin.puvodni_den_cislo', 'termin.puvodni_mesic',
@@ -182,5 +182,41 @@ describe('saving', () => {
     const other = bookingDocOf([]);
     motifOf(other.moved).subjects!.b = ' ';
     expect(Object.keys(bookingProblems(other))).toEqual(['template.moved']);
+  });
+});
+
+describe('the clinic details an e-mail needs', () => {
+  const nothing = clinicInfoOf({ name: 'ZZ klinika', phone: '', email: '', address: '', bookingEnabled: true }, { city: '', parking: '' });
+  const footer = (layout: number, over: Record<string, string> = {}): BookingDesign => {
+    const design = freshBooking('created');
+    const part = motifOf(design).sections.footer!;
+    part.layout = layout;
+    Object.assign(part.fields, over);
+    return design;
+  };
+
+  it('are read from what it really shows, so a layout without parking does not ask for it', () => {
+    expect(neededByBooking('created', footer(1))).toEqual(expect.arrayContaining(['address', 'hours', 'parking', 'entrance']));
+    const short = neededByBooking('created', footer(5));
+    expect(short).toContain('address');
+    expect(short).not.toContain('parking');
+    expect(short).not.toContain('hours');
+    const hidden = footer(1);
+    motifOf(hidden).sections.footer!.show = false;
+    expect(neededByBooking('created', hidden)).not.toContain('hours');
+  });
+
+  it('are saved with the e-mail for the server', async () => {
+    const [saved] = await buildAllBooking({ created: freshBooking('created') } as never, { clinic: nothing, origin: 'https://app.test', images, upload: () => Promise.resolve('https://app.test/x.png') });
+    expect(saved!.html).toMatch(/<!--needs:[a-z.,]*klinika\.adresa,[a-z.,]*klinika\.hodiny[a-z.,]*--><\/body>/);
+  });
+
+  it.each([1, 2, 3, 4, 5])('leave the heading of an empty "Kudy k nám" out (layout %i)', (layout) => {
+    const draw = (over: Record<string, string>) => renderBooking({ kind: 'created', design: footer(layout, { title: 'ZZ KUDY', ...over }), mode: 'template', data: {}, clinic: nothing, origin: '', images }).html;
+    expect(draw({ parking: '', way: '' })).not.toContain('ZZ KUDY');
+    const html = draw({});
+    if (layout === 5) expect(html).not.toContain('ZZ KUDY');
+    else expect(html).toMatch(/<!--if:klinika\.cesta-->[\s\S]*ZZ KUDY[\s\S]*<!--\/if:klinika\.cesta-->/);
+    expect(template('created', footer(layout, { title: 'ZZ KUDY' }))).toContain('ZZ KUDY');
   });
 });

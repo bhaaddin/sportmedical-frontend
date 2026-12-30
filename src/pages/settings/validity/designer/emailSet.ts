@@ -3,6 +3,7 @@
  * the e-mails about an appointment another (settings/bookingEmails): the same screen, controls and rules for both.
  */
 import type { ReactNode } from 'react';
+import type { ClinicField } from '../clinicGaps';
 import type { ClinicInfo, Gender } from './clinicInfo';
 import type { KindDesign, LayoutDef, MotifDef } from './designModel';
 import type { BuildImages } from './emailBuild';
@@ -48,6 +49,8 @@ export interface EmailSet {
   subjects?: (kind: string) => ReadonlyArray<{ key: string | null; label: string; which: number }> | undefined;
   fresh: (kind: string, logo: string | null) => AnyDesign;
   draw: (kind: string, design: AnyDesign, preview: PreviewCase & { images: BuildImages; dark: boolean; outline: string }) => RenderResult;
+  /** The clinic details the e-mail shows; while one is empty, the server does not send it. */
+  needs: (kind: string, design: AnyDesign) => ClinicField[];
   /** Builds the e-mail as it would be saved and sends it to the test address. */
   /** The result shows the same case as the preview where the server can. */
   testSend: (kind: string, preview: PreviewCase & { images: BuildImages }) => Promise<{ sentTo: string }>;

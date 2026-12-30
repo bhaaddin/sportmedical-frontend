@@ -5,12 +5,14 @@
  * uploaded once and replaced by its https address, so no `data:` URL is left in anything that is saved or sent.
  */
 import type { PlanFragment, ValidityTemplate } from '../../../../api/validity';
+import type { ClinicField } from '../clinicGaps';
 import type { ClinicInfo } from './clinicInfo';
 import { mapsUrlOf } from './clinicInfo';
-import type { DesignDoc, KindId } from './designModel';
+import type { DesignDoc, KindDesign, KindId } from './designModel';
 import { KIND_IDS, fallbackBody, serializeKind, subjectOf } from './designModel';
 import { renderEmail } from './emailRender';
 import type { ImageSource, RenderResult } from './emailRender';
+import { neededDetails, withNeeds } from './neededDetails';
 
 export interface BuildImages extends ImageSource {
   settled: () => Promise<void>;
@@ -88,14 +90,20 @@ export async function drawSettled(draw: () => RenderResult, images: BuildImages)
   return result;
 }
 
+const drawTemplate = (kind: KindId, design: KindDesign, clinic: ClinicInfo, images: ImageSource, origin: string, offsets: readonly number[]): RenderResult => renderEmail({
+  kind, design, mode: 'template', data: {}, clinicName: clinic.name, hours: clinic.hours, mapsUrl: mapsUrlOf(clinic.address), address: clinic.address,
+  origin, images, planOffsets: offsets, nowOffset: offsets[0] ?? 0,
+});
+
+/** The clinic details this reminder shows. */
+export const neededByReminder = (kind: KindId, design: KindDesign): ClinicField[] =>
+  neededDetails((clinic, images) => drawTemplate(kind, design, clinic, images, '', []), subjectOf(kind, design));
+
 /** One kind, ready to save (or to send as a test). */
 export async function buildTemplate(kind: KindId, ctx: BuildContext): Promise<ValidityTemplate> {
   const design = ctx.doc[kind];
   const offsets = planOffsetsOf(ctx.stepOffsets);
-  const draw = () => renderEmail({
-    kind, design, mode: 'template', data: {}, clinicName: ctx.clinic.name, hours: ctx.clinic.hours, mapsUrl: mapsUrlOf(ctx.clinic.address), address: ctx.clinic.address,
-    origin: ctx.origin, images: ctx.images, planOffsets: offsets, nowOffset: offsets[0] ?? 0,
-  });
+  const draw = () => drawTemplate(kind, design, ctx.clinic, ctx.images, ctx.origin, offsets);
   const result = await drawSettled(draw, ctx.images);
   const plan: PlanFragment[] = kind === 'check' ? [] : offsets.map((offsetDays) => ({ offsetDays, html: result.planCells(offsetDays) }));
   const [html, designJson, ...planHtml] = await replaceDataUrls([result.html, serializeKind(design), ...plan.map((p) => p.html)], ctx.upload);
@@ -104,7 +112,7 @@ export async function buildTemplate(kind: KindId, ctx: BuildContext): Promise<Va
     subject: subjectOf(kind, design),
     bodyHtml: fallbackBody(design),
     designJson: designJson ?? null,
-    html: html ?? null,
+    html: html === undefined ? null : withNeeds(html, neededByReminder(kind, design)),
     plan: plan.map((p, i) => ({ offsetDays: p.offsetDays, html: planHtml[i] ?? p.html })),
   };
 }

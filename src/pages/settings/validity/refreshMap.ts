@@ -28,7 +28,11 @@ export const EMAIL_MAP_KEY = 'pub.emailMap';
 /** The clinic details that are drawn into the saved e-mails. */
 export interface DrawnDetails { address: string; name: string; hours: string }
 
+/** Raised when the saved e-mails must be drawn again because the drawing itself changed (2: the list of needed details, the way to the clinic). */
+export const DRAWN_VERSION = 2;
+
 export interface EmailMapRecord {
+  drawn?: number;
   address: string;
   /** Missing in a record written before the name and the hours were followed too: the e-mails are drawn once more. */
   name?: string;
@@ -58,7 +62,7 @@ export interface RefreshOutcome {
 /** Whether the saved e-mails need drawing again (they were made for other details, or the last map failed). */
 export function needsRefresh(record: EmailMapRecord | null, now: DrawnDetails): boolean {
   if (record === null) return true;
-  return record.address !== normAddress(now.address) || record.name !== normAddress(now.name) || record.hours !== normAddress(now.hours) || record.state === 'failed' || record.state === 'loading';
+  return record.drawn !== DRAWN_VERSION || record.address !== normAddress(now.address) || record.name !== normAddress(now.name) || record.hours !== normAddress(now.hours) || record.state === 'failed' || record.state === 'loading';
 }
 
 /** Draws the saved e-mails again with the clinic's current details and saves them. */
@@ -79,6 +83,7 @@ export async function refreshEmailMap(): Promise<RefreshOutcome> {
   }, clinicExtraOf(stored));
   const map = await ensureMap(clinic.address);
   const record: EmailMapRecord = {
+    drawn: DRAWN_VERSION,
     address: normAddress(clinic.address),
     name: normAddress(clinic.name),
     hours: normAddress(clinic.hoursText),

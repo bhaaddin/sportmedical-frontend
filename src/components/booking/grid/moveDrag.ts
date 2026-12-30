@@ -147,6 +147,7 @@ export function movedNoticeText(notifyPatient: boolean): string {
 
 const NOT_TOLD: Record<string, string> = {
   no_email: 'pacient nemá e-mail',
+  clinic_details_missing: 'v Údajích ordinace chybí údaje, které e-mail obsahuje',
   wrong_email: 'e-mail pacienta není ve správném formátu',
   no_patient: 'rezervace nemá pacienta',
   no_change: 'čas se nezměnil',

@@ -14,7 +14,7 @@ import {
   KIND_ABOUT, KIND_DAYS, KIND_IDS, KIND_TAB, MOTIFS, PHOTO_CHOICES, PLACEHOLDERS, SECTION_LAYOUTS, SUBJECT_DATE, copyLookToAll, freshKind, subjectHasOwnDate,
 } from './designModel';
 import type { DesignDoc, KindDesign, KindId } from './designModel';
-import { buildTemplate, planOffsetsOf } from './emailBuild';
+import { buildTemplate, neededByReminder, planOffsetsOf } from './emailBuild';
 import { EmailDesigner } from './EmailDesigner';
 import { renderEmail } from './emailRender';
 import type { AnyDoc, EmailSet } from './emailSet';
@@ -59,6 +59,7 @@ function reminderSet(offsets: readonly number[], docNow: () => DesignDoc): Email
       kind: kind as KindId, design, mode: 'preview', data: sampleData(gender, which, info), clinicName: info.name, hours: info.hours.length > 0 ? info.hours : [[missingText('hours'), '']], mapsUrl: mapsUrlOf(info.address), address: info.address,
       origin: window.location.origin, images, planOffsets, nowOffset: which, dark, outline,
     }),
+    needs: (kind, design) => neededByReminder(kind as KindId, design as KindDesign),
     testSend: async (kind, { which, info, images }) => {
       const ready = await buildTemplate(kind as KindId, {
         doc: docNow(), clinic: info, stepOffsets: [...offsets], origin: window.location.origin, images, upload: validityApi.uploadAsset,

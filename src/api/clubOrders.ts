@@ -408,7 +408,7 @@ export function toOrder(raw: unknown): ClubOrderView {
 }
 
 /** The server wraps some answers in `{ success, data }`; accept both. */
-const unwrap = (body: unknown): unknown => {
+export const unwrap = (body: unknown): unknown => {
   const b = rec(body);
   return 'data' in b && !('id' in b) ? b.data : body;
 };
@@ -431,7 +431,8 @@ function toError(error: unknown): ClubOrderError {
   return err;
 }
 
-async function call<T>(run: () => Promise<T>): Promise<T> {
+/** Runs a request of this module; a refusal comes out as `ClubOrderError`. */
+export async function clubCall<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -484,24 +485,24 @@ export function subsetQuery(subset?: InvoiceSubset): string {
 export const clubOrdersApi = {
   /** Creates an order in status Invited and returns it with its form link (nothing is e-mailed). */
   invite: (input: { clubId: string; serviceId?: string; note?: string; offeredDates?: string[] }): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.post(BASE, input)).data))),
+    clubCall(async () => toOrder(unwrap((await client.post(BASE, input)).data))),
 
   /** Etapa 8: replaces the offered days while the order is Invited or Requested (empty list = free term). */
   setOfferedDates: (id: string, dates: string[]): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.put(`${BASE}/${id}/offered-dates`, { dates })).data))),
+    clubCall(async () => toOrder(unwrap((await client.put(`${BASE}/${id}/offered-dates`, { dates })).data))),
 
   /** A phone order or the calendar shortcut: Confirmed creates the blocks atomically. */
   createStaff: (input: StaffOrderInput): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.post(`${BASE}/staff`, input)).data))),
+    clubCall(async () => toOrder(unwrap((await client.post(`${BASE}/staff`, input)).data))),
 
   /** `options.signal`: a read whose filter has just changed under the person's hands is cancelled instead of awaited. */
   list: (filter: { clubId?: string; status?: ClubOrderStatus; from?: string; to?: string; groupId?: string } = {}, options: { signal?: AbortSignal } = {}): Promise<ClubOrderView[]> =>
-    call(async () => {
+    clubCall(async () => {
       const body = unwrap((await client.get(BASE, { params: filter, signal: options.signal })).data);
       return arr<unknown>(body).map(toOrder);
     }),
 
-  get: (id: string): Promise<ClubOrderView> => call(async () => toOrder(unwrap((await client.get(`${BASE}/${id}`)).data))),
+  get: (id: string): Promise<ClubOrderView> => clubCall(async () => toOrder(unwrap((await client.get(`${BASE}/${id}`)).data))),
 
   /**
    * Stage 2, R13: gives back the held time of the order's stretches that nobody filled (`bookings.edit`). A stretch with nobody is
@@ -509,7 +510,7 @@ export const clubOrdersApi = {
    * releases only the stretches whose hold has run out. 404 / 405 = a server without the route (the button is then not offered).
    */
   releaseUnfilled: (id: string, input: { onlyExpired?: boolean; reason?: string } = {}): Promise<ReleaseUnfilledResult> =>
-    call(async () => {
+    clubCall(async () => {
       const reason = (input.reason ?? '').trim();
       const body = { onlyExpired: input.onlyExpired === true, ...(reason !== '' ? { reason } : {}) };
       return toRelease(unwrap((await client.post(`${BASE}/${id}/release-unfilled`, body)).data));
@@ -517,17 +518,17 @@ export const clubOrdersApi = {
 
   /** `overrideReason` (stage 2, R4): an owner / administrator's reason to go over a `worker.busy` refusal - a query parameter, as the contract says. */
   update: (id: string, input: OrderUpdateInput, cancelAffectedAthletes = false, overrideReason?: string): Promise<ClubOrderView> =>
-    call(async () => {
+    clubCall(async () => {
       const params = { ...(cancelAffectedAthletes ? { cancelAffectedAthletes: true } : {}), ...(overrideReason ? { overrideReason } : {}) };
       return toOrder(unwrap((await client.put(`${BASE}/${id}`, input, { params: Object.keys(params).length > 0 ? params : undefined })).data));
     }),
 
   confirm: (id: string, input: { calendarIds: string[]; ranges: OrderRange[] }): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/confirm`, input)).data))),
+    clubCall(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/confirm`, input)).data))),
 
   /** `clubMessage` (Etapa 11, max 500) goes in the body and shows in the club's portal; no message = no body. */
   cancel: (id: string, cancelAthletes = false, cancelAddenda = false, clubMessage?: string): Promise<ClubOrderView> =>
-    call(async () => {
+    clubCall(async () => {
       const message = (clubMessage ?? '').trim();
       const body = message === '' ? null : { clubMessage: message };
       const params = cancelAddenda ? { cancelAthletes, cancelAddenda: true } : { cancelAthletes };
@@ -536,18 +537,11 @@ export const clubOrdersApi = {
 
   /** Etapa 11: "Napsat klubu" — a note the club sees in its portal (max 500). Returns the order with the new history. */
   notice: (id: string, text: string): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/notice`, { text: text.trim() })).data))),
-
-  /**
-   * "Odeslat klubu e-mailem": the order form while the order waits for the club, the players' link once it is confirmed.
-   * `remember` keeps the address on the club's card when the card has none.
-   */
-  sendLink: (id: string, input: { email: string; message?: string; remember?: boolean }): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/send-link`, input)).data))),
+    clubCall(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/notice`, { text: text.trim() })).data))),
 
   /** Etapa 11: issues new club/player links; the old ones stop working. Returns the order with the new `formUrl`/`registrationUrl`. */
   rotateLinks: (id: string): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/rotate-links`, null)).data))),
+    clubCall(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/rotate-links`, null)).data))),
 
   /**
    * Etapa 12: "Sloučit do jedné objednávky" — the orders become addenda of `rootId` (one order, one invoice); they keep
@@ -555,25 +549,25 @@ export const clubOrdersApi = {
    * `club_order.parent_other_club`, `club_order.addendum_payment_mismatch` carry the server's Czech message.
    */
   merge: (rootId: string, orderIds: string[]): Promise<ClubOrderView> =>
-    call(async () => toOrder(unwrap((await client.post(`${BASE}/${rootId}/merge`, { orderIds })).data))),
+    clubCall(async () => toOrder(unwrap((await client.post(`${BASE}/${rootId}/merge`, { orderIds })).data))),
 
   /** What the group's one invoice would hold (a read; works for PerPerson too, the invoice itself is refused). */
   invoiceDraft: (id: string, subset?: InvoiceSubset): Promise<InvoiceDraft> =>
-    call(async () => toInvoiceDraft((await client.get(`${BASE}/${id}/invoice-draft${subsetQuery(subset)}`)).data)),
+    clubCall(async () => toInvoiceDraft((await client.get(`${BASE}/${id}/invoice-draft${subsetQuery(subset)}`)).data)),
 
   /** Creates the group's one invoice (201) or returns the existing one (200, `created: false`). */
   createInvoice: (id: string, subset?: InvoiceSubset): Promise<CreatedInvoice> =>
-    call(async () => {
+    clubCall(async () => {
       const body = subset !== undefined && (subset.orderIds !== undefined || subset.month !== undefined) ? subset : null;
       const response = await client.post(`${BASE}/${id}/invoice`, body);
       return toCreatedInvoice(response.data, response.status);
     }),
 
   clubSummary: (clubId: string): Promise<ClubSummary> =>
-    call(async () => unwrap((await client.get(`/api/v1/clubs/${clubId}/summary`)).data) as ClubSummary),
+    clubCall(async () => unwrap((await client.get(`/api/v1/clubs/${clubId}/summary`)).data) as ClubSummary),
 
   stats: (range: { from?: string; to?: string } = {}, options: { signal?: AbortSignal } = {}): Promise<ClubOrderStats> =>
-    call(async () => unwrap((await client.get(`${BASE}/stats`, { params: range, signal: options.signal })).data) as ClubOrderStats),
+    clubCall(async () => unwrap((await client.get(`${BASE}/stats`, { params: range, signal: options.signal })).data) as ClubOrderStats),
 };
 
 /** 409 `club_order.athletes_affected`, reason of an athlete: the window no longer allows the činnost they registered for. */

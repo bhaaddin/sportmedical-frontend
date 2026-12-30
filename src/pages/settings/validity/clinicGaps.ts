@@ -39,11 +39,22 @@ const valueOf = (field: ClinicField, clinic: PublicClinic, extra?: ClinicGapExtr
 
 const uses = (text: string, placeholder: string) => new RegExp(`\\{\\{\\s*${placeholder.replace('.', '\\.')}\\s*\\}\\}`).test(text);
 
-/** The clinic details the text uses that Údaje ordinace leave empty, in a fixed order. */
-export function missingClinicFields(text: string, clinic: PublicClinic | undefined, extra?: ClinicGapExtra): ClinicField[] {
-  if (clinic === undefined) return [];
-  return CLINIC_FIELDS.filter((f) => uses(text, f.placeholder) && valueOf(f.field, clinic, extra).trim() === '').map((f) => f.field);
-}
+/** The clinic details a text uses, in a fixed order. */
+export const clinicFieldsIn = (text: string): ClinicField[] => CLINIC_FIELDS.filter((f) => uses(text, f.placeholder)).map((f) => f.field);
+
+/** What a saved e-mail needs: the details it names and the list the editor wrote into it (neededDetails.ts). */
+export const clinicFieldsOfSaved = (html: string): ClinicField[] => {
+  const listed = [...html.matchAll(/<!--needs:([a-z.,]*)-->/g)].flatMap((m) => (m[1] ?? '').split(','));
+  return CLINIC_FIELDS.filter((f) => listed.includes(f.placeholder) || uses(html, f.placeholder)).map((f) => f.field);
+};
+
+/** Those of them that Údaje ordinace leave empty. */
+export const missingOf = (needed: readonly ClinicField[], clinic: PublicClinic | undefined, extra?: ClinicGapExtra): ClinicField[] =>
+  (clinic === undefined ? [] : needed.filter((field) => valueOf(field, clinic, extra).trim() === ''));
+
+/** The server names a missing detail by its placeholder. */
+export const fieldsOfPlaceholders = (placeholders: readonly string[]): ClinicField[] =>
+  CLINIC_FIELDS.filter((f) => placeholders.includes(f.placeholder)).map((f) => f.field);
 
 /** Red on a light chip: readable on a white card, on a photo, on an orange button and in the dark mode alike. */
 export const MISSING_STYLE = { color: '#C62828', backgroundColor: '#FDECEA', fontWeight: 700, borderRadius: '4px', padding: '0 4px' } as const;

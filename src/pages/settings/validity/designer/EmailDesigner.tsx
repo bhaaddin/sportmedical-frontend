@@ -15,8 +15,9 @@ import { errorText } from '../../../../components/booking/errorText';
 import { useIsDesktop } from '../../../../layout/useDevice';
 import { MUTED_SX, TARGET_SX } from '../../../../ui/shelf';
 import { ClinicDataDialog } from '../ClinicDataDialog';
+import { MissingDetails } from '../MissingDetails';
 import { LogoPickerDialog } from '../../../../components/brand/LogoPickerDialog';
-import { CLINIC_FIELDS, MISSING_STYLE, missingClinicFields, missingText, splitMissing } from '../clinicGaps';
+import { MISSING_STYLE, missingOf, missingText, splitMissing } from '../clinicGaps';
 import type { ClinicField } from '../clinicGaps';
 import { createBrowserImages, readImageFile } from './browserImages';
 import { clinicInfoOf } from './clinicInfo';
@@ -204,13 +205,10 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
     onSuccess: (r) => onToast(`Zkušební e-mail odeslán na ${r.sentTo}.`),
   });
 
-  /* Only what the e-mail shows counts; the footer's hours block uses the opening hours without a chip. */
-  const shownSections = Object.fromEntries(Object.entries(motif.sections).filter(([, sec]) => sec.show !== false));
-  const usesHours = motif.sections.footer !== undefined && motif.sections.footer.show !== false;
-  /* The header writes the clinic's name itself when there is no logo, or when the name stands beside or below it. */
-  const headerNames = motif.sections.header?.show !== false && (!kd.logo || (kd.logoName ?? 'hide') !== 'hide');
-  const missing = missingClinicFields(JSON.stringify(shownSections) + motif.subject + Object.values(motif.subjects ?? {}).join(' ') + (usesHours ? '{{klinika.hodiny}}' : '') + (headerNames ? '{{klinika.nazev}}' : ''), clinic, info);
-  const fillClinic = () => { if (mayFill) setFilling(missing); };
+  /* Only what the e-mail shows counts: the same list the server goes by before it sends. */
+  const showsFooter = motif.sections.footer !== undefined && motif.sections.footer.show !== false;
+  const needed = useMemo(() => set.needs(kind, kd), [set, kind, kd]);
+  const missing = missingOf(needed, clinic, info);
 
   const sectionKeys = look.sections.filter((s) => set.ownerOf(s.key, kind) === s.key);
   const motifCards = Object.entries(looks);
@@ -362,20 +360,8 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
         />
       </Box>
       <Typography variant="caption" sx={{ ...MUTED_SX, display: 'block', mt: 0.5 }}>Klepněte na část e-mailu v náhledu – otevře se její nastavení.</Typography>
-      {missing.length > 0 ? (
-        <Alert severity="error" sx={{ mt: 1 }} data-testid="clinic-data-missing">
-          <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>V e-mailu chybí:</Typography>
-          <Stack spacing={0.5}>
-            {CLINIC_FIELDS.filter((f) => missing.includes(f.field)).map((f) => (mayFill ? (
-              <Button key={f.field} size="small" color="error" onClick={fillClinic} sx={{ ...TARGET_SX, justifyContent: 'flex-start', textAlign: 'left' }}>{`${f.missing} – doplnit`}</Button>
-            ) : (
-              <Typography key={f.field} variant="body2">{f.missing}</Typography>
-            )))}
-            {!mayFill ? <Typography variant="body2" sx={{ mt: 0.5 }}>Doplnit je může majitel nebo správce v Údajích ordinace.</Typography> : null}
-          </Stack>
-        </Alert>
-      ) : null}
-      {usesHours ? <MapNotice state={mapState} mayFill={mayFill} onRetry={retryMap} onFix={() => setFilling(['address'])} /> : null}
+      <Box sx={{ mt: 1 }}><MissingDetails missing={missing} onSaved={onToast} /></Box>
+      {showsFooter ? <MapNotice state={mapState} mayFill={mayFill} onRetry={retryMap} onFix={() => setFilling(['address'])} /> : null}
       {test.error != null ? <Alert severity="error" sx={{ mt: 1 }}>{errorText(test.error, t)}</Alert> : null}
       <Button variant="outlined" disabled={test.isPending} onClick={() => test.mutate()} sx={{ ...TARGET_SX, mt: 1.5 }}>
         {test.isPending ? 'Připravuji a odesílám…' : 'Poslat zkušební e-mail'}

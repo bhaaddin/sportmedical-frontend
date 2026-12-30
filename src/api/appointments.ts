@@ -34,7 +34,7 @@ import { createRangeCover, type CoverRules } from './dayRowsCover';
 /** What the server says about telling the patient of a move (Etapa 12 BE-N). */
 export interface MoveNotice {
   patientNotified: boolean;
-  /** null = told; otherwise why not (not_requested, no_email, no_patient, no_change, patient_initiated, queue_failed, switched_off). */
+  /** null = told; otherwise why not (not_requested, no_email, no_patient, no_change, patient_initiated, queue_failed, switched_off, wrong_email, clinic_details_missing). */
   reason: string | null;
 }
 

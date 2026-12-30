@@ -31,6 +31,7 @@ import {
   timingOf, validate, withTemplateTexts,
 } from './validityModel';
 import type { Direction } from './validityModel';
+import { CLINIC_FIELDS, clinicFieldsOfSaved, missingOf } from './clinicGaps';
 import { useRefreshedEmails } from './useRefreshedEmails';
 import { ValidityTabs } from '../../validity/ValidityTabs';
 
@@ -108,6 +109,13 @@ export default function ValiditySettingsPage() {
   const clinicCard = clinicQuery.data;
   /* The server sends no reminder until the clinic has a name (reason "clinic-name-missing"). */
   const nameless = clinicCard !== undefined && clinicCard.name.trim() === '';
+  /* Nor while a saved e-mail shows any other detail that is empty (reason "clinic-details-missing"). */
+  const waitsFor = useMemo(() => {
+    if (extraQuery.data === undefined) return '';
+    const needed = clinicFieldsOfSaved((loadedTemplates?.items ?? []).map((it) => `${it.subject} ${(it.html ?? '') !== '' ? it.html : it.bodyHtml}`).join(' '));
+    const missing = missingOf(needed, clinicCard, extraQuery.data);
+    return CLINIC_FIELDS.filter((f) => missing.includes(f.field)).map((f) => f.label).join(', ');
+  }, [loadedTemplates, clinicCard, extraQuery.data]);
   useRefreshedEmails(loadedTemplates?.items.some((it) => (it.html ?? '') !== ''), clinicCard, (message) => {
     void queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY });
     if (message !== null) setToast(message);
@@ -194,7 +202,7 @@ export default function ValiditySettingsPage() {
               sx={{ minHeight: 44 }}
             />
             <Typography variant="body2" sx={MUTED_SX}>
-              {settings.enabled ? (nameless ? 'Zapnuto, ale odesílání čeká na název ordinace.' : 'Zapnuto: e-maily odcházejí klientům podle plánu.') : 'Vypnuto: nikomu se nic neposílá, dokud to nezapnete.'}
+              {settings.enabled ? (nameless ? 'Zapnuto, ale odesílání čeká na název ordinace.' : waitsFor !== '' ? `Zapnuto, ale připomínky čekají na údaje ordinace: ${waitsFor}.` : 'Zapnuto: e-maily odcházejí klientům podle plánu.') : 'Vypnuto: nikomu se nic neposílá, dokud to nezapnete.'}
             </Typography>
             {nameless ? (
               <Alert severity="error" sx={{ mt: 1 }} data-testid="validity-no-name">

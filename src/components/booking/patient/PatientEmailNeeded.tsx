@@ -2,13 +2,15 @@
  * Nobody is booked without an e-mail that works (the owner, 29. 12. 2026): the confirmation, every change and the reminder go
  * there. The missing or wrong one is put right in the place where the patient was picked, and the booking goes on.
  */
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Box } from '@mui/material';
 import { checkPublicEmail } from '../../../api/publicContactCheck';
 import { usePermission } from '../../../auth/usePermission';
-import { ContactEdit } from '../../patients/ContactEdit';
 import type { PatientCardData } from './patientCard';
+
+/* Its own chunk: most patients have an e-mail that works, and the booking dialog opens without the form. */
+const ContactEdit = lazy(() => import('../../patients/ContactEdit').then((m) => ({ default: m.ContactEdit })));
 
 /* The box itself says what is wrong with the address; the sentence above it says what to do. */
 const SAYS = {
@@ -54,7 +56,7 @@ export function PatientEmailNeeded({ patientId, card, onReady, onBack }: Patient
         {mayEdit ? SAYS[problem].fix : `${SAYS[problem].ask} K úpravě pacienta nemáte oprávnění, požádejte správce.`}
       </Alert>
       {mayEdit ? (
-        <Box sx={{ mt: 2 }}>
+        <Box sx={{ mt: 2 }}><Suspense fallback={null}>
           <ContactEdit
             patientId={patientId}
             email={email}
@@ -63,7 +65,7 @@ export function PatientEmailNeeded({ patientId, card, onReady, onBack }: Patient
             onSaved={() => {}}
             onCancel={onBack}
           />
-        </Box>
+        </Suspense></Box>
       ) : null}
     </Box>
   );

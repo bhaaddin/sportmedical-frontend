@@ -3,7 +3,7 @@
  * taken, who took them, the money and its actions (add places, invoice, print). Moved out of the old right
  * panel so nothing is lost when the detail becomes a presentation page.
  */
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, MenuItem, Skeleton, Stack,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
@@ -16,6 +16,7 @@ import { partnerOrdersApi } from '../../../api/partnerOrders';
 import type { PartnerOrderDetail } from '../../../api/partnerOrders';
 import { clubRegistrationLink } from '../../../api/publicClub';
 import type { Club } from '../../../api/clubs';
+import { usePermission } from '../../../auth/usePermission';
 import { useDevice } from '../../../layout/useDevice';
 import { formatPragueDate } from '../../../utils/time';
 import { ClubScheduleReport } from '../../booking/ClubScheduleReport';
@@ -23,6 +24,8 @@ import { SectionLabel, SoftCard, StatusChip } from '../../ui';
 import type { ChipTone } from '../../ui';
 import { formatCzk, formatShortRange, orderDateRange, orderTotal, seatRows } from '../../../pages/clubs/clubOrders';
 import type { SeatState } from '../../../pages/clubs/clubOrders';
+
+const SendReservationLink = lazy(() => import('../orders/SendClubLink').then((m) => ({ default: m.SendReservationLink })));
 
 const SEAT_CHIP: Record<SeatState, { tone: ChipTone; label: string }> = {
   registered: { tone: 'green', label: 'Registrován' },
@@ -42,6 +45,7 @@ export function LegacyReservation({
   onReload: () => void;
 }) {
   const phone = useDevice() === 'phone';
+  const mayEditBookings = usePermission('bookings.edit');
   const [reportOpen, setReportOpen] = useState(false);
   const [addingSeats, setAddingSeats] = useState(false);
   const range = orderDateRange(order);
@@ -69,12 +73,6 @@ export function LegacyReservation({
   };
 
   const email = club.contactEmail || order.contactEmail || '';
-  const mailto = link !== null && email !== ''
-    ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Registrace sportovců — ${club.name}`)}&body=${encodeURIComponent(
-        `Dobrý den,\n\nsportovci klubu ${club.name} se na prohlídku registrují tímto odkazem:\n${link}\n\n` +
-          (order.expiresAt ? `Odkaz platí do ${formatPragueDate(order.expiresAt)}.\n\n` : '') + 'S pozdravem',
-      )}`
-    : null;
 
   return (
     <Stack spacing={2.5} data-testid="legacy-reservation" sx={{ minWidth: 0 }}>
@@ -94,10 +92,10 @@ export function LegacyReservation({
           <Button variant="contained" startIcon={<ContentCopy sx={{ fontSize: 16 }} />} disabled={link === null || order.isRevoked} onClick={() => void copy()} sx={{ minHeight: 44 }}>
             Kopírovat
           </Button>
-          <Button variant="outlined" component="a" href={mailto ?? undefined} disabled={mailto === null || order.isRevoked} sx={{ minHeight: 44 }}>
-            Poslat klubu
-          </Button>
         </Stack>
+        {link !== null && !order.isRevoked && mayEditBookings ? (
+          <Box sx={{ mt: 1.5 }}><Suspense fallback={null}><SendReservationLink id={order.id} clubName={club.name} email={email} /></Suspense></Box>
+        ) : null}
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', mt: 2.5, mb: 0.75 }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>Obsazeno {booked} z {requested} míst</Typography>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>{freePlaces} volných</Typography>

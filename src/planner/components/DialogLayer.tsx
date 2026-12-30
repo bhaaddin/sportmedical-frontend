@@ -60,7 +60,7 @@ export function dialogMeta(dialog: DialogState, names: { clubName: string; clini
     case 'finish': return { title: 'Dokončení plánování', subtitle: `${club} · Kontrola objednávky`, wide: true };
     case 'publish': return { title: 'Připravit přihlašovací formulář', subtitle: `${club} · Náhled publikace objednávky`, wide: true };
     case 'formPreview': return { title: 'Náhled klubového formuláře', subtitle: 'Jak objednávku uvidí klub a jeho sportovci', wide: true };
-    case 'emailPreview': return { title: 'E-mail pro klub', subtitle: 'Náhled zprávy, kterou klub obdrží po zveřejnění', wide: true };
+    case 'emailPreview': return { title: 'E-mail pro klub', subtitle: 'Přesně takto e-mail klubu přijde', wide: true };
     case 'clubOccupancy': return { title: 'Rezervace klubu', subtitle: 'Kompletní přehled naplňování termínů', wide: true };
   }
 }

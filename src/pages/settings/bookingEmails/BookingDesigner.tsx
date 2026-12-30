@@ -14,7 +14,7 @@ import {
   bookingSample, caseOfField, caseOfSection, freshBooking, lockedSections,
 } from './bookingDesign';
 import type { BookingDoc } from './bookingDesign';
-import { buildBooking } from './bookingBuild';
+import { buildBooking, neededByBooking } from './bookingBuild';
 import { BOOKING_ABOUT, BOOKING_TAB, isClubKind } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
 import { CLUB_PICTURES, CLUB_PLACEHOLDERS } from './clubDesign';
@@ -64,6 +64,7 @@ function bookingSet(kinds: readonly BookingKind[], arrivalMinutes: number, docNo
       kind: kind as BookingKind, design, mode: 'preview', data: bookingSample(kind as BookingKind, gender, which, arrivalMinutes, info), clinic: info,
       origin: window.location.origin, images, dark, outline,
     }),
+    needs: (kind, design) => neededByBooking(kind as BookingKind, design),
     testSend: async (kind, { info, images, which }) => {
       const k = kind as BookingKind;
       const ready = await buildBooking(k, docNow()[k], { clinic: info, origin: window.location.origin, images, upload: validityApi.uploadAsset });

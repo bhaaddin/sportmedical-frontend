@@ -35,6 +35,7 @@ import type { SortDirection } from './athleteList';
 
 /* Own chunks: the calendar's bundle does not carry the shelf chip or the patient picker (planner budget). */
 const AthletePatientChip = lazy(() => import('./AthletePatientChip').then((m) => ({ default: m.AthletePatientChip })));
+const SendReservationLink = lazy(() => import('./orders/SendClubLink').then((m) => ({ default: m.SendReservationLink })));
 const LinkAthleteDialog = lazy(() => import('./LinkAthleteDialog').then((m) => ({ default: m.LinkAthleteDialog })));
 
 const mono = '"JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';
@@ -125,13 +126,6 @@ export function ClubBlockPanel({
     }
   };
 
-  const mailto =
-    link !== null && (contactEmail ?? '') !== ''
-      ? `mailto:${encodeURIComponent(contactEmail ?? '')}?subject=${encodeURIComponent(`Registrace sportovců — ${clubName}`)}&body=${encodeURIComponent(
-          `Dobrý den,\n\nsportovci klubu ${clubName} se na prohlídku registrují tímto odkazem:\n${link}\n\nS pozdravem`,
-        )}`
-      : null;
-
   return (
     <SoftCard
       ref={root}
@@ -198,10 +192,10 @@ export function ClubBlockPanel({
             <Button variant="contained" startIcon={<ContentCopy sx={{ fontSize: 16 }} />} disabled={link === null} onClick={() => void copy()} sx={{ minHeight: 44 }}>
               Kopírovat
             </Button>
-            <Button variant="outlined" component="a" href={mailto ?? undefined} disabled={mailto === null} sx={{ minHeight: 44 }}>
-              Poslat klubu
-            </Button>
           </Stack>
+          {link !== null && mayEditBookings ? (
+            <Box sx={{ mt: 1.5 }}><Suspense fallback={null}><SendReservationLink id={block.id} clubName={clubName} email={contactEmail ?? ''} /></Suspense></Box>
+          ) : null}
         </>
       ) : null}
 

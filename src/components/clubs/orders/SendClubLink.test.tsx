@@ -1,6 +1,6 @@
 /* "Odeslat klubu e-mailem": the address from the club's card, what is sent, and the warning when the club has none. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toOrder } from '../../../api/clubOrders';
@@ -67,6 +67,47 @@ describe('Odeslat klubu e-mailem', () => {
     show({ clubEmails: undefined });
     expect(await screen.findByTestId('club-without-email')).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/api/v1/club-orders/o-1');
+  });
+
+  it('shows the very e-mail the server would send, with the message being typed', async () => {
+    post.mockImplementation((url: string, body: { message?: string }) => Promise.resolve({
+      data: url.endsWith('/link-preview') ? { subject: 'Objednávka pro klub FK Slaný', bodyHtml: `<html><head></head><body><a href="https://x.test">${body.message ?? 'bez vzkazu'}</a></body></html>` } : raw(),
+    }));
+    show({}, true);
+    expect(screen.queryByTitle('Náhled e-mailu pro klub')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Zobrazit náhled' }));
+    const frame = await screen.findByTitle('Náhled e-mailu pro klub');
+    expect(screen.getByTestId('club-email-preview')).toHaveTextContent('Předmět: Objednávka pro klub FK Slaný');
+    expect(frame.getAttribute('srcdoc')).toContain('bez vzkazu');
+    expect(frame.getAttribute('srcdoc')).toContain('<base target="_blank">');
+    expect(frame).toHaveAttribute('sandbox', '');
+    await userEvent.type(screen.getByLabelText('Vzkaz do e-mailu (nepovinné)'), 'Těšíme se.');
+    await waitFor(() => expect(screen.getByTitle('Náhled e-mailu pro klub').getAttribute('srcdoc')).toContain('Těšíme se.'));
+    expect(post).not.toHaveBeenCalledWith('/api/v1/club-orders/o-1/send-link', expect.anything());
+    await userEvent.click(screen.getByRole('button', { name: 'Skrýt náhled' }));
+    expect(screen.queryByTitle('Náhled e-mailu pro klub')).toBeNull();
+  });
+
+  it('opens the preview light, whatever the computer is set to, and shows the dark look on request', async () => {
+    post.mockResolvedValue({ data: { subject: 'S', bodyHtml: '<html><head><style>@media (prefers-color-scheme:dark){.pg{color:red}}</style></head><body></body></html>', missingDetails: [] } });
+    show({}, true);
+    await userEvent.click(screen.getByRole('button', { name: 'Zobrazit náhled' }));
+    const html = () => screen.getByTitle('Náhled e-mailu pro klub').getAttribute('srcdoc');
+    await screen.findByTitle('Náhled e-mailu pro klub');
+    expect(html()).toContain('@media not all{.pg');
+    await userEvent.click(screen.getByRole('button', { name: 'Tmavý' }));
+    expect(html()).toContain('@media all{.pg');
+  });
+
+  it('cannot be sent while the e-mail lacks a clinic detail, and lists what to fill in', async () => {
+    localStorage.setItem('permissions', JSON.stringify(['settings.clinic.manage']));
+    post.mockResolvedValue({ data: { subject: 'S', bodyHtml: '<html></html>', missingDetails: ['klinika.adresa', 'klinika.hodiny'] } });
+    show({}, true);
+    const list = await screen.findByTestId('clinic-data-missing');
+    expect(list).toHaveTextContent('Dokud údaje nebudou vyplněné, e-mail se neodešle.');
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(['Adresa ordinace není nastavená – doplnit', 'Otevírací doba není nastavená – doplnit']);
+    expect(screen.getByRole('button', SEND)).toBeDisabled();
+    localStorage.removeItem('permissions');
   });
 
   it.each([['Requested', {}], ['Cancelled', {}], ['Invited', { linksStale: true }]])('has nothing to send for %s %o', (status, more) => {

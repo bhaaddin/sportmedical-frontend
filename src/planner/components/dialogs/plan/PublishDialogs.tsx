@@ -6,7 +6,7 @@
  *   Kopírovat odkaz               the link to the clipboard
  *   Kopírovat text e-mailu        the e-mail draft (with the link) to the clipboard
  *   Náhled formuláře              the club's terms as the club sees them (nothing is booked from the preview)
- *   Náhled e-mailu                the text the club would get
+ *   Náhled e-mailu                the designed e-mail the club gets, with the form that sends it (a plain draft in the demo)
  *
  *   Odeslat klubu e-mailem       the designed e-mail with the link, once the order exists (SendClubLink)
  *
@@ -32,6 +32,17 @@ import { createFlowStore, useFlow } from './flowStore';
 import { useCopy } from './shared';
 
 const SendClubLink = lazy(() => import('../../../../components/clubs/orders/SendClubLink'));
+const ClubEmailPreview = lazy(() => import('../../../../components/clubs/orders/ClubEmailPreview'));
+
+/** The real order behind the plan (the demo has none), and whether its link can go out by e-mail now. */
+function useSendable(link: string | null): { real: boolean; id: string | null; status: string; sendable: { id: string; status: 'Invited' | 'Confirmed'; clubName: string } | null } {
+  const { catalogue, order } = usePlannerModelState();
+  const { clubName } = usePlannerProfile();
+  const real = catalogue?.capabilities.realPublish === true;
+  const status = order?.status;
+  const id = (real && order?.id) || null; // a plan that is not an order yet has an empty id
+  return { real, id, status: status ?? '', sendable: id !== null && link !== null && (status === 'Invited' || status === 'Confirmed') ? { id, status, clubName } : null };
+}
 
 /** The link generated in this session (survives going to a preview and back). */
 const published = createFlowStore<{ url: string | null; generated: boolean; busy: boolean; owner: object | null; previewed: boolean; copied: boolean }>({ url: null, generated: false, busy: false, owner: null, previewed: false, copied: false });
@@ -107,12 +118,10 @@ function PublishSide({ profileEmail, generated, link, figures }: { profileEmail:
   const commands = usePlannerCommands();
   const copy = useCopy();
   const profile = usePlannerProfile();
-  const { catalogue, order } = usePlannerModelState();
+  const { catalogue } = usePlannerModelState();
   const { source } = usePlannerData();
   const state = usePublished();
-  const status = order?.status;
-  const sendable = catalogue?.capabilities.realPublish === true && order !== null && order !== undefined && (status === 'Invited' || status === 'Confirmed') && link !== null
-    ? { id: order.id, status, clubName: profile.clubName } as const : null;
+  const { real, sendable } = useSendable(link);
   const [error, setError] = useState<string | null>(null);
 
   const generate = async () => {
@@ -174,7 +183,7 @@ function PublishSide({ profileEmail, generated, link, figures }: { profileEmail:
           <button type="button" className={`${three.state === 'current' ? 'primary ' : ''}pub-go`} id="pub-copy" disabled={three.state === 'locked' || link === null} aria-describedby={three.reason ? 'pub-why-3' : undefined} onClick={() => link && void copyThen(link, 'Odkaz zkopírován.')}>
             <b aria-hidden="true">3</b> Kopírovat odkaz
           </button>
-          <button type="button" id="pub-copy-email" disabled={three.state === 'locked'} aria-describedby={three.reason ? 'pub-why-3' : undefined} onClick={() => void copyThen(`${mail.subject}\n\n${mail.body}`, link ? 'Text e-mailu zkopírován.' : 'Text e-mailu zkopírován - odkaz v něm zatím chybí.', 'Nepodařilo se zkopírovat; označte text ručně.')}>Kopírovat text e-mailu</button>
+          {real ? null : <button type="button" id="pub-copy-email" disabled={three.state === 'locked'} aria-describedby={three.reason ? 'pub-why-3' : undefined} onClick={() => void copyThen(`${mail.subject}\n\n${mail.body}`, link ? 'Text e-mailu zkopírován.' : 'Text e-mailu zkopírován - odkaz v něm zatím chybí.', 'Nepodařilo se zkopírovat; označte text ručně.')}>Kopírovat text e-mailu</button>}
           {three.reason ? <small id="pub-why-3" className="pub-why" data-testid="publish-why-3">{three.reason}</small> : null}
         </div>
       </div>
@@ -250,8 +259,11 @@ function EmailPreviewBody() {
   const mail = emailText(base, profile.clubName, catalogue?.clinicName ?? '', link);
   const { source } = usePlannerData();
   const hasLink = link !== null;
+  const { id, status, sendable } = useSendable(link);
   /* Looking at the e-mail WITH its link is step 2 of the publication. */
   useEffect(() => { if (hasLink) published.set({ previewed: true, owner: source }); }, [hasLink, source]);
+  if (sendable !== null) return <Suspense fallback={null}><SendClubLink order={sendable} startPreview /></Suspense>;
+  if (id !== null) return <Suspense fallback={null}><ClubEmailPreview orderId={id} status={status} /></Suspense>;
   return (
     <>
       <div className="pub-kicker">PŘED PŘÍPADNÝM ODESLÁNÍM</div>
@@ -273,4 +285,5 @@ function EmailPreviewBody() {
 export const emailPreviewDialog: DialogRenderer<'emailPreview'> = () => ({
   body: <EmailPreviewBody />,
   footer: <BackToPublish />,
+  className: 'adaptive-publish-modal',
 });

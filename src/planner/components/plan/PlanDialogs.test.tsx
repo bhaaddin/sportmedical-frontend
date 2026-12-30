@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clubLinkEmailApi } from '../../../api/clubLinkEmail';
+import { clubOrdersApi } from '../../../api/clubOrders';
 import { setViewport, VIEWPORTS } from '../../../test/viewport';
 import { PlannerWriteError } from '../../data/PlannerDataSource';
 import type { DialogState } from '../../model';
@@ -254,6 +256,27 @@ describe('publish · the real invitation, the e-mail draft on the clipboard, not
     await waitFor(() => expect(within(again).getByRole('button', { name: 'Kopírovat odkaz' })).toBeEnabled());
     fireEvent.click(within(again).getByRole('button', { name: 'Kopírovat odkaz' }));
     await waitFor(() => expect(clipboard.writeText).toHaveBeenLastCalledWith(full));
+  });
+
+  it('a real order previews the e-mail of its own design, with the form that sends it - never the plain draft', async () => {
+    const source = ownerSource({ sessions: owner() });
+    const inside = source as unknown as { order: Record<string, unknown>; catalogueSync: () => { capabilities: Record<string, boolean> } };
+    const catalogue = inside.catalogueSync();
+    inside.catalogueSync = () => ({ ...catalogue, capabilities: { ...catalogue.capabilities, realPublish: true } });
+    inside.order = { ...inside.order, status: 'Invited', linkUrl: '/klub-objednavka/tok-1' };
+    const preview = vi.spyOn(clubLinkEmailApi, 'preview').mockResolvedValue({ subject: 'Objednávka pro klub SK Dukla', bodyHtml: '<html><head></head><body>NÁVRH SK Dukla</body></html>', missingDetails: [] });
+    vi.spyOn(clubOrdersApi, 'get').mockRejectedValue(new Error('offline'));
+    mountPlanner(source);
+    await screen.findByTestId('planning-carousel');
+    fireEvent.click(document.querySelector('[data-publish-launch]')!);
+    const dialog = await screen.findByTestId('planner-dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Kopírovat text e-mailu' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Náhled e-mailu' }));
+    expect((await screen.findByTitle('Náhled e-mailu pro klub')).getAttribute('srcdoc')).toContain('NÁVRH SK Dukla');
+    expect(preview).toHaveBeenCalledWith('order-1', '');
+    expect(screen.getByTestId('club-email-preview')).toHaveTextContent('Předmět: Objednávka pro klub SK Dukla');
+    expect(screen.getByRole('button', { name: 'Odeslat e-mail' })).toBeInTheDocument();
+    expect(screen.queryByTestId('email-draft')).toBeNull();
   });
 
   it('a failed link says why and keeps the dialog', async () => {
