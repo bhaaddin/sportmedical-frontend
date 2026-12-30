@@ -52,6 +52,10 @@ export interface PortalAppointment {
    */
   agreedPriceCzk?: number | null;
   listPriceCzk?: number | null;
+  /** The club whose order the place is in; null for an ordinary booking, absent on an older API. */
+  clubName?: string | null;
+  /** The club is invoiced for the visit: the patient pays nothing. */
+  clubPays?: boolean;
 }
 
 export interface PortalDocument {

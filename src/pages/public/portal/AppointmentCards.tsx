@@ -7,7 +7,7 @@ import { BRAND } from '../../../components/public/brand';
 import { FieldLabel, LABEL_COLOR, Panel, ctaSx, ghostSx, longWhen } from '../../../components/public/kit';
 import { Headline, Pill, Quiet, linkSx } from './parts';
 import {
-  STATUS_LABELS, canStillCancel, canStillMove, dateAndTime, daysAway, lengthText, patientPriceLine, portalEvent,
+  STATUS_LABELS, canStillCancel, canStillMove, clubNameOf, dateAndTime, daysAway, lengthText, patientPriceLine, portalEvent,
 } from './portalText';
 
 export interface AppointmentActions {
@@ -32,6 +32,7 @@ export function NextAppointmentCard({ appointment, address, own = true, onMove, 
       </Box>
       <Headline>{longWhen(appointment.startUtc)}</Headline>
       <Typography sx={{ fontSize: 16, fontWeight: 600 }}>{appointment.activityName || 'Termín'}</Typography>
+      {clubNameOf(appointment) !== '' && <Typography data-testid="club-line" sx={{ fontSize: 15 }}>Klub: {clubNameOf(appointment)}</Typography>}
       {where !== '' && <Quiet>{where}</Quiet>}
       <Typography data-testid="price-line" sx={{ fontSize: 15, fontWeight: 700 }}>{patientPriceLine(appointment)}</Typography>
 
@@ -59,6 +60,7 @@ export function AppointmentRow({ appointment, past = false, onMove, onCancel }: 
           {longWhen(appointment.startUtc)}
           {!(past && appointment.status === 'Scheduled') && STATUS_LABELS[appointment.status] !== undefined ? ` · ${STATUS_LABELS[appointment.status].toLowerCase()}` : ''}
         </Typography>
+        {clubNameOf(appointment) !== '' && <Typography data-testid="club-line" sx={{ fontSize: 14 }}>Klub: {clubNameOf(appointment)}</Typography>}
         <Typography data-testid="price-line" sx={{ fontSize: 14, fontWeight: 600 }}>{patientPriceLine(appointment)}</Typography>
         {!past && (
           <Box sx={{ display: 'flex', columnGap: 1, flexWrap: 'wrap', ml: -1, mt: 0.25 }}>

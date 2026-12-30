@@ -19,11 +19,16 @@ export const STATUS_LABELS: Record<string, string> = {
  * "Cena: 1 600 Kč" - what the patient pays (Etapa 12, "ceny všude"). The agreed
  * price is shown as the plain amount: the patient sees their price, never the
  * list it was adjusted from. Without a figure the public site's own words.
+ * A visit the club is invoiced for costs the patient nothing, so no amount is shown.
  */
 export function patientPriceLine(appointment: PortalAppointment): string {
+  if (appointment.clubPays === true) return 'Hradí klub';
   const price = shownPrice(appointment);
   return price.amountCzk === null ? 'Cena na dotaz' : `Cena: ${price.text}`;
 }
+
+/** The club whose order the place is in; empty for an ordinary booking. */
+export const clubNameOf = (appointment: PortalAppointment): string => (appointment.clubName ?? '').trim();
 
 /** The appointment as a calendar event (one builder for every page: components/calendar). */
 export function portalEvent(appointment: PortalAppointment, address = ''): CalendarEvent {

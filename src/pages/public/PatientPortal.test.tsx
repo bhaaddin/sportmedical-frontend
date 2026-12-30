@@ -438,6 +438,25 @@ describe('prices in the patient portal', () => {
       expect(screen.queryByText(/upraveno/)).not.toBeInTheDocument();
     },
   );
+
+  it('names the club, and says the club pays instead of a price', async () => {
+    openPortal.mockResolvedValue(
+      dashboard({
+        appointments: [
+          upcoming({ id: 'next', clubName: 'Zkušební klub', clubPays: true, listPriceCzk: 1600 }),
+          upcoming({ id: 'own', clubName: 'Zkušební klub', clubPays: false, listPriceCzk: 1600 }),
+          upcoming({ id: 'plain', clubName: null, clubPays: false, listPriceCzk: 1600 }),
+        ],
+      }),
+    );
+    renderPortal();
+    expect(await screen.findByTestId('club-line')).toHaveTextContent('Klub: Zkušební klub');
+    expect(screen.getByTestId('price-line')).toHaveTextContent('Hradí klub');
+    await userEvent.click(screen.getByRole('button', { name: 'Termíny' }));
+    const prices = (await screen.findAllByTestId('price-line')).map((l) => l.textContent?.replace(/\u00a0/g, ' '));
+    expect(prices).toEqual(['Hradí klub', 'Cena: 1 600 Kč', 'Cena: 1 600 Kč']);
+    expect(screen.getAllByTestId('club-line')).toHaveLength(2);
+  });
 });
 
 /* ── The four things a patient can do here themselves (30. 12. 2026) ── */
