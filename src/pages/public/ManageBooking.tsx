@@ -47,9 +47,10 @@ import {
   calendarFileUrl,
   cancelBooking,
   readBooking,
+  readPlaces,
   rescheduleBooking,
 } from '../../api/publicManage';
-import type { ManagedBooking } from '../../api/publicManage';
+import type { ManagedBooking, ManagedPlace } from '../../api/publicManage';
 import { bookableOffer, freeDays, freeSlots } from '../../api/publicBooking';
 import type { BookableSlot } from '../../api/publicBooking';
 import { shownPrice } from '../../components/booking/grid/appointmentPrice';
@@ -93,6 +94,12 @@ const clinicMoment = (utc: string): string =>
 const isoDate = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+/** The clinic's calendar day (YYYY-MM-DD) of a UTC instant. */
+const pragueDay = (utc: string): string => new Date(utc).toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
+
+/** How far ahead a club's days are looked for: two requests of the longest stretch the server reads. */
+const CLUB_STRETCH_DAYS = 90;
+
 /** A short day label for a YYYY-MM-DD, read at noon so DST can't nudge the date. */
 const dayLabel = (iso: string): string =>
   new Date(`${iso}T12:00:00`).toLocaleDateString('cs-CZ', {
@@ -135,7 +142,9 @@ export default function ManageBooking() {
   const [moving, setMoving] = useState(false);
   const [days, setDays] = useState<string[] | null>(null);
   const [day, setDay] = useState<string | null>(null);
-  const [slots, setSlots] = useState<BookableSlot[] | null>(null);
+  const [slots, setSlots] = useState<Pick<BookableSlot, 'startUtc'>[] | null>(null);
+  /** For a club's athlete: every free time of the club's days, read at once. */
+  const [clubPlaces, setClubPlaces] = useState<ManagedPlace[]>([]);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [movingNow, setMovingNow] = useState(false);
 
@@ -171,9 +180,11 @@ export default function ManageBooking() {
   /* The manage route carries no price of its own yet; the public offer names
      the činnost's price, so it is asked once the booking says which činnost. */
   const activityId = booking?.activityId ?? null;
+  const inClubDays = booking?.inClubDays === true;
+  const clubName = (booking?.clubName ?? '').trim();
   const bookingHasPrice = booking !== null && (booking.agreedPriceCzk != null || booking.listPriceCzk != null);
   useEffect(() => {
-    if (activityId === null || bookingHasPrice) return undefined;
+    if (activityId === null || bookingHasPrice || inClubDays) return undefined;
     let abandoned = false;
     bookableOffer()
       .then((services) => {
@@ -183,7 +194,7 @@ export default function ManageBooking() {
       })
       .catch(() => { /* no price rather than no page */ });
     return () => { abandoned = true; };
-  }, [activityId, bookingHasPrice]);
+  }, [activityId, bookingHasPrice, inClubDays]);
 
   const confirmCancel = async (): Promise<void> => {
     setCancelling(true);
@@ -215,6 +226,25 @@ export default function ManageBooking() {
     setDay(null);
     setSlots(null);
     setDays(null);
+    if (inClubDays) {
+      const at = (offset: number): string => {
+        const date = new Date();
+        date.setDate(date.getDate() + offset);
+        return isoDate(date);
+      };
+      try {
+        const places = (await Promise.all([
+          readPlaces(token, at(0), at(CLUB_STRETCH_DAYS)),
+          readPlaces(token, at(CLUB_STRETCH_DAYS + 1), at(2 * CLUB_STRETCH_DAYS + 1)),
+        ])).flat();
+        setClubPlaces(places);
+        setDays([...new Set(places.map((place) => pragueDay(place.startUtc)))]);
+      } catch (error) {
+        setMoveError(error instanceof ManageError ? error.message : 'Volné termíny se nepodařilo načíst.');
+        setDays([]);
+      }
+      return;
+    }
     const from = new Date();
     const to = new Date();
     to.setDate(to.getDate() + 60);
@@ -231,6 +261,10 @@ export default function ManageBooking() {
     setDay(chosen);
     setSlots(null);
     setMoveError(null);
+    if (inClubDays) {
+      setSlots(clubPlaces.filter((place) => pragueDay(place.startUtc) === chosen));
+      return;
+    }
     try {
       setSlots(await freeSlots(booking.calendarId, booking.activityId, chosen));
     } catch {
@@ -286,18 +320,21 @@ export default function ManageBooking() {
         {booking.activityName} — {clinicMoment(booking.startUtc)}
       </Typography>
       <Typography variant="body2" sx={{ color: BRAND.muted }}>
-        Čas jsme uvolnili pro ostatní. Nový termín si můžete vybrat
-        na stránce objednání.
+        {inClubDays
+          ? 'Čas jsme uvolnili pro ostatní hráče. Nový termín si můžete vybrat přes odkaz od vašeho klubu.'
+          : 'Čas jsme uvolnili pro ostatní. Nový termín si můžete vybrat na stránce objednání.'}
       </Typography>
-      <Button
-        fullWidth
-        variant="contained"
-        disableElevation
-        href="/objednat"
-        sx={{ mt: 2.5, borderRadius: 999, py: 1.25, color: BRAND.ink, maxWidth: 420 }}
-      >
-        Vybrat nový termín
-      </Button>
+      {!inClubDays && (
+        <Button
+          fullWidth
+          variant="contained"
+          disableElevation
+          href="/objednat"
+          sx={{ mt: 2.5, borderRadius: 999, py: 1.25, color: BRAND.ink, maxWidth: 420 }}
+        >
+          Vybrat nový termín
+        </Button>
+      )}
     </Box>
   ) : null;
 
@@ -315,9 +352,15 @@ export default function ManageBooking() {
                 {booking.activityName}
                 {booking.serviceName !== '' && ` — ${booking.serviceName}`}
               </Typography>
-              <Typography data-testid="price-line" sx={{ fontWeight: 700 }}>
-                {bookingPriceLine(booking, offerPrice)}
-              </Typography>
+              {clubName !== '' && (
+                <Typography data-testid="club-line" sx={{ fontWeight: 700 }}>Klub: {clubName}</Typography>
+              )}
+              {/* A club agrees its own prices with the clinic, so an athlete is quoted none. */}
+              {!inClubDays && (
+                <Typography data-testid="price-line" sx={{ fontWeight: 700 }}>
+                  {bookingPriceLine(booking, offerPrice)}
+                </Typography>
+              )}
             </Box>
           </Pane>
 
@@ -329,6 +372,24 @@ export default function ManageBooking() {
                 </Alert>
               )}
 
+              {booking.needsRegistration === true && (
+                <Box sx={{ mb: 2.5, p: 2.25, borderRadius: 3, bgcolor: BRAND.accentWash, border: `1px solid ${BRAND.accentEdge}` }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: 17, mb: 0.5 }}>Dokončete registraci</Typography>
+                  <Typography variant="body2" sx={{ color: BRAND.muted, mb: 1.5 }}>
+                    Vyplňte údaje a dotazník před návštěvou. Na místě už nic nevypisujete a získáte přístup do svého portálu.
+                  </Typography>
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    disableElevation
+                    href={`/rezervace/${encodeURIComponent(token)}/registrace`}
+                    sx={{ borderRadius: 999, py: 1.25, minHeight: 48, color: BRAND.ink }}
+                  >
+                    Dokončit registraci
+                  </Button>
+                </Box>
+              )}
+
               {/*
                 A real https link to the server's .ics (inline, text/calendar): Safari on iPhone
                 and Mac offers "Add to calendar" for it, Android and desktop hand it to the
@@ -337,7 +398,7 @@ export default function ManageBooking() {
               <Box sx={{ mb: 2.5 }}>
                 <AddToCalendar
                   fullWidth
-                  icsContained
+                  icsContained={booking.needsRegistration !== true}
                   heading="Přidat do kalendáře"
                   variant="outlined"
                   icsUrl={calendarFileUrl(token)}
@@ -436,12 +497,14 @@ export default function ManageBooking() {
               </Box>
             ) : days.length === 0 ? (
               <Typography variant="body2" sx={{ color: BRAND.muted }}>
-                V nejbližších týdnech není volný termín.
+                {inClubDays ? 'Ve dnech vašeho klubu už není jiný volný termín.' : 'V nejbližších týdnech není volný termín.'}
                 {clinic?.phone.trim() ? ` Zavolejte nám prosím na ${clinic.phone.trim()}.` : ''}
               </Typography>
             ) : day === null ? (
               <>
-                <Typography variant="body2" sx={{ color: BRAND.muted, mb: 1 }}>Vyberte den:</Typography>
+                <Typography variant="body2" sx={{ color: BRAND.muted, mb: 1 }}>
+                  {inClubDays ? 'Vyberte jeden ze dnů vašeho klubu:' : 'Vyberte den:'}
+                </Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                   {days.map((d) => (
                     <Button

@@ -85,10 +85,12 @@ export interface LoadedQuestionnaire {
  */
 export const loadQuestionnaire = async (
   holdToken: string | null,
+  /** The link of the place an athlete got through their club, instead of a hold. */
+  bookingToken?: string,
 ): Promise<LoadedQuestionnaire> => {
   const { data } = await publicClient.post<ServerQuestionnaire>(
     '/api/public/questionnaire/for-booking',
-    { holdToken },
+    bookingToken === undefined ? { holdToken } : { holdToken: null, bookingToken },
   );
 
   return {

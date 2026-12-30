@@ -323,7 +323,10 @@ function splitE164(e164: string): { region: string; national: string } | null {
   return null;
 }
 
-export default function IntakeQuestionnaire() {
+export default function IntakeQuestionnaire({ forBooking = false }: {
+  /** /rezervace/:token/registrace: an athlete registers for the place they took through their club's link. */
+  forBooking?: boolean;
+}) {
   usePageTitle('Dotazník');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [derived, setDerived] = useState<Derived>(NOTHING_DERIVED);
@@ -333,7 +336,7 @@ export default function IntakeQuestionnaire() {
    * with the patient's own facts, and submits onto that patient. Without a token
    * it is the ordinary anonymous /dotaznik.
    */
-  const { token: completionToken } = useParams<{ token: string }>();
+  const { token: linkToken } = useParams<{ token: string }>();
   /*
    * What the completion link is finishing, as the server describes it: the
    * booked činnost and time, the deadline, the documents the činnost asks for,
@@ -341,14 +344,14 @@ export default function IntakeQuestionnaire() {
    * a 410/404/failure is a page of its own (see the render below).
    */
   const [completion, setCompletion] = useState<CompletionResult | 'loading' | null>(
-    completionToken ? 'loading' : null,
+    linkToken ? 'loading' : null,
   );
   const [completionAttempt, setCompletionAttempt] = useState(0);
   useEffect(() => {
-    if (!completionToken) return undefined;
+    if (!linkToken) return undefined;
     let alive = true;
     setCompletion('loading');
-    void openCompletionResult(completionToken).then((answer) => {
+    void openCompletionResult(linkToken, forBooking).then((answer) => {
       if (!alive) return;
       setCompletion(answer);
       if (answer.status !== 'ok') return;
@@ -373,7 +376,7 @@ export default function IntakeQuestionnaire() {
     return () => {
       alive = false;
     };
-  }, [completionToken, completionAttempt]);
+  }, [linkToken, forBooking, completionAttempt]);
   const completionView = completion !== null && completion !== 'loading' && completion.status === 'ok'
     ? completion.view
     : null;
@@ -397,7 +400,7 @@ export default function IntakeQuestionnaire() {
    * the banner to vanish mid-sentence. If it has lapsed by the time they send,
    * the server says so — see the note on `heldToken` where it is submitted.
    */
-  const [held] = useState<HeldBooking | null>(readHeld);
+  const [held] = useState<HeldBooking | null>(() => (forBooking ? null : readHeld()));
   /* The marketing consent's wording and whether it is shown are the clinic's,
      set in Nastavení. The legally required consents below are not. */
   const { settings: consentSettings } = useConsentSettings();
@@ -412,9 +415,13 @@ export default function IntakeQuestionnaire() {
    */
   /* On a completion link the questionnaire is asked ONLY when the server says so
      (default: not asked); otherwise the held činnost decides, as before. */
-  const questionnaireRule: QuestionnaireRequirement | undefined = completionToken
+  const questionnaireRule: QuestionnaireRequirement | undefined = linkToken
     ? (completionView?.questionnaire ?? 'NotAsked')
     : held?.questionnaireRequirement;
+  /* The činnost they are here for and the consents it insists on: the held one, or that of an athlete's own place. */
+  const reservedActivity = forBooking ? completionView?.appointment ?? null : held;
+  const reportRequired = (forBooking ? completionView : held)?.requiresReportByEmail === true;
+  const clubSharingRequired = (forBooking ? completionView : held)?.requiresClubSharing === true;
   const { asked: questionnaireAskedFor, required: questionnaireRequired } =
     questionnaireStance(questionnaireRule);
 
@@ -439,12 +446,12 @@ export default function IntakeQuestionnaire() {
 
     let abandoned = false;
 
-    loadQuestionnaire(held?.token ?? null)
+    loadQuestionnaire(held?.token ?? null, forBooking ? linkToken : undefined)
       .then((loaded) => { if (!abandoned) setQuestionnaire(loaded); })
       .catch(() => { if (!abandoned) setQuestionnaireLoadFailed(true); });
 
     return () => { abandoned = true; };
-  }, [questionnaireAskedFor, held, questionnaireAttempt]);
+  }, [questionnaireAskedFor, held, forBooking, linkToken, questionnaireAttempt]);
 
   const openQuestionnaire = (): void => {
     if (questionnaireLoadFailed) {
@@ -781,11 +788,11 @@ export default function IntakeQuestionnaire() {
      * straight to the form without booking has no činnost, so neither applies —
      * and that is right, because there is nothing to refuse them.
      */
-    if (held?.requiresReportByEmail === true && !form.consentReportEmail) {
+    if (reportRequired && !form.consentReportEmail) {
       next.consentReportEmail = txt['formulare.consent.report.error'];
     }
 
-    if (held?.requiresClubSharing === true && !form.consentClub) {
+    if (clubSharingRequired && !form.consentClub) {
       next.consentClub = txt['formulare.consent.club.error'];
     }
 
@@ -934,7 +941,8 @@ export default function IntakeQuestionnaire() {
          * another time is better than losing everything they typed.
          */
         holdToken: held?.token,
-      }, completionToken);
+        bookingToken: forBooking ? linkToken : undefined,
+      }, forBooking ? undefined : linkToken);
 
       clearIdempotencyKey();
 
@@ -1138,7 +1146,7 @@ export default function IntakeQuestionnaire() {
 
   /* ── A link that does not open a registration ── */
 
-  if (completionToken && completion !== null && completionView === null) {
+  if (linkToken && completion !== null && completionView === null) {
     return (
       <PublicLayout clinic={clinic}>
         <NoticeScreen maxWidth={760} head={<PageTitle>Dokončete registraci</PageTitle>}>
@@ -1146,7 +1154,8 @@ export default function IntakeQuestionnaire() {
             <Box role="status" sx={{ color: LABEL_COLOR, fontSize: 15 }}>Načítáme vaši rezervaci…</Box>
           ) : (
             <LinkProblem
-              kind={completion.status === 'expired' ? 'expired' : completion.status === 'missing' ? 'missing' : 'failed'}
+              kind={completion.status === 'expired' ? 'expired' : completion.status !== 'missing' ? 'failed' : forBooking ? 'registered' : 'missing'}
+              bookingUrl={`/rezervace/${encodeURIComponent(linkToken)}`}
               phone={clinic?.phone ?? ''}
               onRetry={() => setCompletionAttempt((attempt) => attempt + 1)}
             />
@@ -1702,21 +1711,21 @@ export default function IntakeQuestionnaire() {
                 checked={form.consentTreatment}
                 onChange={(value) => set('consentTreatment', value)}
                 error={errors.consentTreatment}
-                title={held !== null
-                  ? fillText(txt['formulare.consent.treatment.title.activity'], { activity: held.activityName })
+                title={reservedActivity !== null
+                  ? fillText(txt['formulare.consent.treatment.title.activity'], { activity: reservedActivity.activityName })
                   : txt['formulare.consent.treatment.title.generic']}
-                detail={held !== null
-                  ? fillText(txt['formulare.consent.treatment.detail.activity'], { activity: held.activityName, service: held.serviceName })
+                detail={reservedActivity !== null
+                  ? fillText(txt['formulare.consent.treatment.detail.activity'], { activity: reservedActivity.activityName, service: reservedActivity.serviceName })
                   : txt['formulare.consent.treatment.detail.generic']}
               />
               <ConsentRow
-                required={held?.requiresReportByEmail === true}
+                required={reportRequired}
                 checked={form.consentReportEmail}
                 onChange={(value) => set('consentReportEmail', value)}
                 error={errors.consentReportEmail}
                 title={txt['formulare.consent.report.title']}
-                detail={held?.requiresReportByEmail === true
-                  ? fillText(txt['formulare.consent.report.detail.required'], { activity: held.activityName })
+                detail={reportRequired
+                  ? fillText(txt['formulare.consent.report.detail.required'], { activity: reservedActivity?.activityName ?? '' })
                   : txt['formulare.consent.report.detail.optional']}
               />
               {consentSettings.communicationVisible && (
@@ -1728,13 +1737,13 @@ export default function IntakeQuestionnaire() {
                 />
               )}
               <ConsentRow
-                required={held?.requiresClubSharing === true}
+                required={clubSharingRequired}
                 checked={form.consentClub}
                 onChange={(value) => set('consentClub', value)}
                 error={errors.consentClub}
                 title={txt['formulare.consent.club.title']}
-                detail={held?.requiresClubSharing === true
-                  ? fillText(txt['formulare.consent.club.detail.required'], { activity: held.activityName })
+                detail={clubSharingRequired
+                  ? fillText(txt['formulare.consent.club.detail.required'], { activity: reservedActivity?.activityName ?? '' })
                   : txt['formulare.consent.club.detail.optional']}
               />
             </Box>

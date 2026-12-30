@@ -9,6 +9,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { VIEWPORTS, setViewport } from '../../test/viewport';
 
 const readBooking = vi.fn();
+const readPlaces = vi.fn();
+const rescheduleBooking = vi.fn();
+const cancelBooking = vi.fn();
 const submitFeedback = vi.fn();
 /* The public offer, for the price of the booking's činnost (Etapa 12). */
 const bookableOffer = vi.fn();
@@ -20,7 +23,7 @@ vi.mock('../../api/publicBooking', async () => {
 
 vi.mock('../../api/publicManage', async () => {
   const actual = await vi.importActual<typeof import('../../api/publicManage')>('../../api/publicManage');
-  return { ...actual, readBooking };
+  return { ...actual, readBooking, readPlaces, rescheduleBooking, cancelBooking };
 });
 
 vi.mock('../../api/feedback', async () => {
@@ -103,6 +106,37 @@ describe('/rezervace/:token', () => {
     expect(await screen.findByTestId('price-line')).toHaveTextContent('Cena: 1 200 Kč');
     expect(screen.getByTestId('price-line')).not.toHaveTextContent('upraveno');
     expect(bookableOffer).not.toHaveBeenCalled();
+  });
+
+  it('offers a club athlete only their club days, the registration, and no way outside the club', async () => {
+    const club = { ...booking, listPriceCzk: 1600, clubName: 'FC Příklad', inClubDays: true, needsRegistration: true };
+    readBooking.mockResolvedValue(club);
+    readPlaces.mockReset()
+      .mockResolvedValueOnce([{ startUtc: '2026-11-02T08:00:00Z', endUtc: '2026-11-02T08:40:00Z' }, { startUtc: '2026-11-02T09:00:00Z', endUtc: '2026-11-02T09:40:00Z' }])
+      .mockResolvedValueOnce([{ startUtc: '2027-02-01T23:30:00Z', endUtc: '2027-02-02T00:10:00Z' }]);
+    rescheduleBooking.mockReset().mockResolvedValue({ ...club, needsRegistration: false, startUtc: '2026-11-02T09:00:00Z' });
+    cancelBooking.mockReset().mockResolvedValue({ ...club, isCancelled: true });
+    renderManage();
+
+    expect(await screen.findByTestId('club-line')).toHaveTextContent('Klub: FC Příklad');
+    expect(screen.queryByTestId('price-line')).not.toBeInTheDocument();
+    expect(bookableOffer).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Dokončit registraci' })).toHaveAttribute('href', '/rezervace/tok/registrace');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Přesunout na jiný čas' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Vyberte jeden ze dnů vašeho klubu:')).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['po 2. 11.', 'út 2. 2.', 'Zavřít']);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'po 2. 11.' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '10:00' }));
+    await waitFor(() => expect(rescheduleBooking).toHaveBeenCalledWith('tok', '2026-11-02T09:00:00Z', 'act-1'));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Dokončit registraci' })).not.toBeInTheDocument());
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Zrušit termín' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ano, zrušit' }));
+    expect(await screen.findByText(/přes odkaz od vašeho klubu/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Vybrat nový termín' })).not.toBeInTheDocument();
   });
 
   it('says "Cena na dotaz" when nobody knows a price', async () => {

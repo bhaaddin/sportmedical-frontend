@@ -89,7 +89,10 @@ describe('what each club e-mail is for', () => {
 
   it.each([['created', 2, 0], ['moved', 4, 0], ['remind', 0, 1], ['cancelled', 2, 0]] as const)('names the club in the e-mail "%s" of an athlete who came through its link', (kind, club, other) => {
     expect(preview(kind, club)).toMatch(/Klubová objednávka[\s\S]*FC Příklad/);
-    expect(preview(kind, club)).not.toMatch(/Změnit nebo zrušit|jiný termín|náhradní termín/);
+    // They change the place within the club's days and register for it; booking outside the club is not offered.
+    expect(preview(kind, club).includes('Změnit nebo zrušit')).toBe(kind !== 'cancelled');
+    expect(preview(kind, club).includes('Dokončit registraci')).toBe(kind === 'created' || kind === 'moved');
+    expect(preview(kind, club)).not.toMatch(/náhradní termín/);
     expect(preview(kind, other)).not.toContain('Klubová objednávka');
     expect(template(kind)).toContain('<!--if:klub.nazev-->');
     expect(caseOfField('term', 'club', kind)).toBe(club);

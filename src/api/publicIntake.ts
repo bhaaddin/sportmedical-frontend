@@ -159,6 +159,8 @@ export interface IntakeRequest {
    * they typed.
    */
   holdToken?: string;
+  /** The link of the place an athlete already has through their club, when they register for it. */
+  bookingToken?: string;
   /**
    * Anti-abuse honeypot. Rendered visually hidden and never focusable;
    * a non-empty value means a bot filled the form. Always sent as ''.
@@ -343,6 +345,9 @@ export interface CompletionView {
   requireDateOfBirth: boolean;
   /** Whether the health questionnaire is asked for on this link (default: not asked). */
   questionnaire: 'NotAsked' | 'Optional' | 'Required';
+  /** Consents the činnost is not done without; only an athlete's own link says so. */
+  requiresReportByEmail?: boolean;
+  requiresClubSharing?: boolean;
 }
 
 export type CompletionResult =
@@ -395,6 +400,8 @@ export function normaliseCompletion(raw: Record<string, unknown>): CompletionVie
     appointment,
     requireDateOfBirth: typeof required === 'boolean' ? required : true,
     questionnaire,
+    requiresReportByEmail: raw.requiresReportByEmail === true,
+    requiresClubSharing: raw.requiresClubSharing === true,
   };
 }
 
@@ -403,11 +410,16 @@ export function normaliseCompletion(raw: Record<string, unknown>): CompletionVie
  * {@link openCompletion} cannot: 410 is "the deadline passed and the reservation
  * is gone" (a calm page with a way to book again), 404 is "unknown or used",
  * anything else is a failed load worth a "Zkusit znovu".
+ *
+ * With `forBooking` the token is the link of an athlete's own place in a club's
+ * order; 404 then means it is somebody's already, or cancelled.
  */
-export async function openCompletionResult(token: string): Promise<CompletionResult> {
+export async function openCompletionResult(token: string, forBooking = false): Promise<CompletionResult> {
   try {
     const res = await publicClient.get<Record<string, unknown>>(
-      `/api/public/intake/complete/${encodeURIComponent(token)}`,
+      forBooking
+        ? `/api/public/booking/manage/${encodeURIComponent(token)}/registration`
+        : `/api/public/intake/complete/${encodeURIComponent(token)}`,
     );
     return { status: 'ok', view: normaliseCompletion(res.data ?? {}) };
   } catch (error) {

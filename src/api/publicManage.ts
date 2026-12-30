@@ -41,6 +41,18 @@ export interface ManagedBooking {
    */
   agreedPriceCzk?: number | null;
   listPriceCzk?: number | null;
+  /** The club whose order the place is in; null for an ordinary booking. */
+  clubName?: string | null;
+  /** It may move only within the days the club holds: its free times come from `readPlaces`. */
+  inClubDays?: boolean;
+  /** Nobody is registered for it yet: the athlete does it at /rezervace/:token/registrace. */
+  needsRegistration?: boolean;
+}
+
+/** One free time the booking may be moved to. */
+export interface ManagedPlace {
+  startUtc: string;
+  endUtc: string;
 }
 
 interface ApiResult<T> {
@@ -114,6 +126,20 @@ export const cancelBooking = async (token: string): Promise<ManagedBooking> => {
     return data.data;
   } catch (error) {
     throw complain(error, 'Termín se nepodařilo zrušit. Zkuste to prosím znovu.');
+  }
+};
+
+/** The free times the booking may be moved to, both days included; for a club's athlete only the club's own. */
+export const readPlaces = async (token: string, from: string, to: string): Promise<ManagedPlace[]> => {
+  try {
+    const { data } = await publicClient.get<ApiResult<ManagedPlace[]>>(
+      `/api/public/booking/manage/${encodeURIComponent(token)}/places`,
+      { params: { from, to } },
+    );
+
+    return data.data;
+  } catch (error) {
+    throw complain(error, 'Volné termíny se nepodařilo načíst.');
   }
 };
 

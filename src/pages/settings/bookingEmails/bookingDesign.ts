@@ -322,8 +322,8 @@ export function bookingSample(kind: BookingKind, gender: Gender, which: number, 
     'termin.puvodni_skupina': which === 2 ? 'Fyzioterapie' : 'Sportovní lékařské prohlídky', 'termin.puvodni_delka': which === 2 ? '45 minut' : '30 minut',
     'zmena.termin': yes(time), 'zmena.cinnost': yes(activity), 'zmena.jen_termin': yes(time && !activity), 'zmena.jen_cinnost': yes(activity && !time), 'zmena.oboji': yes(activity && time),
     'zmena.sluzba': yes(activity && which === 2), 'zmena.jina_delka': yes(activity), 'zmena.stejna_delka': yes(kind === 'moved' && !activity),
-    // An athlete's place belongs to the club's order: they are sent no link to change it, nor to book outside the club.
-    'odkaz.sprava': club ? '' : '#', 'odkaz.kalendar': '#', 'odkaz.objednat': club ? '' : '#', 'odkaz.dokonceni': (kind === 'created' && which === 1) || (kind === 'moved' && which === 3) ? '#' : '',
+    // An athlete changes their place within the club's days and registers for it; booking outside the club is not offered.
+    'odkaz.sprava': '#', 'odkaz.kalendar': '#', 'odkaz.objednat': club ? '' : '#', 'odkaz.dokonceni': (kind === 'created' && which === 1) || (kind === 'moved' && which === 3) || (club && (kind === 'created' || kind === 'moved')) ? '#' : '',
     'klub.nazev': club ? 'FC Příklad' : '',
     duvod: kind === 'cancelled' && which === 1 ? 'Lékař onemocněl.' : '',
   };

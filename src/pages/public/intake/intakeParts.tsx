@@ -124,9 +124,12 @@ export function RequiredDocuments({ documents }: { documents: CompletionDocument
  * that did not work and may simply be tried again.
  */
 export function LinkProblem({
-  kind, phone, onRetry,
+  kind, phone, onRetry, bookingUrl,
 }: {
-  kind: 'expired' | 'missing' | 'failed';
+  /** `registered`: an athlete's place that has its patient already, or is gone. */
+  kind: 'expired' | 'missing' | 'failed' | 'registered';
+  /** Where the `registered` page leads: the athlete's own booking. */
+  bookingUrl?: string;
   phone: string;
   onRetry?: () => void;
 }) {
@@ -136,6 +139,17 @@ export function LinkProblem({
   if (kind === 'failed') {
     return (
       <LoadError what="Registraci se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu." onRetry={onRetry} />
+    );
+  }
+  if (kind === 'registered') {
+    return (
+      <>
+        <PanelTitle>Registrace už není potřeba</PanelTitle>
+        <Typography role="status" sx={{ fontSize: 16, color: '#5C6067', lineHeight: 1.6, maxWidth: '56ch' }}>
+          Registraci k tomuto termínu už máme, nebo byl termín zrušen.
+        </Typography>
+        <Box><Button variant="contained" href={bookingUrl} sx={ctaSx(50)}>Zobrazit rezervaci</Button></Box>
+      </>
     );
   }
   const message = kind === 'expired' ? expiredText : invalidText;

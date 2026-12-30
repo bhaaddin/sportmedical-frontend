@@ -160,6 +160,19 @@ describe('choosing a time and registering', () => {
     expect(await screen.findByTestId('booked-email')).toHaveTextContent('Potvrzení posíláme na jan@email.cz.');
   });
 
+  it('leads on to the registration and to the change of the term through the player\'s own link', async () => {
+    claimClubSlot.mockResolvedValue({ failure: 'None', startUtc: '2026-10-27T08:15:00Z', endUtc: '2026-10-27T08:30:00Z', manageToken: 'tok 9' });
+    renderClub();
+
+    await userEvent.click(await screen.findByRole('button', { name: /09:15/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
+
+    expect(await screen.findByRole('link', { name: 'Dokončit registraci' })).toHaveAttribute('href', '/rezervace/tok%209/registrace');
+    expect(screen.getByRole('link', { name: 'Změnit nebo zrušit termín' })).toHaveAttribute('href', '/rezervace/tok%209');
+  });
+
   it('the server\'s own refusal is shown and the form stays', async () => {
     claimClubSlot.mockRejectedValue(new Error('Tento čas už si vzal někdo jiný.'));
     renderClub();

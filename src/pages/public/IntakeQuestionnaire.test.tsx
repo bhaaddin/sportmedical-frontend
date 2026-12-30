@@ -13,6 +13,7 @@ import type { CompletionResult, CompletionView } from '../../api/publicIntake';
 import { VIEWPORTS, setViewport } from '../../test/viewport';
 
 const openCompletionResult = vi.fn();
+const loadQuestionnaire = vi.hoisted(() => vi.fn().mockResolvedValue({ name: 'Zdravotní dotazník', definition: null }));
 
 vi.mock('../../api/publicIntake', async () => {
   const actual = await vi.importActual<typeof import('../../api/publicIntake')>('../../api/publicIntake');
@@ -26,7 +27,7 @@ vi.mock('../../api/publicContactCheck', () => ({
 }));
 
 vi.mock('../../api/publicQuestionnaire', () => ({
-  loadQuestionnaire: vi.fn().mockResolvedValue({ name: 'Zdravotní dotazník', definition: null }),
+  loadQuestionnaire,
 }));
 
 vi.mock('../../api/consentSettings', () => ({
@@ -101,7 +102,7 @@ describe('the reservation and the prefilled facts', () => {
     expect(within(card).getByText('Vaše rezervace: Základní sportovní prohlídka, pondělí 26. října v 10:00')).toBeInTheDocument();
     expect(within(card).getByText('Sportovní lékařské prohlídky')).toBeInTheDocument();
     expect(within(card).getByText(/Registraci dokončete do pondělí 26\. října/)).toBeInTheDocument();
-    expect(openCompletionResult).toHaveBeenCalledWith('tok-1');
+    expect(openCompletionResult).toHaveBeenCalledWith('tok-1', false);
     // The summary sits above the form.
     const form = screen.getByRole('textbox', { name: 'Jméno' });
     expect(card.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -258,5 +259,36 @@ describe('three layouts', () => {
 
     expect(document.querySelector('[data-pinned="true"]')).toBeNull();
     expect(screen.getByRole('button', { name: 'Dokončit registraci' })).toBeInTheDocument();
+  });
+});
+
+describe('/rezervace/:token/registrace — an athlete from a club link', () => {
+  const renderAthlete = () =>
+    render(
+      <MemoryRouter initialEntries={['/rezervace/tok-2/registrace']}>
+        <Routes>
+          <Route path="/rezervace/:token/registrace" element={<IntakeQuestionnaire forBooking />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it('opens on their own place, asks its questionnaire and marks the consents its činnost insists on', async () => {
+    openCompletionResult.mockResolvedValue(ok({ deadlineUtc: null, requireDateOfBirth: true, questionnaire: 'Required', requiresReportByEmail: true }));
+    renderAthlete();
+
+    expect(await screen.findByTestId('reservation-summary')).toHaveTextContent('Základní sportovní prohlídka');
+    expect(openCompletionResult).toHaveBeenCalledWith('tok-2', true);
+    expect(loadQuestionnaire).toHaveBeenLastCalledWith(null, 'tok-2');
+    expect(screen.getByDisplayValue('jan@example.cz')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dokončit registraci' })).toBeInTheDocument();
+  });
+
+  it('leads back to the booking when somebody is registered for it already', async () => {
+    openCompletionResult.mockResolvedValue({ status: 'missing' });
+    renderAthlete();
+
+    expect(await screen.findByText('Registrace už není potřeba')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zobrazit rezervaci' })).toHaveAttribute('href', '/rezervace/tok-2');
+    expect(screen.queryByRole('link', { name: 'Vybrat nový termín' })).not.toBeInTheDocument();
   });
 });

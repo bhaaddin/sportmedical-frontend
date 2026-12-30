@@ -18,6 +18,9 @@ export const CAL_DEFAULTS = {
   'formulare.club-reg.done.calendar': 'Váš termín uvidí i ordinace v kalendáři.',
   'formulare.club-reg.done.email': 'Potvrzení posíláme na {email}.',
   'formulare.club-reg.done.ics': 'Přidat do kalendáře',
+  'formulare.club-reg.done.register.line': 'Vyplňte údaje a dotazník před návštěvou, na místě už nic nevypisujete.',
+  'formulare.club-reg.done.register': 'Dokončit registraci',
+  'formulare.club-reg.done.manage': 'Změnit nebo zrušit termín',
   /* Etapa 12, "Ceny doplnit všude": the price beside every činnost, and who pays it. */
   'formulare.club-reg.price.club': 'hradí klub',
   'formulare.club-reg.price.none': 'bez ceny',

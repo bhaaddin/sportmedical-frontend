@@ -80,6 +80,8 @@ export default function App() {
                 to their own appointment can never get there. That is exactly
                 what the confirmation's button did until this route existed. */}
             <Route path="/rezervace/:token" element={<Suspense fallback={<PageLoader />}><ManageBooking /></Suspense>} />
+            {/* Registrace hráče z klubového odkazu: totožnost je odkaz na jeho vlastní termín. */}
+            <Route path="/rezervace/:token/registrace" element={<Suspense fallback={<PageLoader />}><IntakeQuestionnaire forBooking /></Suspense>} />
             <Route path="/klub/:token" element={<Suspense fallback={<PageLoader />}><ClubRegistration /></Suspense>} />
             <Route path="/klub-objednavka/:token" element={<Suspense fallback={<PageLoader />}><ClubOrderForm /></Suspense>} />
             <Route path="/hodnoceni/:token" element={<Suspense fallback={<PageLoader />}><FeedbackPage /></Suspense>} />
