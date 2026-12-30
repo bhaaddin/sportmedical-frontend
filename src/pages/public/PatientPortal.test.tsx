@@ -474,6 +474,26 @@ describe('moving an appointment', () => {
     expect(openPortal).toHaveBeenCalledTimes(2);
   });
 
+  it('shows two rows of days at a time and turns to the later ones without losing the first', async () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => `2027-03-${String(i + 1).padStart(2, '0')}`);
+    openPortal.mockResolvedValue(dashboard({ appointments: [upcoming({ canMove: true })] }));
+    portalFreeTimes.mockResolvedValueOnce(twenty.map((d) => ({ startUtc: `${d}T08:00:00Z`, endUtc: `${d}T09:00:00Z` }))).mockResolvedValue([]);
+    renderPortal();
+    await userEvent.click(await screen.findByRole('button', { name: 'Přesunout termín' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Přesunout termín' });
+    const days = () => within(within(dialog).getByRole('group', { name: 'Den' })).getAllByRole('button');
+    expect(await within(dialog).findByRole('button', { name: 'Další dny' })).toBeInTheDocument();
+    const first = days().map((d) => d.textContent);
+    expect(first.length).toBeLessThan(20);
+    expect(within(dialog).queryByRole('button', { name: 'Předchozí dny' })).toBeNull();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Další dny' }));
+    expect(days().map((d) => d.textContent)).not.toEqual(first);
+    expect(portalFreeTimes).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Předchozí dny' }));
+    expect(days().map((d) => d.textContent)).toEqual(first);
+  });
+
   it('asks for the free times again when somebody was faster', async () => {
     openPortal.mockResolvedValue(dashboard({ appointments: [upcoming({ canMove: true })] }));
     portalFreeTimes.mockResolvedValue(free);

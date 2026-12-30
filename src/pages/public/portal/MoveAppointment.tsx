@@ -17,6 +17,9 @@ import { pragueDay } from './portalText';
 
 /** How far ahead one question to the server reaches; "Další dny" asks for the next stretch. */
 const STRETCH_DAYS = 42;
+/** Two rows of days at a time, so the hours stay in sight right under them. */
+const DAYS_ON_PHONE = 8;
+const DAYS_ON_WIDE = 14;
 
 const plusDays = (iso: string, days: number): string => {
   const date = new Date(`${iso}T12:00:00Z`);
@@ -50,28 +53,47 @@ export default function MoveAppointment({ token, person, appointment, phone, onC
   const small = useMediaQuery('(max-width: 600px)');
   const [times, setTimes] = useState<PortalFreeTime[] | null>(null);
   const [until, setUntil] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
   const [day, setDay] = useState<string | null>(null);
   const [start, setStart] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [complaint, setComplaint] = useState<string | null>(null);
 
-  const read = useCallback(async (from: string, keep: PortalFreeTime[]): Promise<void> => {
+  const read = useCallback(async (from: string, keep: PortalFreeTime[]): Promise<PortalFreeTime[] | null> => {
     const to = plusDays(from, STRETCH_DAYS - 1);
     try {
       const found = await portalFreeTimes(token, person, appointment.id, from, to);
       setTimes([...keep, ...found]);
+      setUntil(to);
+      return found;
     } catch (error) {
       setTimes(keep);
+      // What was not read is asked for again by the same button.
+      setUntil(plusDays(from, -1));
       setComplaint(error instanceof PortalRequestError ? error.message : 'Volné termíny se nepodařilo načíst.');
+      return null;
     }
-    setUntil(to);
   }, [token, person, appointment.id]);
 
   useEffect(() => { void read(pragueDay(Date.now()), []); }, [read]);
 
   const days = useMemo(() => [...new Set((times ?? []).map((time) => pragueDay(time.startUtc)))], [times]);
-  const shownDay = day ?? days[0] ?? null;
+  const size = small ? DAYS_ON_PHONE : DAYS_ON_WIDE;
+  const daysShown = days.slice(page * size, (page + 1) * size);
+  const shownDay = day ?? daysShown[0] ?? null;
   const ofDay = (times ?? []).filter((time) => pragueDay(time.startUtc) === shownDay);
+
+  const turnTo = (next: number): void => { setPage(next); setDay(null); setStart(null); };
+  const showLater = async (): Promise<void> => {
+    if (until === null || times === null) return;
+    setComplaint(null);
+    if ((page + 1) * size < days.length) { turnTo(page + 1); return; }
+    const found = await read(plusDays(until, 1), times);
+    if (found === null) return;
+    if (found.length === 0) setComplaint('V dalších týdnech zatím volný termín není.');
+    // A part-filled page fills up first; only a full one gives way to the next.
+    else if (daysShown.length === size) turnTo(page + 1);
+  };
 
   const move = async (): Promise<void> => {
     if (start === null || busy) return;
@@ -85,7 +107,7 @@ export default function MoveAppointment({ token, person, appointment, phone, onC
       setBusy(false);
       // Somebody else took it: what is still free is asked again.
       if (error instanceof PortalRequestError && error.status === 409) {
-        setStart(null);
+        turnTo(0);
         setTimes(null);
         void read(pragueDay(Date.now()), []);
       }
@@ -115,7 +137,7 @@ export default function MoveAppointment({ token, person, appointment, phone, onC
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <FieldLabel>Den</FieldLabel>
                 <Box role="group" aria-label="Den" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 1 }}>
-                  {days.map((iso) => {
+                  {daysShown.map((iso) => {
                     const chosen = iso === shownDay;
                     const { week, date } = dayParts(iso);
                     return (
@@ -155,10 +177,9 @@ export default function MoveAppointment({ token, person, appointment, phone, onC
               </Box>
             )}
             {until !== null && (
-              <Box>
-                <Button onClick={() => { setComplaint(null); void read(plusDays(until, 1), times); }} sx={{ minHeight: 44, px: 1, ml: -1, color: '#A8560D' }}>
-                  Další dny
-                </Button>
+              <Box sx={{ display: 'flex', gap: 1, ml: -1 }}>
+                {page > 0 && <Button onClick={() => turnTo(page - 1)} sx={{ minHeight: 44, px: 1, color: '#A8560D' }}>Předchozí dny</Button>}
+                <Button onClick={() => { void showLater(); }} sx={{ minHeight: 44, px: 1, color: '#A8560D' }}>Další dny</Button>
               </Box>
             )}
           </>
