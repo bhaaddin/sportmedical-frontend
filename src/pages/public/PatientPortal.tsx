@@ -229,7 +229,7 @@ export default function PatientPortal() {
     prehled: () => page(
       isSelf ? `Dobrý den, ${dashboard.givenName}` : 'Přehled',
       <>
-        {next !== undefined ? <NextAppointmentCard appointment={next} address={address} {...actions} /> : nothingAhead}
+        {next !== undefined ? <NextAppointmentCard appointment={next} address={address} own={dashboard.me?.isSelf !== false} {...actions} /> : nothingAhead}
         {me?.paperwork && (
           <PaperworkCard key={person ?? 'self'} token={token} person={person} paperwork={me.paperwork} onDone={() => { void done('Děkujeme, dotazník máme.'); }} />
         )}

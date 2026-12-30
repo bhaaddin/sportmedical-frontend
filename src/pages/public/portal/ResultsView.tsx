@@ -39,7 +39,7 @@ export function MeasureTile({ label, value, unit }: { label: string; value: stri
 export const tileGrid = {
   display: 'grid',
   gap: '12px',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(132px, 100%), 1fr))',
 } as const;
 
 /** The tiles of one measurement. */
@@ -126,8 +126,8 @@ function AllMeasurements({ list }: { list: Measurement[] }) {
       </Box>
     );
   }
-  const cell = { py: '13px', px: 1.5, fontSize: 15, borderTop: `1px solid ${BRAND.line}`, fontVariantNumeric: 'tabular-nums' } as const;
-  const head = { py: 1.25, px: 1.5, textAlign: 'left', fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: LABEL_COLOR } as const;
+  const cell = { py: '13px', px: 1, fontSize: 15, borderTop: `1px solid ${BRAND.line}`, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } as const;
+  const head = { py: 1.25, px: 1, textAlign: 'left', fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: LABEL_COLOR } as const;
   return (
     <Box sx={{ overflowX: 'auto' }}>
       <Box component="table" aria-label="Všechna měření" sx={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -160,6 +160,7 @@ function AllMeasurements({ list }: { list: Measurement[] }) {
 
 export default function ResultsView({ results }: { results: PortalResult[] | undefined }) {
   const list = toMeasurements(results);
+  const besideEachOther = useDevice() === 'desktop';
   const [latest] = list;
 
   const heading = (
@@ -182,9 +183,9 @@ export default function ResultsView({ results }: { results: PortalResult[] | und
     );
   }
 
-  /* The latest measurement beside the table of all of them; each scrolls on its own, so the whole history is never a long page. */
+  /* On a desktop the latest measurement stands beside the table of all of them and each scrolls on its own; a tablet has no room for both, so they follow each other. */
   return (
-    <PublicMain maxWidth="none" workspace columns="minmax(0, 1fr) minmax(0, 1.25fr)" head={heading} gap={2.5}>
+    <PublicMain maxWidth="none" workspace={besideEachOther} columns={besideEachOther ? 'minmax(0, 1fr) minmax(0, 1.25fr)' : undefined} head={heading} gap={2.5}>
       <Pane
         labelledBy="latest-measurement"
         title={<PanelTitle id="latest-measurement">Poslední měření</PanelTitle>}

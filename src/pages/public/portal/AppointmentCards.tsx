@@ -16,7 +16,7 @@ export interface AppointmentActions {
 }
 
 /** The next visit, large: the one thing the patient opened the portal for. */
-export function NextAppointmentCard({ appointment, address, onMove, onCancel }: AppointmentActions & { appointment: PortalAppointment; address: string }) {
+export function NextAppointmentCard({ appointment, address, own = true, onMove, onCancel }: AppointmentActions & { appointment: PortalAppointment; address: string; own?: boolean }) {
   const soon = daysAway(appointment.startUtc);
   const where = [lengthText(appointment), address].filter(Boolean).join(' · ');
   const movable = canStillMove(appointment);
@@ -25,7 +25,7 @@ export function NextAppointmentCard({ appointment, address, onMove, onCancel }: 
   return (
     <Panel labelledBy="next-appointment" sx={{ borderColor: BRAND.accentEdge, gap: 1.25 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <FieldLabel sx={{ color: '#A8560D' }}><span id="next-appointment">Váš příští termín</span></FieldLabel>
+        <FieldLabel sx={{ color: '#A8560D' }}><span id="next-appointment">{own ? 'Váš příští termín' : 'Příští termín'}</span></FieldLabel>
         {soon !== null && <Pill tone="dark">{soon}</Pill>}
         <Box sx={{ flex: 1 }} />
         <Pill tone={appointment.status === 'Scheduled' ? 'accent' : 'ok'}>{STATUS_LABELS[appointment.status] ?? appointment.status}</Pill>
@@ -57,7 +57,7 @@ export function AppointmentRow({ appointment, past = false, onMove, onCancel }: 
         <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{appointment.activityName || 'Termín'}</Typography>
         <Typography sx={{ fontSize: 14, color: LABEL_COLOR }}>
           {longWhen(appointment.startUtc)}
-          {STATUS_LABELS[appointment.status] !== undefined ? ` · ${STATUS_LABELS[appointment.status].toLowerCase()}` : ''}
+          {!(past && appointment.status === 'Scheduled') && STATUS_LABELS[appointment.status] !== undefined ? ` · ${STATUS_LABELS[appointment.status].toLowerCase()}` : ''}
         </Typography>
         <Typography data-testid="price-line" sx={{ fontSize: 14, fontWeight: 600 }}>{patientPriceLine(appointment)}</Typography>
         {!past && (

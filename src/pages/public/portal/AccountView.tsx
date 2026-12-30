@@ -58,7 +58,10 @@ function ContactForm({ token, person, contact, value, needsPassword, onSaved, on
       {contact === 'email' ? (
         <EmailTextField label="Nový e-mail" value={next} onChange={(typed) => { setNext(typed); setComplaint(null); }} onRefusedChange={setRefused} error={field !== undefined} helperText={field} autoFocus fullWidth disabled={busy} />
       ) : (
-        <PhoneField label="Nový telefon" value={next} onChange={(typed) => { setNext(typed); setComplaint(null); }} error={field !== undefined} helperText={field} autoFocus disabled={busy} showCountryNote={false} />
+        <Box sx={{ display: 'grid', gap: 0.75 }}>
+          <FieldLabel>Nový telefon</FieldLabel>
+          <PhoneField label="Nový telefon" value={next} onChange={(typed) => { setNext(typed); setComplaint(null); }} error={field !== undefined} helperText={field} autoFocus disabled={busy} showCountryNote={false} />
+        </Box>
       )}
       {contact === 'email' && needsPassword && (
         <TextField
