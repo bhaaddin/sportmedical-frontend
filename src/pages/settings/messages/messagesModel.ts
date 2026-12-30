@@ -4,7 +4,7 @@
  */
 import type { EmailPlaceholder, EmailTemplate, SendTarget, TemplateAudience } from '../../../api/emailTemplates';
 import { BookingApiError } from '../../../api/apiError';
-import { BOOKING_CODE, BOOKING_KINDS, BOOKING_TITLE, BOOKING_WHEN, CLUB_KINDS, bookingKindOf } from '../bookingEmails/bookingKinds';
+import { BOOKING_CODE, BOOKING_KINDS, BOOKING_TITLE, BOOKING_WHEN, CLUB_KINDS, PORTAL_KINDS, bookingKindOf } from '../bookingEmails/bookingKinds';
 import type { BookingKind } from '../bookingEmails/bookingKinds';
 
 /** Czech plural: 1 -> one, 2-4 -> few, else many. */
@@ -42,12 +42,13 @@ export function normaliseAlarms(minutes: readonly number[]): number[] {
 export const AUDIENCE_LABEL: Record<TemplateAudience, string> = { patient: 'Pacient', club: 'Klub', any: 'Pacient i klub' };
 
 /** Built-in templates split into the groups the page shows; the designed e-mails go by their plain names. */
-export function groupBuiltIn(templates: readonly EmailTemplate[]): { bookings: EmailTemplate[]; patients: EmailTemplate[]; clubs: EmailTemplate[] } {
+export function groupBuiltIn(templates: readonly EmailTemplate[]): { bookings: EmailTemplate[]; portal: EmailTemplate[]; patients: EmailTemplate[]; clubs: EmailTemplate[] } {
   const builtIn = templates.filter((template) => !template.isCustom);
   const designed = (kinds: readonly BookingKind[]) => kinds.flatMap((kind) => builtIn.filter((template) => template.code === BOOKING_CODE[kind])
     .map((template) => ({ ...template, name: BOOKING_TITLE[kind], description: BOOKING_WHEN[kind] })));
   return {
     bookings: designed(BOOKING_KINDS),
+    portal: designed(PORTAL_KINDS),
     patients: builtIn.filter((template) => template.audience !== 'club' && bookingKindOf(template.code) === undefined),
     clubs: [...designed(CLUB_KINDS), ...builtIn.filter((template) => template.audience === 'club' && bookingKindOf(template.code) === undefined)],
   };

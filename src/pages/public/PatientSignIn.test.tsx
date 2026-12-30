@@ -10,10 +10,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { VIEWPORTS, setViewport } from '../../test/viewport';
 
 const portalLogin = vi.fn();
+const askForNewPassword = vi.fn();
+const readPasswordLink = vi.fn();
+const setPasswordByLink = vi.fn();
 
 vi.mock('../../api/patientPortal', async () => {
   const actual = await vi.importActual<typeof import('../../api/patientPortal')>('../../api/patientPortal');
-  return { ...actual, portalLogin };
+  return { ...actual, portalLogin, askForNewPassword, readPasswordLink, setPasswordByLink };
 });
 
 vi.mock('../../api/clinicSettings', async () => {
@@ -25,6 +28,7 @@ vi.mock('../../api/clinicSettings', async () => {
 });
 
 const { default: PatientSignIn } = await import('./PatientSignIn');
+const { default: PortalNewPassword } = await import('./PortalNewPassword');
 const { PortalAuthError, portalSignInMessage, PORTAL_TOKEN_KEY } = await import('../../api/patientPortal');
 
 const renderSignIn = () =>
@@ -44,7 +48,7 @@ const fillAndSubmit = async () => {
 };
 
 beforeEach(() => {
-  portalLogin.mockReset();
+  [portalLogin, askForNewPassword, readPasswordLink, setPasswordByLink].forEach((m) => m.mockReset());
   window.sessionStorage.clear();
 });
 
@@ -114,11 +118,61 @@ describe('PatientSignIn', () => {
     expect(await screen.findByText('PORTAL OPENED')).toBeInTheDocument();
   });
 
-  it('tells a patient who forgot the password to ask the clinic', () => {
+  it('sends a link for a new password and says the same whatever the address was', async () => {
+    askForNewPassword.mockResolvedValue(undefined);
     renderSignIn();
+    await userEvent.click(screen.getByRole('button', { name: 'Zapomenuté heslo?' }));
+    await userEvent.type(screen.getByLabelText('E-mail'), 'nikdo@');
+    await userEvent.click(screen.getByRole('button', { name: 'Poslat odkaz' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Zadaný e-mail není ve správném formátu.');
+    expect(askForNewPassword).not.toHaveBeenCalled();
 
-    expect(screen.getByText(/Zapomněli jste heslo\? Ozvěte se ordinaci — heslo vám smaže a pošle nový odkaz\./))
-      .toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('E-mail'), 'example.invalid');
+    await userEvent.click(screen.getByRole('button', { name: 'Poslat odkaz' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/Pokud/);
+    expect(askForNewPassword).toHaveBeenCalledWith('nikdo@example.invalid');
+    await userEvent.click(screen.getByRole('button', { name: 'Zpět na přihlášení' }));
+    expect(screen.getByRole('button', { name: 'Přihlásit se' })).toBeInTheDocument();
+  });
+});
+
+describe('the page behind the link in the e-mail', () => {
+  const openLink = (hash: string) => render(
+    <MemoryRouter initialEntries={[`/portal/heslo${hash}`]}>
+      <Routes>
+        <Route path="/portal/heslo" element={<PortalNewPassword />} />
+        <Route path="/portal/:token" element={<div>PORTAL OPENED</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const link = { givenName: 'Jana', familyName: 'Nováková', email: 'jana@example.invalid', hasPassword: false };
+
+  it('sets the password and signs the patient in', async () => {
+    readPasswordLink.mockResolvedValue(link);
+    setPasswordByLink.mockResolvedValue('tok-new');
+    window.sessionStorage.setItem(PORTAL_TOKEN_KEY, 'tok-of-somebody-else');
+    openLink('#one-time');
+    expect(await screen.findByText('Vítejte, Jana')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Nové heslo'), 'kratke');
+    await userEvent.type(screen.getByLabelText('Nové heslo znovu'), 'kratke');
+    await userEvent.click(screen.getByRole('button', { name: 'Uložit heslo a otevřít portál' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Heslo musí mít alespoň 12 znaků.');
+    expect(setPasswordByLink).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText('Nové heslo'), '-a-ted-dost-dlouhe');
+    await userEvent.type(screen.getByLabelText('Nové heslo znovu'), '-a-ted-dost-dlouhe');
+    await userEvent.click(screen.getByRole('button', { name: 'Uložit heslo a otevřít portál' }));
+    expect(await screen.findByText('PORTAL OPENED')).toBeInTheDocument();
+    expect(setPasswordByLink).toHaveBeenCalledWith('one-time', 'kratke-a-ted-dost-dlouhe');
+    expect(window.sessionStorage.getItem(PORTAL_TOKEN_KEY)).toBe('tok-new');
+  });
+
+  it.each([['no link at all', ''], ['a used or expired one', '#used']])('leads to the sign-in with %s', async (_n, hash) => {
+    readPasswordLink.mockResolvedValue(null);
+    openLink(hash);
+    expect(await screen.findByText('Odkaz už neplatí')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nové heslo')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Přejít na přihlášení' })).toHaveAttribute('href', '/portal/prihlaseni');
   });
 });
 

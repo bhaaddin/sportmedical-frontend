@@ -15,9 +15,10 @@ import {
 } from './bookingDesign';
 import type { BookingDoc } from './bookingDesign';
 import { buildBooking, neededByBooking } from './bookingBuild';
-import { BOOKING_ABOUT, BOOKING_TAB, isClubKind } from './bookingKinds';
+import { BOOKING_ABOUT, BOOKING_TAB, isClubKind, isPortalKind } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
 import { CLUB_PICTURES, CLUB_PLACEHOLDERS } from './clubDesign';
+import { PORTAL_PICTURES, PORTAL_PLACEHOLDERS } from './portalDesign';
 import { renderBooking } from './bookingRender';
 
 /** The panel that sets the main button of each e-mail; the reminder has none. */
@@ -30,11 +31,14 @@ const MAIN_BUTTON: Record<BookingKind, { panel: string; title: string } | null> 
   clubBooked: null,
   clubMoved: null,
   clubCancelled: null,
+  portalAccess: { panel: 'intro', title: 'Tlačítko pro nastavení hesla' },
+  portalPassword: { panel: 'intro', title: 'Tlačítko pro nové heslo' },
+  portalEmail: null,
 };
 
 function buttonsOf(section: string, kind: BookingKind): ButtonSlot[] {
   const main = MAIN_BUTTON[kind];
-  if (main !== null && section === main.panel) return [{ section: 'button', title: main.title, textKey: 'text', optional: kind !== 'clubInvite' }];
+  if (main !== null && section === main.panel) return [{ section: 'button', title: main.title, textKey: 'text', optional: !lockedSections(kind).includes('button') }];
   if (section === 'manage') return [{ section, title: 'Tlačítko „Změnit nebo zrušit“', textKey: 'btn' }];
   if (section === 'finish') return [{ section, title: 'Tlačítko registrace', textKey: 'btn' }];
   if (section === 'players') return [{ section, title: 'Tlačítko pro hráče', textKey: 'btn' }];
@@ -44,10 +48,11 @@ function buttonsOf(section: string, kind: BookingKind): ButtonSlot[] {
 
 function bookingSet(kinds: readonly BookingKind[], arrivalMinutes: number, docNow: () => BookingDoc): EmailSet {
   const club = kinds.every(isClubKind);
+  const own = club ? [CLUB_PICTURES, CLUB_PLACEHOLDERS] as const : kinds.every(isPortalKind) ? [PORTAL_PICTURES, PORTAL_PLACEHOLDERS] as const : [BOOKING_PICTURES, BOOKING_PLACEHOLDERS] as const;
   return {
     kinds, tab: BOOKING_TAB, about: BOOKING_ABOUT,
     motifs: (kind) => BOOKING_MOTIFS[kind as BookingKind],
-    layouts: BOOKING_LAYOUTS, photos: club ? CLUB_PICTURES : BOOKING_PICTURES, placeholders: club ? CLUB_PLACEHOLDERS : BOOKING_PLACEHOLDERS, fieldLabel: BOOKING_FIELD_LABEL, iconLabel: BOOKING_ICON_LABEL,
+    layouts: BOOKING_LAYOUTS, photos: own[0], placeholders: own[1], fieldLabel: BOOKING_FIELD_LABEL, iconLabel: BOOKING_ICON_LABEL,
     buttons: (section, kind) => buttonsOf(section, kind as BookingKind),
     ownerOf: (section, kind) => (section === 'button' ? (MAIN_BUTTON[kind as BookingKind]?.panel ?? section) : section),
     locked: (section, kind) => lockedSections(kind as BookingKind).includes(section),

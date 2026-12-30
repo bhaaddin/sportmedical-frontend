@@ -1,16 +1,19 @@
 /* ══════════════════════════════════════════════════════════════
    PATIENT PORTAL API CLIENT
 
-   Two calls, two audiences:
-   - openPortal(token): anonymous. A patient opens their personal link and sees
-     their own dashboard. No account, no bearer — the token IS the identity, the
-     same model as the manage and completion links.
-   - issuePortalLink(patientId): staff. The desk issues (or re-issues) a patient's
-     personal portal link. Uses the shared authenticated client.
+   Two audiences:
+   - the patient: anonymous. No bearer — the portal token IS the identity, the
+     same model as the manage and completion links. `person` opens a child the
+     clinic confirmed as theirs; the server refuses anybody else.
+   - the desk: gives the access and confirms who represents a child, through the
+     shared authenticated client.
    ══════════════════════════════════════════════════════════════ */
 
 import axios from 'axios';
 import client from './client';
+import { toLoadedQuestionnaire } from './publicQuestionnaire';
+import type { LoadedQuestionnaire, ServerQuestionnaire } from './publicQuestionnaire';
+import type { answersForSubmission } from '../services/publicIntake/healthQuestionnaire';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -40,6 +43,8 @@ export interface PortalAppointment {
    * worked out by the server); null when they no longer can, or it is over.
    */
   cancelUntilUtc: string | null;
+  /** Whether the patient may move it themselves; absent on an older API. */
+  canMove?: boolean;
   /**
    * Etapa 12: what the visit costs. `agreedPriceCzk` is the price the clinic
    * agreed with this patient (null when the price list applies); `listPriceCzk`
@@ -124,23 +129,63 @@ export interface PortalDashboard {
   /** The e-mail they sign in with. Absent on an older API — read as null. */
   email?: string | null;
   /**
-   * The questionnaire's state for the next visit, when the API sends it:
-   * 'Missing' (not filled in), 'Complete', or 'NotRequired'. Absent otherwise.
-   */
-  questionnaireStatus?: 'Missing' | 'Complete' | 'NotRequired' | null;
-  /**
    * The patient's own measurements, newest first. Absent on an API that does not
    * send them yet — the Výsledky tab then says there are none, it invents nothing.
    */
   results?: PortalResult[];
+  /** Who is signed in and what they are to do; absent on an older API. */
+  me?: PortalMe | null;
 }
 
-/** The patient's own dashboard, or null for an unknown/revoked token. */
-export async function openPortal(token: string): Promise<PortalDashboard | null> {
+/** A child the clinic confirmed as the signed-in person's. */
+export interface PortalChild {
+  id: string;
+  givenName: string;
+  familyName: string;
+  age: number;
+  /** yyyy-MM-dd: the last day the parent sees the record (the day before the 18th birthday). */
+  accessUntil: string;
+}
+
+/** What is to be filled in before a visit; the server names the first visit it is needed for. */
+export interface PortalPaperwork {
+  kind: 'questionnaire' | 'questionnaire-expired' | 'registration';
+  appointmentId: string;
+  appointmentStartUtc: string;
+}
+
+/** Until when the last examination is valid. Sent only when the record is certainly this patient's. */
+export interface PortalValidity {
+  examType: string;
+  /** yyyy-MM-dd */
+  lastExamDate: string;
+  /** yyyy-MM-dd */
+  validUntil: string;
+  /** Negative once it has run out. */
+  daysLeft: number;
+}
+
+export interface PortalMe {
+  patientId: string;
+  /** False while a child's record is open. */
+  isSelf: boolean;
+  signedInName: string;
+  phone: string | null;
+  children: PortalChild[];
+  paperwork: PortalPaperwork | null;
+  validity: PortalValidity | null;
+}
+
+const portalUrl = (token: string, rest = ''): string => `/api/patient-portal/${encodeURIComponent(token)}${rest}`;
+
+/** `person` is a child's id, or null for the signed-in patient. */
+const forPerson = (person: string | null | undefined): { params?: { person: string } } =>
+  person ? { params: { person } } : {};
+
+/** The dashboard of the patient or of their child, or null for an unknown/revoked token. */
+export async function openPortal(token: string, person: string | null = null): Promise<PortalDashboard | null> {
   try {
-    const res = await publicClient.get<PortalDashboard>(
-      `/api/patient-portal/${encodeURIComponent(token)}`,
-    );
+    const res = await publicClient.get<PortalDashboard>(portalUrl(token), forPerson(person));
     return res.data;
   } catch {
     return null;
@@ -290,8 +335,9 @@ export async function signOutEverywhere(token: string): Promise<void> {
  * the identity, exactly as for the dashboard. The server answers 404 for anything
  * the token's patient was not given.
  */
-export function portalDocumentUrl(token: string, documentId: string): string {
-  return `${API_BASE}/api/patient-portal/${encodeURIComponent(token)}/documents/${encodeURIComponent(documentId)}`;
+export function portalDocumentUrl(token: string, documentId: string, person: string | null = null): string {
+  const query = person === null ? '' : `?person=${encodeURIComponent(person)}`;
+  return `${API_BASE}${portalUrl(token, `/documents/${encodeURIComponent(documentId)}`)}${query}`;
 }
 
 /** A portal cancellation the server refused, with its own Czech message. */
@@ -310,11 +356,9 @@ export class PortalCancelError extends Error {
  * The server applies the same deadline the manage link does; a refusal arrives as
  * PortalCancelError with the server's message (too late, not found).
  */
-export async function cancelPortalAppointment(token: string, appointmentId: string): Promise<void> {
+export async function cancelPortalAppointment(token: string, appointmentId: string, person: string | null = null): Promise<void> {
   try {
-    await publicClient.post(
-      `/api/patient-portal/${encodeURIComponent(token)}/appointments/${encodeURIComponent(appointmentId)}/cancel`,
-    );
+    await publicClient.post(portalUrl(token, `/appointments/${encodeURIComponent(appointmentId)}/cancel`), undefined, forPerson(person));
   } catch (error) {
     if (axios.isAxiosError(error) && error.response) {
       const data = error.response.data as { message?: string } | undefined;
@@ -324,6 +368,154 @@ export async function cancelPortalAppointment(token: string, appointmentId: stri
   }
 }
 
+/* ── What the patient arranges themselves ── */
+
+/** A refusal with the server's own sentence, and the box it belongs to when there is one. */
+export class PortalRequestError extends Error {
+  readonly status: number;
+  readonly fields: Record<string, string>;
+
+  constructor(message: string, status: number, fields: Record<string, string> = {}) {
+    super(message);
+    this.name = 'PortalRequestError';
+    this.status = status;
+    this.fields = fields;
+  }
+}
+
+const TOO_MANY = 'Příliš mnoho pokusů. Zkuste to prosím za chvíli znovu.';
+const NO_CONNECTION = 'Nepodařilo se spojit se serverem. Zkontrolujte připojení.';
+
+const refusal = (error: unknown, fallback: string): PortalRequestError => {
+  if (!axios.isAxiosError(error)) return new PortalRequestError(fallback, 0);
+  if (error.response === undefined) return new PortalRequestError(NO_CONNECTION, 0);
+  const { status, data } = error.response as { status: number; data?: { message?: unknown; errors?: Record<string, unknown> } };
+  if (status === 429) return new PortalRequestError(TOO_MANY, status);
+  const fields = Object.fromEntries(
+    Object.entries(data?.errors ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
+  return new PortalRequestError(typeof data?.message === 'string' && data.message.trim() !== '' ? data.message : fallback, status, fields);
+};
+
+export interface PortalFreeTime {
+  startUtc: string;
+  endUtc: string;
+}
+
+/** The times an appointment can move to between two days (yyyy-MM-dd, at most 62 of them). */
+export async function portalFreeTimes(
+  token: string, person: string | null, appointmentId: string, from: string, to: string,
+): Promise<PortalFreeTime[]> {
+  try {
+    const res = await publicClient.get<PortalFreeTime[]>(
+      portalUrl(token, `/appointments/${encodeURIComponent(appointmentId)}/free-times`),
+      { params: { ...forPerson(person).params, from, to } },
+    );
+    return res.data;
+  } catch (error) {
+    throw refusal(error, 'Volné termíny se nepodařilo načíst.');
+  }
+}
+
+export async function movePortalAppointment(
+  token: string, person: string | null, appointmentId: string, startUtc: string,
+): Promise<void> {
+  try {
+    await publicClient.post(portalUrl(token, `/appointments/${encodeURIComponent(appointmentId)}/reschedule`), { startUtc }, forPerson(person));
+  } catch (error) {
+    throw refusal(error, 'Termín se nepodařilo přesunout.');
+  }
+}
+
+/** The questionnaire to fill in; `female` decides whether the questions for women belong to it. */
+export async function loadPortalQuestionnaire(
+  token: string, person: string | null,
+): Promise<{ questionnaire: LoadedQuestionnaire; female: boolean }> {
+  try {
+    const res = await publicClient.get<{ questionnaire: ServerQuestionnaire; female: boolean }>(portalUrl(token, '/questionnaire'), forPerson(person));
+    return { questionnaire: toLoadedQuestionnaire(res.data.questionnaire), female: res.data.female };
+  } catch (error) {
+    throw refusal(error, 'Dotazník se nepodařilo načíst.');
+  }
+}
+
+export async function submitPortalQuestionnaire(
+  token: string, person: string | null, answers: NonNullable<ReturnType<typeof answersForSubmission>>,
+): Promise<void> {
+  try {
+    await publicClient.post(portalUrl(token, '/questionnaire'), answers, forPerson(person));
+  } catch (error) {
+    throw refusal(error, 'Dotazník se nepodařilo odeslat.');
+  }
+}
+
+/** The path of the page where an unfinished registration is completed. */
+export async function openPortalRegistration(token: string, person: string | null): Promise<string> {
+  try {
+    const res = await publicClient.post<{ path: string }>(portalUrl(token, '/registration'), undefined, forPerson(person));
+    return res.data.path;
+  } catch (error) {
+    throw refusal(error, 'Registraci se nepodařilo otevřít.');
+  }
+}
+
+export interface PortalContactsChange {
+  /** Left out, the value stays as it is. */
+  email?: string;
+  phone?: string;
+  currentPassword?: string;
+}
+
+export async function changePortalContacts(token: string, person: string | null, change: PortalContactsChange): Promise<void> {
+  try {
+    await publicClient.post(portalUrl(token, '/contacts'), change, forPerson(person));
+  } catch (error) {
+    throw refusal(error, 'Změnu se nepodařilo uložit.');
+  }
+}
+
+/* ── Forgotten password and the first one ── */
+
+/** Asks for a link to a new password. The server answers the same whether or not it knows the address. */
+export async function askForNewPassword(email: string): Promise<void> {
+  try {
+    await publicClient.post('/api/patient-portal/forgot-password', { email: email.trim() });
+  } catch (error) {
+    throw refusal(error, 'Žádost se nepodařilo odeslat. Zkuste to prosím znovu.');
+  }
+}
+
+export interface PasswordLink {
+  givenName: string;
+  familyName: string;
+  email: string;
+  hasPassword: boolean;
+}
+
+/** Whose link it is, or null when it has expired, was used, or never existed. The token travels in the body, never in the address. */
+export async function readPasswordLink(token: string): Promise<PasswordLink | null> {
+  try {
+    const res = await publicClient.post<PasswordLink>('/api/patient-portal/new-password/check', { token });
+    return res.data;
+  } catch (error) {
+    const refused = refusal(error, 'Odkaz se nepodařilo ověřit.');
+    if (refused.status === 404) return null;
+    throw refused;
+  }
+}
+
+/** Sets the password behind the link and signs in; resolves to the portal token. */
+export async function setPasswordByLink(token: string, password: string): Promise<string> {
+  try {
+    const res = await publicClient.post<{ token: string }>('/api/patient-portal/new-password', { token, password });
+    return res.data.token;
+  } catch (error) {
+    throw refusal(error, 'Heslo se nepodařilo uložit.');
+  }
+}
+
+/* ── The desk ── */
+
 /** Issues (or re-issues) a patient's personal portal token; returns it once. */
 export async function issuePortalLink(patientId: string): Promise<string> {
   const res = await client.post<{ token: string }>(
@@ -332,3 +524,64 @@ export async function issuePortalLink(patientId: string): Promise<string> {
   );
   return res.data.token;
 }
+
+/** The server's own sentence from a refused request of the desk, or `otherwise`. */
+export function serverSentence(error: unknown, otherwise: string): string {
+  const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
+  return typeof message === 'string' && message.trim() !== '' ? message : otherwise;
+}
+
+export interface PortalAccessState {
+  email: string | null;
+  hasAccount: boolean;
+  hasPassword: boolean;
+  lastLoginUtc: string | null;
+  accessSentAtUtc: string | null;
+}
+
+export const portalAccessKey = (patientId: string) => ['portal-access', patientId] as const;
+export const portalGuardiansKey = (childId: string) => ['portal-guardians', childId] as const;
+
+export const readPortalAccess = async (patientId: string): Promise<PortalAccessState> => {
+  const { data } = await client.get<PortalAccessState>(`/api/v1/patients/${patientId}/portal-access`);
+  if (typeof data?.hasAccount !== 'boolean') throw new Error('Unexpected answer about the portal access.');
+  return data;
+};
+
+/** Sends the patient their access by e-mail. */
+export const sendPortalAccess = async (patientId: string): Promise<void> => {
+  await client.post(`/api/v1/patients/${patientId}/portal-access/email`);
+};
+
+export type GuardianRelationship = 'parent' | 'legal-guardian' | 'other';
+
+export interface PortalGuardian {
+  id: string;
+  guardianPatientId: string;
+  guardianName: string;
+  relationship: GuardianRelationship;
+  /** `adult`: the child has come of age and the access ended by itself. */
+  state: 'active' | 'adult' | 'revoked';
+  confirmedAtUtc: string | null;
+  revokedAtUtc: string | null;
+}
+
+export interface PortalGuardians {
+  items: PortalGuardian[];
+  /** yyyy-MM-dd; null without a date of birth. */
+  accessUntil: string | null;
+  canAdd: boolean;
+}
+
+export const readPortalGuardians = async (childId: string): Promise<PortalGuardians> =>
+  (await client.get<PortalGuardians>(`/api/v1/patients/${childId}/portal-guardians`)).data;
+
+export const confirmPortalGuardian = async (
+  childId: string, guardianPatientId: string, relationship: GuardianRelationship,
+): Promise<void> => {
+  await client.post(`/api/v1/patients/${childId}/portal-guardians`, { guardianPatientId, relationship });
+};
+
+export const revokePortalGuardian = async (childId: string, linkId: string): Promise<void> => {
+  await client.post(`/api/v1/patients/${childId}/portal-guardians/${linkId}/revoke`);
+};

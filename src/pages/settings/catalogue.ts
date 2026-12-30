@@ -313,6 +313,15 @@ const RAW_SECTIONS: RawSection[] = [
         keywords: ['e-mail', 'klub', 'kluby', 'klubová objednávka', 'odkaz na formulář', 'odkaz pro hráče', 'potvrzení', 'změna', 'zrušení', 'vzhled e-mailu'],
       },
       {
+        id: 'emaily-portal',
+        label: 'E-maily portálu',
+        description: 'Vzhled a texty e-mailů k pacientskému portálu: přístup, zapomenuté heslo a změna e-mailu',
+        to: '/nastaveni/emaily-portal',
+        scope: null,
+        requires: 'communication.manage',
+        keywords: ['e-mail', 'portál', 'pacientský portál', 'přístup pacienta', 'vzhled e-mailu'],
+      },
+      {
         id: 'platnost-prohlidek',
         label: 'Platnost prohlídek',
         description: 'Kdy a jakým e-mailem připomenout konec platnosti prohlídky: zapnutí, kroky, texty a vzhled e-mailu',

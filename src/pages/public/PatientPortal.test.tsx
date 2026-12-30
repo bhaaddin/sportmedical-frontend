@@ -8,15 +8,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { PortalAppointment, PortalDashboard } from '../../api/patientPortal';
+import type { PortalAppointment, PortalDashboard, PortalMe } from '../../api/patientPortal';
 import { VIEWPORTS, setViewport } from '../../test/viewport';
 
 const openPortal = vi.fn();
 const cancelPortalAppointment = vi.fn();
+const portalFreeTimes = vi.fn();
+const movePortalAppointment = vi.fn();
+const loadPortalQuestionnaire = vi.fn();
+const openPortalRegistration = vi.fn();
+const changePortalContacts = vi.fn();
 
 vi.mock('../../api/patientPortal', async () => {
   const actual = await vi.importActual<typeof import('../../api/patientPortal')>('../../api/patientPortal');
-  return { ...actual, openPortal, cancelPortalAppointment };
+  return {
+    ...actual, openPortal, cancelPortalAppointment, portalFreeTimes, movePortalAppointment, loadPortalQuestionnaire, openPortalRegistration, changePortalContacts,
+  };
 });
 
 // The help card reads the clinic's public contacts; a quiet clinic here keeps
@@ -36,6 +43,7 @@ vi.mock('../../api/clinicSettings', async () => {
 });
 
 const { default: PatientPortal } = await import('./PatientPortal');
+const { PortalRequestError } = await import('../../api/patientPortal');
 
 const dashboard = (over: Partial<PortalDashboard> = {}): PortalDashboard => ({
   givenName: 'Jan',
@@ -47,9 +55,9 @@ const dashboard = (over: Partial<PortalDashboard> = {}): PortalDashboard => ({
   ...over,
 });
 
-const renderPortal = (token = 'tok-123') =>
+const renderPortal = (token = 'tok-123', tab = '') =>
   render(
-    <MemoryRouter initialEntries={[`/portal/${token}`]}>
+    <MemoryRouter initialEntries={[`/portal/${token}${tab === '' ? '' : `?zalozka=${tab}`}`]}>
       <Routes>
         <Route path="/portal/:token" element={<PatientPortal />} />
       </Routes>
@@ -59,7 +67,7 @@ const renderPortal = (token = 'tok-123') =>
 beforeEach(() => {
   setViewport(VIEWPORTS.desktop);
   openPortal.mockReset();
-  cancelPortalAppointment.mockReset();
+  [cancelPortalAppointment, portalFreeTimes, movePortalAppointment, loadPortalQuestionnaire, openPortalRegistration, changePortalContacts].forEach((m) => m.mockReset());
 });
 
 const inAWeek = new Date(Date.now() + 7 * 24 * 3600 * 1000);
@@ -80,7 +88,7 @@ describe('cancelling an appointment from the patient portal', () => {
         appointments: [upcoming(), upcoming({ id: 'appt-2', cancelUntilUtc: null })],
       }),
     );
-    renderPortal();
+    renderPortal(undefined, 'terminy');
 
     expect(await screen.findAllByText('Sportovní prohlídka')).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Zrušit termín' })).toHaveLength(1);
@@ -96,7 +104,7 @@ describe('cancelling an appointment from the patient portal', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Zrušit termín' }));
 
-    await waitFor(() => expect(cancelPortalAppointment).toHaveBeenCalledWith('tok-abc', 'appt-1'));
+    await waitFor(() => expect(cancelPortalAppointment).toHaveBeenCalledWith('tok-abc', 'appt-1', null));
     expect(await screen.findByText('Termín byl zrušen.')).toBeInTheDocument();
     expect(openPortal).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('button', { name: 'Zrušit termín' })).not.toBeInTheDocument();
@@ -119,7 +127,7 @@ describe('cancelling an appointment from the patient portal', () => {
 describe('documents in the patient portal', () => {
   it('says why the list is empty when nothing has been released', async () => {
     openPortal.mockResolvedValue(dashboard());
-    renderPortal();
+    renderPortal(undefined, 'dokumenty');
     expect(await screen.findByText(/Jakmile vám je ordinace uvolní/)).toBeInTheDocument();
   });
 
@@ -131,7 +139,7 @@ describe('documents in the patient portal', () => {
         ],
       }),
     );
-    renderPortal('tok-abc');
+    renderPortal('tok-abc', 'dokumenty');
 
     expect(await screen.findByText('Výpis ze zdravotní dokumentace (20. 5. 2026)')).toBeInTheDocument();
 
@@ -294,7 +302,7 @@ describe('the results tab', () => {
   it('the overview teases the latest measurement only when there is one', async () => {
     openPortal.mockResolvedValue(dashboard());
     const { unmount } = renderPortal();
-    await screen.findByText(/Jakmile vám je ordinace uvolní/);
+    await screen.findByText('Nemáte žádný nadcházející termín');
     expect(screen.queryByText('Jak se vyvíjíte')).not.toBeInTheDocument();
     unmount();
 
@@ -419,7 +427,8 @@ describe('prices in the patient portal', () => {
         }),
       );
       renderPortal();
-
+      expect((await screen.findByTestId('price-line')).textContent?.replace(/\u00a0/g, ' ')).toBe('Cena: 1 200 Kč');
+      await userEvent.click(screen.getByRole('button', { name: 'Termíny' }));
       const lines = await screen.findAllByTestId('price-line');
       expect(lines.map((l) => l.textContent?.replace(/\u00a0/g, ' '))).toEqual([
         'Cena: 1 200 Kč',
@@ -429,4 +438,134 @@ describe('prices in the patient portal', () => {
       expect(screen.queryByText(/upraveno/)).not.toBeInTheDocument();
     },
   );
+});
+
+/* ── The four things a patient can do here themselves (30. 12. 2026) ── */
+
+const me = (over: Partial<PortalMe> = {}): PortalMe => ({
+  patientId: 'p-self', isSelf: true, signedInName: 'Jana Nováková', phone: '+420 600 000 000', children: [], paperwork: null, validity: null, ...over,
+});
+const child = { id: 'p-child', givenName: 'Tomáš', familyName: 'Novák', age: 11, accessUntil: '2033-05-01' };
+
+describe('moving an appointment', () => {
+  const at = (day: number, hour: string) => `2027-01-${String(day).padStart(2, '0')}T${hour}:00Z`;
+  const free = [{ startUtc: at(18, '08:00'), endUtc: at(18, '09:00') }, { startUtc: at(19, '07:00'), endUtc: at(19, '08:00') }];
+
+  it('is offered only where the server allows it', async () => {
+    openPortal.mockResolvedValue(dashboard({ appointments: [upcoming({ canMove: true }), upcoming({ id: 'appt-2', canMove: false })] }));
+    renderPortal(undefined, 'terminy');
+    expect(await screen.findAllByRole('button', { name: 'Přesunout termín' })).toHaveLength(1);
+  });
+
+  it('shows the free days, names the chosen time on the button and re-reads the portal', async () => {
+    openPortal.mockResolvedValue(dashboard({ appointments: [upcoming({ canMove: true })] }));
+    portalFreeTimes.mockResolvedValue(free);
+    movePortalAppointment.mockResolvedValue(undefined);
+    renderPortal('tok-abc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Přesunout termín' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Přesunout termín' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /19\. ?1\./ }));
+    expect(within(dialog).getByRole('button', { name: 'Vyberte čas' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: /^0?8:00$/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Přesunout na .* v 0?8:00$/ }));
+
+    await waitFor(() => expect(movePortalAppointment).toHaveBeenCalledWith('tok-abc', null, 'appt-1', at(19, '07:00')));
+    expect(await screen.findByText(/Termín je přesunutý na/)).toBeInTheDocument();
+    expect(openPortal).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the free times again when somebody was faster', async () => {
+    openPortal.mockResolvedValue(dashboard({ appointments: [upcoming({ canMove: true })] }));
+    portalFreeTimes.mockResolvedValue(free);
+    movePortalAppointment.mockRejectedValue(new PortalRequestError('Tento čas je už obsazený. Vyberte prosím jiný.', 409));
+    renderPortal();
+    await userEvent.click(await screen.findByRole('button', { name: 'Přesunout termín' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Přesunout termín' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^0?9:00$/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Přesunout na/ }));
+    expect(await within(dialog).findByText(/už obsazený/)).toBeInTheDocument();
+    await waitFor(() => expect(portalFreeTimes).toHaveBeenCalledTimes(2));
+    expect(await within(dialog).findByRole('button', { name: 'Vyberte čas' })).toBeDisabled();
+  });
+});
+
+describe('what is to be filled in before a visit', () => {
+  const paperwork = (kind: 'questionnaire' | 'registration') => ({ kind, appointmentId: 'appt-1', appointmentStartUtc: inAWeek.toISOString() });
+
+  it('opens the questionnaire here, with nothing in the address', async () => {
+    openPortal.mockResolvedValue(dashboard({ appointments: [upcoming()], me: me({ paperwork: paperwork('questionnaire') }) }));
+    loadPortalQuestionnaire.mockRejectedValue(new PortalRequestError('Dotazník teď není k dispozici.', 404));
+    renderPortal('tok-abc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Vyplnit dotazník' }));
+    expect(loadPortalQuestionnaire).toHaveBeenCalledWith('tok-abc', null);
+    expect(await screen.findByText('Dotazník teď není k dispozici.')).toBeInTheDocument();
+  });
+
+  it('leads an unfinished registration to its own form', async () => {
+    openPortal.mockResolvedValue(dashboard({ me: me({ paperwork: paperwork('registration') }) }));
+    openPortalRegistration.mockRejectedValue(new PortalRequestError('Zkuste to prosím později.', 429));
+    renderPortal('tok-abc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Dokončit registraci' }));
+    expect(openPortalRegistration).toHaveBeenCalledWith('tok-abc', null);
+    expect(await screen.findByText('Zkuste to prosím později.')).toBeInTheDocument();
+  });
+
+  it('says nothing when nothing is missing, or an older server does not tell', async () => {
+    openPortal.mockResolvedValue(dashboard({ appointments: [upcoming()] }));
+    renderPortal();
+    await screen.findByText('Sportovní prohlídka');
+    expect(screen.queryByRole('button', { name: /Vyplnit dotazník|Dokončit registraci/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Platnost prohlídky')).not.toBeInTheDocument();
+  });
+});
+
+describe('the validity of the examination', () => {
+  const validity = (daysLeft: number, validUntil: string) => ({ examType: 'Komplexní prohlídka', lastExamDate: '2026-02-10', validUntil, daysLeft });
+
+  it.each([[41, '2027-02-09', /do 9\. února 2027/], [-3, '2026-12-27', /skončila 27\. prosince 2026/]])('with %i days left says so and offers the booking', async (days, until, said) => {
+    openPortal.mockResolvedValue(dashboard({ me: me({ validity: validity(days, until) }) }));
+    renderPortal();
+    const card = await screen.findByRole('region', { name: 'Platnost prohlídky' });
+    expect(within(card).getByText(said)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Objednat další prohlídku' })).toBeInTheDocument();
+  });
+});
+
+describe('contacts and children', () => {
+  it('changes the e-mail with the password and shows the refusal at its field', async () => {
+    openPortal.mockResolvedValue(dashboard({ email: 'jana@example.invalid', hasPassword: true, me: me() }));
+    changePortalContacts.mockRejectedValueOnce(new PortalRequestError('', 400, { currentPassword: 'Heslo není správné.' })).mockResolvedValueOnce(undefined);
+    renderPortal('tok-abc', 'ucet');
+    await userEvent.click(await screen.findByRole('button', { name: 'Upravit e-mail' }));
+    const box = screen.getByLabelText('Nový e-mail');
+    await userEvent.clear(box);
+    await userEvent.type(box, 'nova@example.invalid');
+    await userEvent.type(screen.getByLabelText('Vaše heslo do portálu'), 'zkouska-hesla-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Uložit' }));
+    expect(await screen.findByText('Heslo není správné.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Uložit' }));
+    expect(await screen.findByText('E-mail je změněný. Přihlašujete se teď novou adresou.')).toBeInTheDocument();
+    expect(changePortalContacts).toHaveBeenLastCalledWith('tok-abc', null, { email: 'nova@example.invalid', currentPassword: 'zkouska-hesla-1' });
+  });
+
+  it('opens a confirmed child without the password card and sends every request for the child', async () => {
+    const childBoard = dashboard({ givenName: 'Tomáš', appointments: [upcoming({ id: 'appt-c' })], me: me({ patientId: 'p-child', isSelf: false, children: [child] }) });
+    openPortal.mockImplementation((_t: string, person: string | null) => Promise.resolve(person === 'p-child' ? childBoard : dashboard({ me: me({ children: [child] }) })));
+    cancelPortalAppointment.mockResolvedValue(undefined);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPortal('tok-abc');
+    await userEvent.click(await screen.findByRole('button', { name: /Tomáš/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Zrušit termín' }));
+    await waitFor(() => expect(cancelPortalAppointment).toHaveBeenCalledWith('tok-abc', 'appt-c', 'p-child'));
+    expect(screen.queryByText('Nastavte si heslo')).not.toBeInTheDocument();
+    expect(openPortal).toHaveBeenLastCalledWith('tok-abc', 'p-child');
+  });
+
+  it('stays with the parent when the child is refused', async () => {
+    openPortal.mockImplementation((_t: string, person: string | null) => Promise.resolve(person === null ? dashboard({ me: me({ children: [child] }) }) : null));
+    renderPortal();
+    await userEvent.click(await screen.findByRole('button', { name: /Tomáš/ }));
+    expect(await screen.findByText(/Tyto údaje se nepodařilo otevřít/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Jana/ })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

@@ -36,7 +36,7 @@ interface ServerSection {
   questions: ServerQuestion[];
 }
 
-interface ServerQuestionnaire {
+export interface ServerQuestionnaire {
   definitionKey: string;
   schemaVersion: number;
   name: string;
@@ -93,13 +93,16 @@ export const loadQuestionnaire = async (
     bookingToken === undefined ? { holdToken } : { holdToken: null, bookingToken },
   );
 
-  return {
-    definitionKey: data.definitionKey,
-    schemaVersion: data.schemaVersion,
-    name: data.name,
-    sections: data.sections.map((section, index) => toSection(section, index)),
-  };
+  return toLoadedQuestionnaire(data);
 };
+
+/** What the server sent, in the shape the form draws. */
+export const toLoadedQuestionnaire = (data: ServerQuestionnaire): LoadedQuestionnaire => ({
+  definitionKey: data.definitionKey,
+  schemaVersion: data.schemaVersion,
+  name: data.name,
+  sections: data.sections.map((section, index) => toSection(section, index)),
+});
 
 function toSection(section: ServerSection, index: number): Section {
   return {

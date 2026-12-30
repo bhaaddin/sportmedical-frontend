@@ -2,14 +2,17 @@ import { useState } from "react";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import ContentCopy from "@mui/icons-material/ContentCopy";
 import AccountCircle from "@mui/icons-material/AccountCircle";
-import { useMutation } from "@tanstack/react-query";
-import { issuePortalLink } from "../../../api/patientPortal";
+import MailOutlined from "@mui/icons-material/MailOutlined";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { issuePortalLink, portalAccessKey, sendPortalAccess, serverSentence } from "../../../api/patientPortal";
+import { usePermission } from "../../../auth/usePermission";
 import { SoftCard } from "../../ui";
 
 /**
- * From the appointment detail (or the patient page): issues the patient's
- * personal portal link so the desk can copy it and send it. The same personal
- * link every time it is re-issued; the previous one stops working.
+ * From the appointment detail (or the patient page): sends the patient their
+ * access by e-mail, or issues the personal portal link so the desk can copy it.
+ * The e-mail carries a one-time page where the patient chooses a password; the
+ * personal link stops working when a new one is issued.
  *
  * Drawn the board's way: an outlined button, and once issued a soft card with
  * the address in monospace and "Kopírovat" beside it. `label` lets the card
@@ -17,7 +20,7 @@ import { SoftCard } from "../../ui";
  */
 export function PortalLinkButton({
   patientId,
-  label = "Přístup do portálu",
+  label = "Zkopírovat osobní odkaz",
   fullWidth = false,
 }: {
   patientId: string;
@@ -26,6 +29,13 @@ export function PortalLinkButton({
 }) {
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const mayEdit = usePermission("patients.edit");
+  const queryClient = useQueryClient();
+
+  const send = useMutation({
+    mutationFn: () => sendPortalAccess(patientId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: portalAccessKey(patientId) }),
+  });
 
   const issue = useMutation({
     mutationFn: async () => {
@@ -46,8 +56,30 @@ export function PortalLinkButton({
     }
   };
 
+  const byEmail = !mayEdit ? null : (
+    <Box>
+      <Button
+        size="small"
+        variant="contained"
+        fullWidth={fullWidth}
+        startIcon={<MailOutlined fontSize="small" />}
+        disabled={send.isPending || send.isSuccess}
+        onClick={() => send.mutate()}
+        sx={{ minHeight: 44 }}
+      >
+        {send.isPending ? "Odesílám…" : send.isSuccess ? "Přístup odeslán" : "Poslat přístup e-mailem"}
+      </Button>
+      <Typography role={send.isError ? "alert" : "status"} variant="caption" sx={{ color: send.isError ? "error.main" : "text.secondary", display: "block", mt: 0.5 }}>
+        {send.isError ? serverSentence(send.error, "Přístup se nepodařilo odeslat. Zkuste to prosím znovu.")
+          : send.isSuccess ? "Pacientovi přijde e-mail s odkazem, kde si nastaví heslo." : ""}
+      </Typography>
+    </Box>
+  );
+
   if (link) {
     return (
+      <Stack spacing={1}>
+      {byEmail}
       <SoftCard tone="soft" sx={{ p: 1.5 }}>
         <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.75 }}>
           Osobní odkaz do portálu (pošlete pacientovi):
@@ -86,14 +118,17 @@ export function PortalLinkButton({
           Jen pro tohoto pacienta. Nový odkaz ten předchozí zneplatní.
         </Typography>
       </SoftCard>
+      </Stack>
     );
   }
 
   return (
-    <Box>
+    <Stack spacing={1} sx={{ alignItems: fullWidth ? "stretch" : "flex-start" }}>
+      {byEmail}
       <Button
         size="small"
         variant="outlined"
+        sx={{ minHeight: 44 }}
         fullWidth={fullWidth}
         startIcon={<AccountCircle fontSize="small" />}
         disabled={issue.isPending}
@@ -106,7 +141,7 @@ export function PortalLinkButton({
           Odkaz se nepodařilo vygenerovat. Zkuste to prosím znovu.
         </Typography>
       ) : null}
-    </Box>
+    </Stack>
   );
 }
 

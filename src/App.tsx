@@ -23,6 +23,7 @@ const IntakeQuestionnaire = lazy(() => import('./pages/public/IntakeQuestionnair
 const PublicBooking = lazy(() => import('./pages/public/PublicBooking'));
 const ManageBooking = lazy(() => import('./pages/public/ManageBooking'));
 const PatientPortal = lazy(() => import('./pages/public/PatientPortal'));
+const PortalNewPassword = lazy(() => import('./pages/public/PortalNewPassword'));
 const PatientSignIn = lazy(() => import('./pages/public/PatientSignIn'));
 const ClubRegistration = lazy(() => import('./pages/public/ClubRegistration'));
 const ClubOrderForm = lazy(() => import('./pages/public/ClubOrderForm'));
@@ -90,6 +91,8 @@ export default function App() {
             {/* Patient portal. Anonymous like the links above: the personal access
                 token IS the identity, resolving to one patient's own dashboard. */}
             <Route path="/portal/prihlaseni" element={<Suspense fallback={<PageLoader />}><PatientSignIn /></Suspense>} />
+            {/* The link from the e-mails "Přístup do portálu" and "Nové heslo"; its token stands after the #. */}
+            <Route path="/portal/heslo" element={<Suspense fallback={<PageLoader />}><PortalNewPassword /></Suspense>} />
             <Route path="/portal/:token" element={<Suspense fallback={<PageLoader />}><PatientPortal /></Suspense>} />
             <Route path="/portal" element={<Suspense fallback={<PageLoader />}><PatientPortal /></Suspense>} />
             <Route path="/*" element={

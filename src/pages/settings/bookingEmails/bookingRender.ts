@@ -1,5 +1,5 @@
 /*
- * How the parts of the appointment e-mails look; what only a club's e-mail has is in clubRender.ts. Only the parts: colours, icons, buttons, dark mode, contact, map
+ * How the parts of the appointment e-mails look; what only a club's e-mail has is in clubRender.ts, the portal's in portalRender.ts. Only the parts: colours, icons, buttons, dark mode, contact, map
  * and the page around them come from the shared renderer (validity/designer/emailRender.ts), so every setting of the
  * editor works here exactly as in the validity reminders. Tables and inline styles only - it is an e-mail.
  */
@@ -13,9 +13,10 @@ import type { ClinicInfo } from '../validity/designer/clinicInfo';
 import { missingText } from '../validity/clinicGaps';
 import { BOOKING_MOTIFS, CHANGES, bookingSubject, isDrawnPicture, savedSubject } from './bookingDesign';
 import type { BookingDesign } from './bookingDesign';
-import { isClubKind } from './bookingKinds';
+import { isClubKind, isPortalKind } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
 import { clubBody } from './clubRender';
+import { portalBody } from './portalRender';
 
 /** In a narrow window the title is smaller, and on a phone the opening is as tall as its picture at that width: the text never lies over the drawing. */
 const MOBILE_CSS = '@media (max-width:660px){.bt{font-size:34px!important;letter-spacing:-1.4px!important;max-width:248px!important}}@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9px!important;letter-spacing:.6px!important;padding:6px 8px!important}.bq{white-space:normal!important;text-align:center!important;letter-spacing:.2px!important}.bq img{display:none!important}.bs{font-size:14px!important}.cn{font-size:22px!important}.cl{font-size:17px!important;margin-top:8px!important;max-width:200px!important}.lf{width:112px!important}}@media (max-width:380px){.bt{font-size:26px!important;letter-spacing:-1px!important}}';
@@ -172,7 +173,9 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
     const end = (): string => sec('end', `<div class="px" style="padding:32px ${pad} 0">${rule('end')}<div style="height:24px;font-size:0;line-height:0">&nbsp;</div>${block(text('end', 'text'), `style="font:400 16px/1.6 ${B}`)}${block(text('end', 'sign'), `style="font:700 16px/1.6 ${B}`)}</div>`);
     const gap = `<tr><td style="height:44px;font-size:0;line-height:0">&nbsp;</td></tr>`;
 
-    if (isClubKind(kind)) return clubBody(kind, { kit, pad, radius: R, accent, opening, intro, bring, cardPart, mainButton, bigButton, text, block, label, heading, rule, chip, gap });
+    const shared = { kit, pad, radius: R, accent, opening, intro, bring, cardPart, mainButton, bigButton, text, block, label, heading, rule, chip, gap };
+    if (isClubKind(kind)) return clubBody(kind, shared);
+    if (isPortalKind(kind)) return portalBody(kind, shared);
     switch (kind) {
       case 'created': return [opening(), appointment(), intro(), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), bring(), manage(), gap];
       case 'moved': return [opening(), appointment(), intro(), cardPart('note'), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), same(), manage(), gap];

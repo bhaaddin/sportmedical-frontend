@@ -12,6 +12,7 @@
  * than being fetched a second time here.
  */
 import PatientClubsShelf from './patients/PatientClubsShelf';
+import PatientPortalShelf from './patients/PatientPortalShelf';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useIsPhone } from '../layout/useDevice';
@@ -405,6 +406,7 @@ export default function PatientDetails() {
               requirements={requirements}
             />
           </Shelf>
+          <PatientPortalShelf patientId={patient.id} />
           <PatientClubsShelf patientId={patient.id} />
         </Box>
       </Box>

@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════
-   E-MAILY REZERVACE  (/nastaveni/emaily-rezervace)  and  E-MAILY KLUBŮM  (/nastaveni/emaily-kluby)
+   E-MAILY REZERVACE  (/nastaveni/emaily-rezervace),  E-MAILY KLUBŮM  (/nastaveni/emaily-kluby)  and  E-MAILY PORTÁLU  (/nastaveni/emaily-portal)
 
-   The e-mails about an appointment, or those to a club: which of them go out, how early the patient should come, and how
+   The e-mails about an appointment, those to a club, or those about the portal: which of them go out, how early the patient should come, and how
    each looks and reads. The same designer as the validity reminders, one save bar.
    ══════════════════════════════════════════════════════════════ */
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -25,7 +25,7 @@ import { serializeKind } from '../validity/designer/designModel';
 import { useRefreshedEmails } from '../validity/useRefreshedEmails';
 import { bookingDocOf, bookingProblems, kindsIn } from './bookingDesign';
 import type { BookingDoc } from './bookingDesign';
-import { BOOKING_CODE, BOOKING_KINDS, BOOKING_TITLE, BOOKING_WHEN, CLUB_KINDS, bookingKindOf } from './bookingKinds';
+import { BOOKING_CODE, BOOKING_KINDS, BOOKING_TITLE, BOOKING_WHEN, CLUB_KINDS, PORTAL_KINDS, bookingKindOf, hasSwitch } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
 
 const DESIGNS_KEY = ['email-templates', 'designs'] as const;
@@ -56,12 +56,16 @@ const WORDS = {
     title: 'E-maily klubům', subtitle: 'Odkaz na objednávku, potvrzení s odkazem pro hráče, změna a zrušení: kdy odejdou a jak vypadají', saved: 'E-maily klubům uloženy.',
     plain: 'Klubům zatím odcházejí původní textové e-maily. Nový vzhled se začne posílat, jakmile ho uložíte.', sending: 'Které e-maily odejdou klubu samy. Název klubu se doplní z karty klubu.',
   },
+  portal: {
+    title: 'E-maily portálu', subtitle: 'Přístup pro pacienta, zapomenuté heslo a změna e-mailu: jak vypadají', saved: 'E-maily portálu uloženy.',
+    plain: 'Pacientům zatím odcházejí jednoduché textové e-maily. Nový vzhled se začne posílat, jakmile ho uložíte.', sending: 'Kdy který e-mail odejde. Vypnout je nejde: pacient by se bez nich do portálu nedostal.',
+  },
 };
 
-/** `club` = the e-mails to a club instead of those to a patient. */
-export default function BookingEmailsPage({ club = false }: { club?: boolean }) {
-  const kinds = club ? CLUB_KINDS : BOOKING_KINDS;
-  const words = club ? WORDS.club : WORDS.patient;
+/** `club` = the e-mails to a club, `portal` = those about the patient portal, neither = those about an appointment. */
+export default function BookingEmailsPage({ club = false, portal = false }: { club?: boolean; portal?: boolean }) {
+  const kinds = portal ? PORTAL_KINDS : club ? CLUB_KINDS : BOOKING_KINDS;
+  const words = portal ? WORDS.portal : club ? WORDS.club : WORDS.patient;
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
@@ -151,14 +155,14 @@ export default function BookingEmailsPage({ club = false }: { club?: boolean }) 
           {notDesigned ? <Alert severity="info" data-testid="booking-not-designed">{words.plain}</Alert> : null}
 
           <SettingsBoard id="booking-sending" title="Odesílání" hint={words.sending}>
-            <Box role="list" aria-label={club ? 'Které e-maily klubům posílat' : 'Které e-maily rezervace posílat'}>
+            <Box role="list" aria-label={portal ? 'Kdy odejdou e-maily portálu' : club ? 'Které e-maily klubům posílat' : 'Které e-maily rezervace posílat'}>
               {kinds.map((kind) => (
                 <Box key={kind} role="listitem" sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 56, py: 0.75, '& + &': { borderTop: '1px solid', borderColor: 'divider' } }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 700 }}>{BOOKING_TITLE[kind]}</Typography>
                     <Typography variant="body2" sx={MUTED_SX}>{BOOKING_WHEN[kind]}</Typography>
                   </Box>
-                  {kind === 'clubInvite' ? null : <Switch
+                  {!hasSwitch(kind) ? null : <Switch
                     checked={draft.sending[kind]}
                     onChange={(_event, on) => patch({ sending: { ...draft.sending, [kind]: on } })}
                     slotProps={{ input: { 'aria-label': `Posílat: ${BOOKING_TITLE[kind]}` } }}
@@ -167,7 +171,7 @@ export default function BookingEmailsPage({ club = false }: { club?: boolean }) 
                 </Box>
               ))}
             </Box>
-            {club ? null : <TextField
+            {club || portal ? null : <TextField
               label="Příchod na recepci před termínem"
               value={draft.arrival}
               onChange={(e) => patch({ arrival: e.target.value })}

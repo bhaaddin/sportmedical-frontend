@@ -5,7 +5,7 @@
  *
  * Pure configuration and data, no React and no browser. What the parts look like is in bookingRender.ts.
  */
-import { ALL_KINDS, BOOKING_CODE, BOOKING_KINDS, isClubKind } from './bookingKinds';
+import { ALL_KINDS, BOOKING_CODE, BOOKING_KINDS, isClubKind, isPortalKind } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
 import { mixHex } from '../validity/designer/colorMath';
 import { SECTION_LAYOUTS, freshSections, motifOf, parseDesign, plainText } from '../validity/designer/designModel';
@@ -15,9 +15,10 @@ import type { ClinicInfo, Gender } from '../validity/designer/clinicInfo';
 import { BODY, HEAD, HELP, HELP_TEXT, PAPER, bring, button, contact, finish, footer, manage, opening, part } from './bookingParts';
 import type { Tone } from './bookingParts';
 import { CLUB_CASES, CLUB_LABEL, CLUB_PARTS, CLUB_PICTURE, CLUB_PICTURES, CLUB_PREHEADER, CLUB_SUBJECT, CLUB_TONES, clubSample } from './clubDesign';
+import { PORTAL_CASES, PORTAL_LABEL, PORTAL_PARTS, PORTAL_PICTURE, PORTAL_PICTURES, PORTAL_PREHEADER, PORTAL_SUBJECT, PORTAL_TONES, portalSample } from './portalDesign';
 
 export type BookingDesign = KindDesign<string>;
-/** The designs of one page: the e-mails to a patient, or those to a club. */
+/** The designs of one page: the e-mails about an appointment, those to a club, or those about the portal. */
 export type BookingDoc = Record<BookingKind, BookingDesign>;
 export const kindsIn = (doc: BookingDoc): BookingKind[] => ALL_KINDS.filter((kind) => kind in doc);
 
@@ -38,7 +39,7 @@ export const BOOKING_PLACEHOLDERS: ReadonlyArray<readonly [string, string]> = [
 
 /** `section.field` first, then `field`; what is not here keeps the reminders' label. */
 export const BOOKING_FIELD_LABEL: Record<string, string> = {
-  ...CLUB_LABEL,
+  ...CLUB_LABEL, ...PORTAL_LABEL,
   badge: 'Štítek vpravo nahoře', date: 'Řádek pod nadpisem', btn: 'Text tlačítka', way: 'Kudy k nám – vchod', sign: 'Podpis',
   'moved:header.title': 'Nadpis – změna termínu', 'header.title_c': 'Nadpis – změna činnosti', 'header.title_b': 'Nadpis – změna termínu i činnosti',
   'moved:intro.text': 'Text – změna termínu', 'intro.text_c': 'Text – změna činnosti', 'intro.text_b': 'Text – změna termínu i činnosti',
@@ -66,7 +67,7 @@ export const BOOKING_LAYOUTS: Record<string, Record<number, LayoutDef>> = {
 export const BOOKING_PICTURES: ReadonlyArray<readonly [string, string]> = [
   ['/email/rezervace-potvrzeni.jpg', 'Stopky'], ['/email/rezervace-zmena.jpg', 'Kalendáře'], ['/email/rezervace-pripominka.jpg', 'Východ slunce'], ['/email/rezervace-zruseni.jpg', 'Obálka'],
 ];
-export const isDrawnPicture = (src: string): boolean => [...BOOKING_PICTURES, ...CLUB_PICTURES].some(([own]) => own === src);
+export const isDrawnPicture = (src: string): boolean => [...BOOKING_PICTURES, ...CLUB_PICTURES, ...PORTAL_PICTURES].some(([own]) => own === src);
 
 /* ── the parts ── */
 
@@ -77,7 +78,7 @@ const TONES: Record<BookingKind, Tone> = {
   moved: { deep: '#192142', onDeep: PAPER, panel: '#192142', tone: '#324da9', mid: '#4a68d4', pale: '#f1f4fe', hi: '#b3c6ff', ink: '#192039', muted: '#59617d' },
   remind: { deep: '#ffb758', onDeep: '#332117', panel: '#332117', tone: '#943d12', mid: '#c9601d', pale: '#fff6e8', hi: '#943d12', ink: '#332117', muted: '#735a49' },
   cancelled: { deep: '#faeae7', onDeep: '#39222a', panel: '#39222a', tone: '#913a47', mid: '#b8505e', pale: '#fff6f3', hi: '#a64148', ink: '#39222a', muted: '#785c64' },
-  ...CLUB_TONES,
+  ...CLUB_TONES, ...PORTAL_TONES,
 };
 
 const PARTS: Record<BookingKind, (t: Tone) => SectionDef[]> = {
@@ -150,12 +151,12 @@ const PARTS: Record<BookingKind, (t: Tone) => SectionDef[]> = {
     contact(t, 'Raději nám napíšete?', 'Ozvěte se nám, jak je Vám to milejší.'),
     footer(t, 5, 'Kde nás najdete'),
   ],
-  ...CLUB_PARTS,
+  ...CLUB_PARTS, ...PORTAL_PARTS,
 };
 
 const PICTURE: Record<BookingKind, string> = {
   created: '/email/rezervace-potvrzeni.jpg', moved: '/email/rezervace-zmena.jpg', remind: '/email/rezervace-pripominka.jpg', cancelled: '/email/rezervace-zruseni.jpg',
-  ...CLUB_PICTURE,
+  ...CLUB_PICTURE, ...PORTAL_PICTURE,
 };
 
 const firstLook = (kind: BookingKind): MotifDef => {
@@ -181,6 +182,9 @@ export const BOOKING_MOTIFS: Record<BookingKind, Record<string, MotifDef>> = {
   clubBooked: { zaklad: firstLook('clubBooked') },
   clubMoved: { zaklad: firstLook('clubMoved') },
   clubCancelled: { zaklad: firstLook('clubCancelled') },
+  portalAccess: { zaklad: firstLook('portalAccess') },
+  portalPassword: { zaklad: firstLook('portalPassword') },
+  portalEmail: { zaklad: firstLook('portalEmail') },
 };
 
 const SUBJECT: Record<BookingKind, string> = {
@@ -188,7 +192,7 @@ const SUBJECT: Record<BookingKind, string> = {
   moved: 'Změna termínu • nově {{termin.den_ve}} {{termin.datum_kratke}} v {{termin.zacatek}}',
   remind: 'Uvidíme se {{termin.kdy}} v {{termin.zacatek}} • {{termin.nazev}}',
   cancelled: 'Zrušení termínu • {{termin.datum_kratke}} v {{termin.zacatek}}',
-  ...CLUB_SUBJECT,
+  ...CLUB_SUBJECT, ...PORTAL_SUBJECT,
 };
 /** A changed booking has a subject for each situation; the first is SUBJECT.moved. */
 const SUBJECTS: Partial<Record<BookingKind, Record<string, string>>> = {
@@ -202,13 +206,13 @@ const PREHEADER: Record<BookingKind, string> = {
   moved: 'Co se změnilo a co zůstává stejné.',
   remind: 'Co si připravit a kudy se dostanete na recepci.',
   cancelled: 'Omlouváme se za změnu. Rádi Vám pomůžeme s náhradním termínem.',
-  ...CLUB_PREHEADER,
+  ...CLUB_PREHEADER, ...PORTAL_PREHEADER,
 };
 
 /* ── fresh, saved, checked ── */
 
-/** The parts an e-mail cannot do without: the booked service with the patient's name (or the club), and the link the club was sent. */
-const LOCKED: Partial<Record<BookingKind, readonly string[]>> = { clubInvite: ['term', 'button'], clubBooked: ['term', 'players'] };
+/** The parts an e-mail cannot do without: the booked service with the patient's name (or the club), and the link it was sent for. */
+const LOCKED: Partial<Record<BookingKind, readonly string[]>> = { clubInvite: ['term', 'button'], clubBooked: ['term', 'players'], portalAccess: ['term', 'button'], portalPassword: ['term', 'button'] };
 export const lockedSections = (kind: BookingKind): readonly string[] => LOCKED[kind] ?? ['term'];
 
 const freshMotif = (kind: BookingKind, d: MotifDef): MotifState => {
@@ -280,7 +284,7 @@ export const PREVIEW_CASES: Record<BookingKind, ReadonlyArray<readonly [number, 
   moved: [[0, 'Termín'], [1, 'Činnost'], [2, 'Obojí'], [3, 'Registrace chybí'], [4, FROM_CLUB]],
   remind: [[1, 'Den předem'], [3, '3 dny předem'], [0, FROM_CLUB]],
   cancelled: [[0, 'Bez důvodu'], [1, 'S důvodem'], [2, FROM_CLUB]],
-  ...CLUB_CASES,
+  ...CLUB_CASES, ...PORTAL_CASES,
 };
 const clubCase = (kind: BookingKind): number | undefined => PREVIEW_CASES[kind].find(([, name]) => name === FROM_CLUB)?.[0];
 /** The preview case in which a part that is not always sent can be seen. */
@@ -300,6 +304,7 @@ const minutesText = (n: number): string => `${n} ${n === 1 ? 'minuta' : n >= 2 &
 
 export function bookingSample(kind: BookingKind, gender: Gender, which: number, arrivalMinutes: number, clinic: ClinicInfo): Record<string, string> {
   if (isClubKind(kind)) return { ...clinicSample(clinic), ...clubSample(kind, which) };
+  if (isPortalKind(kind)) return { ...clinicSample(clinic), ...portalSample(kind, gender === 'F') };
   const F = gender === 'F';
   const arrival = 9 * 60 - arrivalMinutes;
   const activity = kind === 'moved' && (which === 1 || which === 2);

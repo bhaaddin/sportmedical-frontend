@@ -166,6 +166,7 @@ export default function HealthQuestionnaire({
   palette,
   questionnaire,
   loadFailed,
+  sending,
 }: {
   open: boolean;
   onClose: () => void;
@@ -177,12 +178,18 @@ export default function HealthQuestionnaire({
    */
   questionnaire: LoadedQuestionnaire | null;
   loadFailed: boolean;
+  /**
+   * Sent from here instead of with a registration (the patient portal). The answers then stay in the page and are
+   * never written to the browser: a parent fills it in for one child after another, on whatever computer is at hand.
+   */
+  sending?: { busy: boolean; error: string | null; onSend: (answers: Answers) => void };
 }) {
-  const [answers, setAnswers] = useState<Answers>(load);
+  const kept = sending === undefined;
+  const [answers, setAnswers] = useState<Answers>(() => (kept ? load() : {}));
   const [active, setActive] = useState<string>('');
   const scroller = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => { save(answers); }, [answers]);
+  useEffect(() => { if (kept) save(answers); }, [answers, kept]);
 
   const sections = useMemo(
     () => sectionsFor(questionnaire?.sections ?? [], female),
@@ -556,8 +563,12 @@ export default function HealthQuestionnaire({
           }}
         >
           <CloudDoneOutlined sx={{ fontSize: 17, color: palette.accentDark, flexShrink: 0 }} />
-          <Typography variant="caption" sx={{ color: palette.muted }}>
-            Ukládá se průběžně ve vašem prohlížeči a odešle se spolu s registrací.
+          <Typography variant="caption" role={kept ? undefined : 'status'} sx={{ color: !kept && sending.error !== null ? 'error.main' : palette.muted }}>
+            {kept
+              ? 'Ukládá se průběžně ve vašem prohlížeči a odešle se spolu s registrací.'
+              : sending.error ?? (answers.declaration === true
+                ? 'Odpovědi uvidí jen vaše ordinace.'
+                : 'Před odesláním potvrďte prohlášení na konci dotazníku.')}
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 1.5, width: { xs: '100%', sm: 'auto' } }}>
@@ -574,10 +585,11 @@ export default function HealthQuestionnaire({
             fullWidth
             variant="contained"
             disableElevation
-            onClick={onClose}
-            sx={{ borderRadius: 999, px: 3.5, py: 1, color: palette.ink }}
+            disabled={!kept && (sending.busy || questionnaire === null || answers.declaration !== true)}
+            onClick={kept ? onClose : () => sending.onSend(answers)}
+            sx={{ borderRadius: 999, px: 3.5, py: 1, color: palette.ink, whiteSpace: 'nowrap' }}
           >
-            Hotovo
+            {kept ? 'Hotovo' : sending.busy ? 'Odesílám…' : 'Odeslat dotazník'}
           </Button>
         </Box>
       </Box>

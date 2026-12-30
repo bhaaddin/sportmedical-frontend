@@ -44,9 +44,9 @@ export default function MessagesPage() {
 
   const listQuery = useQuery({ queryKey: TEMPLATES_KEY, queryFn: emailTemplatesApi.list, retry: false, enabled: mayMessages });
   const templates = useMemo(() => listQuery.data ?? [], [listQuery.data]);
-  const { bookings, patients, clubs } = groupBuiltIn(templates);
+  const { bookings, portal, patients, clubs } = groupBuiltIn(templates);
   const custom = customOnly(templates);
-  const builtInCount = bookings.length + patients.length + clubs.length;
+  const builtInCount = bookings.length + portal.length + patients.length + clubs.length;
   const reminders = useQuery({ queryKey: ['validity', 'settings'], queryFn: validityApi.settings, retry: false, enabled: mayMessages });
   const notDeployed = listQuery.isError && isNotDeployed(listQuery.error);
   const failure = listQuery.isError && !notDeployed ? errorText(listQuery.error, t) : false;
@@ -94,6 +94,8 @@ export default function MessagesPage() {
           </Row>
           {patients.length > 0 ? <GroupLabel>Registrace a přístupy</GroupLabel> : null}
           <AutoRows templates={patients} onEdit={setEditing} onToast={setToast} />
+          {portal.length > 0 ? <GroupLabel>E-maily portálu</GroupLabel> : null}
+          <AutoRows templates={portal} onEdit={onDesign} onToast={setToast} />
           {clubs.length > 0 ? <GroupLabel>E-maily klubům</GroupLabel> : null}
           <AutoRows templates={clubs} onEdit={onDesign} onToast={setToast} />
         </div>
