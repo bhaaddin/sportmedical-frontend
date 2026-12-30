@@ -597,6 +597,8 @@ export const dayAppointmentSchema = z.object({
   patientName: z.string().nullable().optional(),
   /** Contact phone for a slot with no registered patient; absent or `null` otherwise. */
   unregisteredPhone: z.string().nullable().optional(),
+  /** E-mail of an athlete who took the slot through a club's link; absent or `null` otherwise. */
+  unregisteredEmail: z.string().nullable().optional(),
   /**
    * G3 (3. 10. 2026): the row names its partner, its discount and its payment.
    * All optional, so a grid fixture or an older server reads as "no partner,
@@ -744,6 +746,8 @@ export const appointmentSchema = z.object({
   unregisteredName: z.string().nullish().transform((v) => v ?? null),
   /** Contact phone for a slot with no registered patient; `null` otherwise. */
   unregisteredPhone: z.string().nullish().transform((v) => v ?? null),
+  /** E-mail of an athlete who took the slot through a club's link; absent or `null` otherwise. */
+  unregisteredEmail: z.string().nullable().optional(),
   /** Etapa 2, C2: when a desk quick registration must be completed by, and whether it still waits. */
   registrationDeadlineUtc: z.string().nullable().optional(),
   quickRegistrationPending: z.boolean().nullable().optional(),

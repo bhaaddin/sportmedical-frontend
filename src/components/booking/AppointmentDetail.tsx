@@ -292,7 +292,7 @@ function DetailBody({
   });
   const phone: string | undefined =
     profileQuery.data?.phone ?? patientQuery.data?.phone ?? appointment.unregisteredPhone ?? undefined;
-  const email: string | undefined = profileQuery.data?.email ?? patientQuery.data?.email;
+  const email: string | undefined = profileQuery.data?.email ?? patientQuery.data?.email ?? appointment.unregisteredEmail ?? undefined;
   const patientName = hasPatient
     ? patientQuery.data
       ? (patientQuery.data.fullName ??

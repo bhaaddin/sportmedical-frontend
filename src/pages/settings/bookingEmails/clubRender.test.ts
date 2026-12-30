@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { clinicInfoOf } from '../validity/designer/clinicInfo';
 import { motifOf, serializeKind } from '../validity/designer/designModel';
-import { bookingDocOf, bookingSample, freshBooking, parseBooking } from './bookingDesign';
+import { bookingDocOf, bookingSample, caseOfField, freshBooking, parseBooking } from './bookingDesign';
 import type { BookingDesign } from './bookingDesign';
 import { buildAllBooking } from './bookingBuild';
 import { BOOKING_CODE, CLUB_KINDS } from './bookingKinds';
@@ -87,10 +87,12 @@ describe('what each club e-mail is for', () => {
     expect(preview('clubBooked', 2)).toContain('a další 4 dny');
   });
 
-  it('names the club in the confirmation of an athlete who came through its link', () => {
-    expect(preview('created', 2)).toMatch(/Klubová objednávka[\s\S]*FC Příklad/);
-    expect(preview('created', 0)).not.toContain('Klubová objednávka');
-    expect(template('created')).toContain('<!--if:klub.nazev-->');
+  it.each([['created', 2, 0], ['moved', 4, 0], ['remind', 0, 1], ['cancelled', 2, 0]] as const)('names the club in the e-mail "%s" of an athlete who came through its link', (kind, club, other) => {
+    expect(preview(kind, club)).toMatch(/Klubová objednávka[\s\S]*FC Příklad/);
+    expect(preview(kind, club)).not.toMatch(/Změnit nebo zrušit|jiný termín|náhradní termín/);
+    expect(preview(kind, other)).not.toContain('Klubová objednávka');
+    expect(template(kind)).toContain('<!--if:klub.nazev-->');
+    expect(caseOfField('term', 'club', kind)).toBe(club);
   });
 });
 

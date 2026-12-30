@@ -43,7 +43,7 @@ export const BOOKING_FIELD_LABEL: Record<string, string> = {
   'moved:header.title': 'Nadpis – změna termínu', 'header.title_c': 'Nadpis – změna činnosti', 'header.title_b': 'Nadpis – změna termínu i činnosti',
   'moved:intro.text': 'Text – změna termínu', 'intro.text_c': 'Text – změna činnosti', 'intro.text_b': 'Text – změna termínu i činnosti',
   'term.stay': 'Popisek, když termín zůstává', 'term.so': 'Popisek původní služby', 'term.sn': 'Popisek nové služby', 'term.len': 'Popisek délky',
-  'created:term.club': 'Popisek klubu (jen z klubového odkazu)', 'term.l1': 'Popisek služby', 'term.old': 'Popisek původního termínu', 'term.neu': 'Popisek nového termínu', 'button.text': 'Text tlačítka',
+  ...Object.fromEntries(['created', 'moved', 'remind', 'cancelled'].map((kind) => [`${kind}:term.club`, 'Popisek klubu (jen z klubového odkazu)'])), 'term.l1': 'Popisek služby', 'term.old': 'Popisek původního termínu', 'term.neu': 'Popisek nového termínu', 'button.text': 'Text tlačítka',
   'arrive.l1': 'Popisek', 'arrive.v1': 'Čas příchodu', 'arrive.hint': 'Řádek pod časem',
   b1: 'Položka 1', b2: 'Položka 2', b3: 'Položka 3', b4: 'Položka 4', b5: 'Položka 5',
   t1: 'Příchod – nadpis', p1: 'Příchod – text', t2: 'Začátek – nadpis', p2: 'Začátek – text', t3: 'Konec – nadpis', p3: 'Konec – text',
@@ -70,6 +70,8 @@ export const isDrawnPicture = (src: string): boolean => [...BOOKING_PICTURES, ..
 
 /* ── the parts ── */
 
+const CLUB_ORDER = 'Klubová objednávka';
+
 const TONES: Record<BookingKind, Tone> = {
   created: { deep: '#083e38', onDeep: PAPER, panel: '#083e38', tone: '#00604f', mid: '#0b8a70', pale: '#eff8f4', hi: '#a4f6c6', ink: '#172425', muted: '#566664' },
   moved: { deep: '#192142', onDeep: PAPER, panel: '#192142', tone: '#324da9', mid: '#4a68d4', pale: '#f1f4fe', hi: '#b3c6ff', ink: '#192039', muted: '#59617d' },
@@ -81,7 +83,7 @@ const TONES: Record<BookingKind, Tone> = {
 const PARTS: Record<BookingKind, (t: Tone) => SectionDef[]> = {
   created: (t) => [
     opening(t, 'check', { badge: 'Potvrzeno', title: `Váš termín je <span style="color:${t.hi}">potvrzený.</span>` }),
-    part(t, 'term', 'Karta s termínem', { l1: 'Rezervovaná služba', club: 'Klubová objednávka' }, { card: PAPER, icons: { service: 'heartbeat', person: 'user', time: 'clock' } }),
+    part(t, 'term', 'Karta s termínem', { l1: 'Rezervovaná služba', club: CLUB_ORDER }, { card: PAPER, icons: { service: 'heartbeat', person: 'user', time: 'clock' } }),
     part(t, 'intro', 'Oslovení, text a tlačítko', {
       title: '{{klient.osloveni}},',
       text: 'děkujeme, že jste si {{klient.vybral}} naši ordinaci. Budeme se na Vás těšit <b>{{termin.den_ve}} v {{termin.zacatek}}</b>. Na recepci prosím dorazte v {{termin.prichod}}, ať máte na vše čas.',
@@ -101,7 +103,7 @@ const PARTS: Record<BookingKind, (t: Tone) => SectionDef[]> = {
       title_b: `Vaše<br>rezervace<br><span style="color:${t.hi}">se změnila.</span>`,
     }),
     part(t, 'term', 'Karta s termínem', {
-      old: 'Původní termín', neu: 'Nový termín', stay: 'Termín zůstává', l1: 'Rezervovaná služba', so: 'Původní služba', sn: 'Nová služba', len: 'Délka',
+      old: 'Původní termín', neu: 'Nový termín', stay: 'Termín zůstává', l1: 'Rezervovaná služba', so: 'Původní služba', sn: 'Nová služba', len: 'Délka', club: CLUB_ORDER,
     }, { card: PAPER, icons: { service: 'heartbeat', time: 'clock', person: 'user' } }),
     part(t, 'intro', 'Oslovení, text a tlačítko', {
       title: '{{klient.osloveni}},', text: 'Váš nový termín je <b>{{termin.den_ve}} {{termin.datum_slovy}} v {{termin.zacatek}}</b>. Původní termín už neplatí.',
@@ -119,7 +121,7 @@ const PARTS: Record<BookingKind, (t: Tone) => SectionDef[]> = {
   remind: (t) => [
     opening(t, 'bell-ringing', { badge: 'Připomínka', title: '{{termin.kdy_titulek}}<br><span style="font-size:1.25em">v {{termin.zacatek}}</span>', date: '{{termin.den}} {{termin.datum_slovy}}' }),
     part(t, 'arrive', 'Příchod na recepci', { l1: 'Příchod na recepci', v1: '{{termin.prichod}}', hint: '{{klinika.adresa}}' }, { bg: '#ffedd0', icons: { i1: 'clock' } }),
-    part(t, 'term', 'Rezervovaná služba', { l1: 'Rezervovaná služba' }, { icons: { service: 'heartbeat', person: 'user', time: 'clock' } }),
+    part(t, 'term', 'Rezervovaná služba', { l1: 'Rezervovaná služba', club: CLUB_ORDER }, { icons: { service: 'heartbeat', person: 'user', time: 'clock' } }),
     part(t, 'intro', 'Oslovení a text', {
       title: '{{klient.osloveni}},', text: 'těšíme se na Vás {{termin.kdy}} v {{termin.zacatek}}. Aby bylo všechno po ruce, připravili jsme krátký seznam, co si vzít s sebou.',
     }),
@@ -134,12 +136,12 @@ const PARTS: Record<BookingKind, (t: Tone) => SectionDef[]> = {
   ],
   cancelled: (t) => [
     opening(t, 'x-circle', { badge: 'Zrušeno', title: `Omlouváme se<br><i style="font-family:Georgia,serif;font-weight:400;color:${t.hi}">za zrušení termínu.</i>` }),
-    part(t, 'term', 'Karta se zrušeným termínem', { old: 'Zrušený termín', l1: 'Zrušená služba' }, { card: PAPER, icons: { cancel: 'x-circle', service: 'heartbeat' } }),
+    part(t, 'term', 'Karta se zrušeným termínem', { old: 'Zrušený termín', l1: 'Zrušená služba', club: CLUB_ORDER }, { card: PAPER, icons: { cancel: 'x-circle', service: 'heartbeat' } }),
     part(t, 'intro', 'Oslovení a text', {
       title: '{{klient.osloveni}},', text: 'Váš termín {{termin.den_ve}} {{termin.datum_kratke}} v {{termin.zacatek}} jsme museli zrušit. Víme, že Vám tím měníme plány, a mrzí nás to.',
     }),
     part(t, 'reason', 'Důvod zrušení (jen když ho recepce pošle)', { title: 'Důvod zrušení', text: '{{duvod}}' }, { card: t.pale, icons: { note: 'chat-circle-text' } }),
-    part(t, 'again', 'Náhradní termín a tlačítko', {
+    part(t, 'again', 'Náhradní termín a tlačítko (ne z klubového odkazu)', {
       title: 'Najdeme Vám jiný termín',
       text: 'Vyberte si prosím nový čas online. Pokud Vás brzy čeká závod nebo potřebujete posudek do určitého dne, zavolejte nám. Projdeme s Vámi nejbližší volné termíny.',
     }),
@@ -271,19 +273,21 @@ export function bookingProblems(doc: BookingDoc): Record<string, string> {
 
 /* ── the preview's patient ── */
 
-/** What the preview can pretend: whether the registration is finished, how soon the visit is, whether a reason is sent. */
+const FROM_CLUB = 'Z klubového odkazu';
+/** What the preview can pretend: whether the registration is finished, how soon the visit is, whether a reason is sent, an athlete's place. */
 export const PREVIEW_CASES: Record<BookingKind, ReadonlyArray<readonly [number, string]>> = {
-  created: [[0, 'Hotová registrace'], [1, 'Registrace chybí'], [2, 'Z klubového odkazu']],
-  moved: [[0, 'Termín'], [1, 'Činnost'], [2, 'Obojí'], [3, 'Registrace chybí']],
-  remind: [[1, 'Den předem'], [3, '3 dny předem']],
-  cancelled: [[0, 'Bez důvodu'], [1, 'S důvodem']],
+  created: [[0, 'Hotová registrace'], [1, 'Registrace chybí'], [2, FROM_CLUB]],
+  moved: [[0, 'Termín'], [1, 'Činnost'], [2, 'Obojí'], [3, 'Registrace chybí'], [4, FROM_CLUB]],
+  remind: [[1, 'Den předem'], [3, '3 dny předem'], [0, FROM_CLUB]],
+  cancelled: [[0, 'Bez důvodu'], [1, 'S důvodem'], [2, FROM_CLUB]],
   ...CLUB_CASES,
 };
+const clubCase = (kind: BookingKind): number | undefined => PREVIEW_CASES[kind].find(([, name]) => name === FROM_CLUB)?.[0];
 /** The preview case in which a part that is not always sent can be seen. */
 export const caseOfSection = (section: string, kind: BookingKind): number | undefined => (section === 'finish' ? (kind === 'moved' ? 3 : 1) : section === 'reason' || section === 'message' ? 1 : undefined);
 /** The case in which one text of a changed booking can be seen. */
 export const caseOfField = (section: string, field: string, kind: BookingKind): number | undefined => {
-  if (kind === 'created' && field === 'club') return 2;
+  if (field === 'club') return clubCase(kind);
   if (kind !== 'moved') return undefined;
   const id = `${section}.${field}`;
   if (id === 'term.stay') return 1;
@@ -300,6 +304,7 @@ export function bookingSample(kind: BookingKind, gender: Gender, which: number, 
   const arrival = 9 * 60 - arrivalMinutes;
   const activity = kind === 'moved' && (which === 1 || which === 2);
   const time = kind === 'moved' && which !== 1;
+  const club = which === clubCase(kind);
   const yes = (holds: boolean): string => (holds ? 'ano' : '');
   const kdy = kind === 'remind' && which === 1 ? 'zítra' : 've čtvrtek 14. ledna';
   return {
@@ -317,8 +322,9 @@ export function bookingSample(kind: BookingKind, gender: Gender, which: number, 
     'termin.puvodni_skupina': which === 2 ? 'Fyzioterapie' : 'Sportovní lékařské prohlídky', 'termin.puvodni_delka': which === 2 ? '45 minut' : '30 minut',
     'zmena.termin': yes(time), 'zmena.cinnost': yes(activity), 'zmena.jen_termin': yes(time && !activity), 'zmena.jen_cinnost': yes(activity && !time), 'zmena.oboji': yes(activity && time),
     'zmena.sluzba': yes(activity && which === 2), 'zmena.jina_delka': yes(activity), 'zmena.stejna_delka': yes(kind === 'moved' && !activity),
-    'odkaz.sprava': '#', 'odkaz.kalendar': '#', 'odkaz.objednat': '#', 'odkaz.dokonceni': (kind === 'created' && which === 1) || (kind === 'moved' && which === 3) ? '#' : '',
-    'klub.nazev': kind === 'created' && which === 2 ? 'FC Příklad' : '',
+    // An athlete's place belongs to the club's order: they are sent no link to change it, nor to book outside the club.
+    'odkaz.sprava': club ? '' : '#', 'odkaz.kalendar': '#', 'odkaz.objednat': club ? '' : '#', 'odkaz.dokonceni': (kind === 'created' && which === 1) || (kind === 'moved' && which === 3) ? '#' : '',
+    'klub.nazev': club ? 'FC Příklad' : '',
     duvod: kind === 'cancelled' && which === 1 ? 'Lékař onemocněl.' : '',
   };
 }

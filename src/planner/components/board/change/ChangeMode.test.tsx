@@ -161,6 +161,20 @@ describe('Změnit rezervaci v kalendáři', () => {
     await waitFor(() => expect(screen.queryByTestId('change-dock')).toBeNull());
   });
 
+  it('an athlete from a club’s link can be told as well; a slot with nobody’s e-mail offers nobody to tell', async () => {
+    const nobody = { ...booking, patientId: '00000000-0000-0000-0000-000000000000', unregisteredName: 'Anna Nováková' };
+    vi.mocked(appointmentsApi.get).mockResolvedValue({ ...nobody, unregisteredEmail: 'anna@example.invalid' });
+    const { unmount } = mount();
+    await place(/^Pátek 11/);
+    expect(screen.getByTestId('change-dock')).toHaveTextContent('Změnit rezervaci: Anna Nováková');
+    expect(screen.getByLabelText('Upozornit klienta na změnu')).toBeChecked();
+    unmount();
+    vi.mocked(appointmentsApi.get).mockResolvedValue(nobody);
+    mount();
+    await place(/^Pátek 11/);
+    expect(screen.queryByLabelText('Upozornit klienta na změnu')).toBeNull();
+  });
+
   it('another činnost names the original time first and sends exactly that place', async () => {
     mount();
     await pick('Činnost', /^Velká prohlídka/);

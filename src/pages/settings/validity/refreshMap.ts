@@ -28,8 +28,8 @@ export const EMAIL_MAP_KEY = 'pub.emailMap';
 /** The clinic details that are drawn into the saved e-mails. */
 export interface DrawnDetails { address: string; name: string; hours: string }
 
-/** Raised when the saved e-mails must be drawn again because the drawing itself changed (2: the list of needed details, the way to the clinic). */
-export const DRAWN_VERSION = 2;
+/** Raised when the saved e-mails must be drawn again because the drawing itself changed (2: the list of needed details, the way to the clinic; 3: the club in every e-mail of an athlete). */
+export const DRAWN_VERSION = 3;
 
 export interface EmailMapRecord {
   drawn?: number;

@@ -130,7 +130,7 @@ export function useAppointmentFacts(appointment: DayAppointment, calendarName: s
         }
         return patient?.phone?.trim() || null;
       case "email":
-        return hasPatient ? (patient?.email?.trim() || null) : null;
+        return (hasPatient ? patient?.email : appointment.unregisteredEmail)?.trim() || null;
       case "registrationStatus":
         if (!hasPatient) {
           return "Neregistrovaný";

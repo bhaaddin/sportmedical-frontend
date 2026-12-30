@@ -84,11 +84,13 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
         <tr>${icon}<td valign="middle">${label(text('term', 'sn'))}<div class="bs2" style="font:700 18px/1.4 ${B};margin-top:4px">${D('termin.nazev')}</div>${group('termin.skupina')}</td></tr>
         ${onlyWith('zmena.jina_delka', `<tr>${icon === '' ? '' : '<td width="54" style="font-size:0;line-height:0">&nbsp;</td>'}<td valign="middle" class="bs" style="padding-top:12px;font:600 15px/1.5 ${B}">${smallIco('term', 'time', accent, 18)}${text('term', 'len') === '' ? '' : `${F('term', 'len')}: `}<span ${mu('term')};font-weight:400">${struck(D('termin.puvodni_delka'))}</span> <span style="white-space:nowrap">&rarr; ${D('termin.delka')}</span></td></tr>`)}</table>`;
     };
+    /** Whose order the place belongs to; only an athlete from a club's link has it. */
+    const club = (): string => `${label(text('term', 'club'))}<div class="bs" style="font:700 17px/1.4 ${B};margin-top:3px">${D('klub.nazev')}</div>`;
     const person = (length: boolean): string => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle" class="bs" style="font:600 16px/1.5 ${B}">${smallIco('term', 'person', accent, 18)}${D('klient.cele_jmeno')}</td>${length ? `<td valign="middle" align="right" class="bs" style="font:600 16px/1.5 ${B};white-space:nowrap">${smallIco('term', 'time', accent, 18)}${D('termin.delka')}</td>` : ''}</tr></table>`;
     const struck = (html: string): string => `<span style="text-decoration:line-through">${html}</span>`;
     const appointment = (): string => {
       const s = S('term');
-      if (kind === 'remind') return sec('term', `<div class="px" style="padding:28px ${pad} 0">${service()}<div style="height:16px;font-size:0;line-height:0">&nbsp;</div>${person(true)}<div style="padding-top:26px">${rule('term')}</div></div>`);
+      if (kind === 'remind') return sec('term', `<div class="px" style="padding:28px ${pad} 0">${service()}${onlyWith('klub.nazev', `<div style="padding-top:16px">${club()}</div>`)}<div style="height:16px;font-size:0;line-height:0">&nbsp;</div>${person(true)}<div style="padding-top:26px">${rule('term')}</div></div>`);
       const cell = 'class="bc" style="padding:';
       const rows: string[] = [];
       if (kind === 'created') {
@@ -119,8 +121,7 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
           <div class="bk" style="font:700 23px/1.35 ${H};letter-spacing:-.5px;margin-top:4px">${struck(`${D('termin.datum_slovy')} · ${D('termin.zacatek')}`)}</div><div class="bs" style="font:600 16px/1.5 ${B};margin-top:4px">${D('klient.cele_jmeno')}</div></td></tr></table></td></tr>`);
       }
       rows.push(`<tr><td colspan="2" ${cell}0 30px">${kind === 'moved' ? '' : rule('term')}</td></tr><tr><td colspan="2" ${cell}22px 30px ${kind === 'cancelled' ? 28 : 20}px">${kind === 'moved' ? `${onlyWith('zmena.jen_termin', service())}${onlyWith('zmena.cinnost', changedService())}` : service()}</td></tr>`);
-      // Whose order the place belongs to; only an athlete from a club's link has it.
-      if (kind === 'created') rows.push(onlyWith('klub.nazev', `<tr><td colspan="2" ${cell}0 30px 20px">${label(text('term', 'club'))}<div class="bs" style="font:700 17px/1.4 ${B};margin-top:3px">${D('klub.nazev')}</div></td></tr>`));
+      rows.push(onlyWith('klub.nazev', `<tr><td colspan="2" ${cell}0 30px ${kind === 'cancelled' ? 28 : 20}px">${club()}</td></tr>`));
       if (kind !== 'cancelled') rows.push(`<tr><td colspan="2" ${cell}0 30px">${rule('term', 'dashed')}</td></tr><tr><td colspan="2" ${cell}16px 30px 22px">${person(kind === 'created')}</td></tr>`);
       return sec('term', `<div class="px" style="padding:0 ${pad} 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-term hl" bgcolor="${card('term')}" style="background-color:${s.card};border:1px solid ${line('term')};border-top:0;border-radius:0 0 ${R}px ${R}px;border-collapse:separate;box-shadow:0 16px 32px -14px ${hexA(state.colors.ink, 0.22)}">${rows.join('')}</table></div>`);
     };
@@ -176,7 +177,7 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       case 'created': return [opening(), appointment(), intro(), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), bring(), manage(), gap];
       case 'moved': return [opening(), appointment(), intro(), cardPart('note'), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), same(), manage(), gap];
       case 'remind': return [opening(), arrive(), appointment(), intro(), bring(), plan(), manage(), gap];
-      default: return [opening(), appointment(), intro(), onlyWith('duvod', cardPart('reason')), again(), mainButton('odkaz.objednat', ''), end(), gap];
+      default: return [opening(), appointment(), intro(), onlyWith('duvod', cardPart('reason')), onlyWith('odkaz.objednat', again()), mainButton('odkaz.objednat', ''), end(), gap];
     }
   };
 }

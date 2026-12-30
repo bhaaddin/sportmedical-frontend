@@ -350,7 +350,7 @@ function ChangeBody({
           onEarlier: earlier ? () => { choose(earlier); if (view === 'day') onGo(earlier.day); } : null,
           onLater: later ? () => { choose(later); if (view === 'day') onGo(later.day); } : null,
         }}
-        mayTell={hasPatient}
+        mayTell={hasPatient || !!booking.unregisteredEmail}
         busy={change.isPending}
         error={change.error ? errorText(change.error, t) : null}
         onLeave={onLeave}

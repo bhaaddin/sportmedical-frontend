@@ -53,6 +53,18 @@ describe('the window of a booking', () => {
     expect(fact(box, 'Telefon')).toHaveTextContent('nevyplněno');
   });
 
+  it('an athlete from a club’s link has their e-mail there and may get the confirmation again', async () => {
+    sendConfirmationAgain.mockResolvedValue({ patientNotified: true });
+    const box = mount({
+      patientId: '00000000-0000-0000-0000-000000000000', unregisteredName: 'Anna Nováková', unregisteredEmail: 'anna@example.invalid',
+      startUtc: '2099-12-08T08:00:00Z', endUtc: '2099-12-08T09:00:00Z',
+    });
+    expect(fact(box, 'E-mail')).toHaveTextContent('anna@example.invalid');
+    expect(getById).not.toHaveBeenCalled();
+    fireEvent.click(within(box).getByRole('button', { name: /Poslat potvrzení znovu/ }));
+    await waitFor(() => expect(sendConfirmationAgain).toHaveBeenCalledWith('c1', 'a1'));
+  });
+
   it('a patient that could not be read is not said to have no e-mail', async () => {
     getById.mockRejectedValue(new Error('403'));
     const box = mount();
