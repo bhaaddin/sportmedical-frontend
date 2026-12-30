@@ -249,6 +249,7 @@ function OrderForm() {
           next={t['formulare.club-order.thanks.next']}
           change={t['formulare.club-order.thanks.change']}
           reference={done.reference}
+          clubName={offer.clubName}
           serviceName={svc?.serviceName ?? ''}
           lines={(svc?.activities ?? []).filter((a) => (done.snapshot.seats[a.activityId] ?? 0) > 0).map((a) => ({ name: a.name, seats: done.snapshot.seats[a.activityId] }))}
           termText={termSummary(done.snapshot, offer.offeredDates)}

@@ -357,7 +357,7 @@ describe('new order: two ways in', () => {
     await user.click(screen.getByRole('button', { name: 'Nová objednávka' }));
     await user.click(await screen.findByTestId('entry-link'));
     const dialog = await screen.findByRole('dialog', { name: 'Poslat odkaz klubu' });
-    expect(within(dialog).getByText(/Nic se neodesílá e-mailem/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/odkaz pošlete klubu e-mailem/)).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText('Klub'));
     await user.click(await screen.findByRole('option', { name: 'HC Kladno' }));
     await user.type(within(dialog).getByLabelText('Poznámka (nepovinné)'), 'Podzim');
@@ -365,7 +365,7 @@ describe('new order: two ways in', () => {
     expect(invite).toHaveBeenCalledWith({ clubId: 'club-2', note: 'Podzim' });
     const link = await within(dialog).findByTestId('invite-link');
     expect(link).toHaveTextContent('https://app.test/klub-objednavka/zz');
-    await user.click(within(dialog).getByRole('button', { name: /Zkopírovat/ }));
+    await user.click(within(dialog).getByTestId('invite-link-copy'));
     expect(clipboard).toHaveBeenCalledWith('https://app.test/klub-objednavka/zz');
   });
 });

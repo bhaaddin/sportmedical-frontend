@@ -50,6 +50,11 @@ export default function MessagesPage() {
   const reminders = useQuery({ queryKey: ['validity', 'settings'], queryFn: validityApi.settings, retry: false, enabled: mayMessages });
   const notDeployed = listQuery.isError && isNotDeployed(listQuery.error);
   const failure = listQuery.isError && !notDeployed ? errorText(listQuery.error, t) : false;
+  /** A designed e-mail opens in its designer, any other one in the plain editor. */
+  const onDesign = (template: EmailTemplate) => {
+    const kind = bookingKindOf(template.code);
+    if (kind === undefined) setEditing(template); else void navigate(bookingEmailLink(kind));
+  };
   const ready = !listQuery.isPending && !listQuery.isError;
 
   return (
@@ -78,7 +83,7 @@ export default function MessagesPage() {
       >
         <div role="list" aria-label="Automatické zprávy">
           {bookings.length > 0 ? <GroupLabel>E-maily rezervace</GroupLabel> : null}
-          <AutoRows templates={bookings} onEdit={(template) => { const kind = bookingKindOf(template.code); if (kind !== undefined) void navigate(bookingEmailLink(kind)); }} onToast={setToast} />
+          <AutoRows templates={bookings} onEdit={onDesign} onToast={setToast} />
           <GroupLabel>Připomínky platnosti prohlídek</GroupLabel>
           <Row
             title="Konec platnosti prohlídky"
@@ -89,8 +94,8 @@ export default function MessagesPage() {
           </Row>
           {patients.length > 0 ? <GroupLabel>Registrace a přístupy</GroupLabel> : null}
           <AutoRows templates={patients} onEdit={setEditing} onToast={setToast} />
-          {clubs.length > 0 ? <GroupLabel>Kluby</GroupLabel> : null}
-          <AutoRows templates={clubs} onEdit={setEditing} onToast={setToast} />
+          {clubs.length > 0 ? <GroupLabel>E-maily klubům</GroupLabel> : null}
+          <AutoRows templates={clubs} onEdit={onDesign} onToast={setToast} />
         </div>
       </SettingsBoard>
       )}
@@ -117,7 +122,7 @@ export default function MessagesPage() {
       )}
 
       {notDeployed || !mayMessages ? null : (
-      <SettingsBoard id="email-layout" title="Hlavička a patička" hint="Začátek a konec ostatních e-mailů. E-maily rezervace a připomínky platnosti mají vlastní vzhled.">
+      <SettingsBoard id="email-layout" title="Hlavička a patička" hint="Začátek a konec ostatních e-mailů. E-maily rezervace, e-maily klubům a připomínky platnosti mají vlastní vzhled.">
         <LayoutEditor onToast={setToast} />
       </SettingsBoard>
       )}

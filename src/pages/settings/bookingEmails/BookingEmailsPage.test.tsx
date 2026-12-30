@@ -10,7 +10,7 @@ import { serializeKind } from '../validity/designer/designModel';
 import { resetUploadCache } from '../validity/designer/emailBuild';
 import { freshBooking } from './bookingDesign';
 import BookingEmailsPage from './BookingEmailsPage';
-import { BOOKING_CODE, BOOKING_KINDS } from './bookingKinds';
+import { ALL_KINDS, BOOKING_CODE, BOOKING_KINDS, CLUB_KINDS } from './bookingKinds';
 
 const { get, post, put } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
 vi.mock('../../../api/client', () => {
@@ -28,7 +28,7 @@ vi.mock('../validity/designer/browserImages', () => ({
 
 const U = '/api/email-templates/designs';
 const designs = (saved: boolean) => ({
-  items: BOOKING_KINDS.map((kind) => ({
+  items: ALL_KINDS.map((kind) => ({
     code: BOOKING_CODE[kind], subject: saved ? 'P' : null, html: saved ? '<html></html>' : null, designJson: saved ? serializeKind(freshBooking(kind)) : null, autoSend: kind !== 'remind', version: 1, updatedAt: null,
   })),
   arrivalMinutes: 10,
@@ -43,9 +43,9 @@ const serve = (saved: boolean) => {
   }));
 };
 
-const show = (at = '/nastaveni/emaily-rezervace') => render(
+const show = (at = '/nastaveni/emaily-rezervace', club = false) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={[at]}><BookingEmailsPage /></MemoryRouter>
+    <MemoryRouter initialEntries={[at]}><BookingEmailsPage club={club} /></MemoryRouter>
   </QueryClientProvider>,
 );
 const saveButton = () => screen.getAllByRole('button', { name: 'Uložit' })[0]!;
@@ -139,5 +139,33 @@ describe('E-maily rezervace', () => {
     show();
     expect(await screen.findByText(/Server tuto funkci zatím nemá/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Uložit' })).toBeNull();
+  });
+});
+
+describe('E-maily klubům', () => {
+  const showClubs = () => show('/nastaveni/emaily-kluby', true);
+
+  it('has a switch for the three that go by themselves, none for the link sent by hand, and nothing about a patient', async () => {
+    showClubs();
+    await ready();
+    expect(screen.getByRole('heading', { name: 'E-maily klubům' })).toBeInTheDocument();
+    expect(screen.getAllByRole('switch', { name: /^Posílat: / }).map((s) => s.getAttribute('aria-label'))).toEqual([
+      'Posílat: Potvrzení s odkazem pro hráče', 'Posílat: Změna termínů', 'Posílat: Zrušení objednávky',
+    ]);
+    expect(screen.getByText(/Posíláte ho sami tlačítkem/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Příchod na recepci před termínem')).toBeNull();
+    expect(screen.queryByText('Paní Nováková')).toBeNull();
+  });
+
+  it('the first save stores the four club e-mails and leaves the patients\' alone', async () => {
+    serve(false);
+    showClubs();
+    await ready();
+    expect(screen.getByTestId('booking-not-designed')).toHaveTextContent('Klubům zatím odcházejí původní textové e-maily.');
+    await userEvent.click(saveButton());
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    const [, sent] = put.mock.calls[0] as [string, { items: Array<{ code: string; html: string }> }];
+    expect(sent.items.map((i) => i.code)).toEqual(CLUB_KINDS.map((k) => BOOKING_CODE[k]));
+    expect(sent.items.every((i) => i.html.includes('{{klub.nazev}}'))).toBe(true);
   });
 });

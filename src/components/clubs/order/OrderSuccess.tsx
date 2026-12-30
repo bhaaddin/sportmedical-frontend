@@ -5,6 +5,7 @@ import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from '../../../api/clubOrder
 import { clubRegistrationLink } from '../../../api/publicClub';
 import { SoftCard } from '../../ui';
 import { LinkCopyRow } from '../orders/LinkCopyRow';
+import { SendClubLink } from '../orders/SendClubLink';
 import { formatCzk, orderCode, rangeLine } from './orderFormat';
 import { orderRanges } from './orderLogic';
 import { routedActivities, type RoutedOrder } from '../orders/orderWindows';
@@ -48,6 +49,7 @@ export function OrderSuccess({ order }: { order: ClubOrderView }) {
           {order.priceQuote !== null ? <PriceLines quote={order.priceQuote} /> : null}
         </Stack>
       </SoftCard>
+      <SendClubLink order={order} />
       {registrationUrl !== '' ? <LinkCopyRow label="Odkaz pro sportovce (registrace)" path={registrationUrl} testId="registration-url" /> : null}
       {showForm ? <LinkCopyRow label="Odkaz na formulář objednávky" path={order.formUrl} testId="form-url" /> : null}
     </Stack>

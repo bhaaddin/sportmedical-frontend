@@ -1,5 +1,5 @@
 /*
- * How the parts of the four appointment e-mails look. Only the parts: colours, icons, buttons, dark mode, contact, map
+ * How the parts of the appointment e-mails look; what only a club's e-mail has is in clubRender.ts. Only the parts: colours, icons, buttons, dark mode, contact, map
  * and the page around them come from the shared renderer (validity/designer/emailRender.ts), so every setting of the
  * editor works here exactly as in the validity reminders. Tables and inline styles only - it is an e-mail.
  */
@@ -13,10 +13,12 @@ import type { ClinicInfo } from '../validity/designer/clinicInfo';
 import { missingText } from '../validity/clinicGaps';
 import { BOOKING_MOTIFS, CHANGES, bookingSubject, isDrawnPicture, savedSubject } from './bookingDesign';
 import type { BookingDesign } from './bookingDesign';
+import { isClubKind } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
+import { clubBody } from './clubRender';
 
 /** In a narrow window the title is smaller, and on a phone the opening is as tall as its picture at that width: the text never lies over the drawing. */
-const MOBILE_CSS = '@media (max-width:660px){.bt{font-size:34px!important;letter-spacing:-1.4px!important;max-width:248px!important}}@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9px!important;letter-spacing:.6px!important;padding:6px 8px!important}.bs{font-size:14px!important}.lf{width:112px!important}}@media (max-width:380px){.bt{font-size:26px!important;letter-spacing:-1px!important}}';
+const MOBILE_CSS = '@media (max-width:660px){.bt{font-size:34px!important;letter-spacing:-1.4px!important;max-width:248px!important}}@media (max-width:520px){.bh{height:250px!important}.bp{padding-top:20px!important}.bt{font-size:30px!important;letter-spacing:-1.2px!important;padding-top:22px!important;max-width:214px!important}.bk{font-size:18px!important}.bd{font-size:13px!important;margin-top:8px!important}.bn{font-size:40px!important;letter-spacing:-2px!important}.bc{padding-left:18px!important;padding-right:18px!important}.bg{font-size:9px!important;letter-spacing:.6px!important;padding:6px 8px!important}.bq{white-space:normal!important;text-align:center!important;letter-spacing:.2px!important}.bq img{display:none!important}.bs{font-size:14px!important}.cn{font-size:22px!important}.cl{font-size:17px!important;margin-top:8px!important;max-width:200px!important}.lf{width:112px!important}}@media (max-width:380px){.bt{font-size:26px!important;letter-spacing:-1px!important}}';
 const HEIGHT = 386;
 const R = 18;
 
@@ -54,14 +56,14 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       const s = S('header');
       const m = kit.media('header');
       const own = m.photo && !isDrawnPicture(state.photo);
-      const badge = text('header', 'badge') === '' ? '' : `<span class="bg f-header" style="display:inline-block;border:1px solid ${hexA(s.fg, 0.45)};border-radius:20px;padding:7px 14px;font:700 11px/1.3 ${B};letter-spacing:1.2px;text-transform:uppercase;color:${s.fg};white-space:nowrap">${smallIco('header', 'badge', s.fg, 14)}${F('header', 'badge')}</span>`;
+      const badge = text('header', 'badge') === '' ? '' : `<span class="bg${isClubKind(kind) ? ' bq' : ''} f-header" style="display:inline-block;border:1px solid ${hexA(s.fg, 0.45)};border-radius:20px;padding:7px 14px;font:700 11px/1.3 ${B};letter-spacing:1.2px;text-transform:uppercase;color:${s.fg};white-space:nowrap">${smallIco('header', 'badge', s.fg, 14)}${F('header', 'badge')}</span>`;
       // The white strip is the top of the card with the appointment: the card looks as if it lay over the picture.
       const strip = kind === 'remind' ? '&nbsp;'
         : kind === 'moved' ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${onlyWith('zmena.termin', `<tr>${stripHalf('bo', before(), `${R}px 0 0 0`)}${stripHalf('bw', after(), `0 ${R}px 0 0`)}</tr>`)}${onlyWith('zmena.jen_cinnost', `<tr>${stripHalf('bw', after(), `${R}px ${R}px 0 0`).replace('width="50%"', 'width="100%"')}</tr>`)}</table>`
           : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="c-term" height="30" bgcolor="${card('term')}" style="height:30px;background-color:${S('term').card};border-radius:${R}px ${R}px 0 0;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
       const inner = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bh" height="${HEIGHT}" style="height:${HEIGHT}px"><tr><td valign="top" style="padding:0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="px bp" valign="middle" style="padding:34px 0 0 ${pad}">${kit.logo}</td><td class="px bp" valign="middle" align="right" style="padding:34px ${pad} 0 0">${badge}</td></tr></table>
-        <div class="px" style="padding:0 ${pad}">${byChange('title', (f) => block(F('header', f), `class="bt f-header" style="font:700 ${kind === 'remind' ? 50 : 54}px/1.06 ${H};letter-spacing:-2.4px;color:${s.fg};padding-top:${kind === 'cancelled' ? 34 : 44}px;max-width:${kind === 'cancelled' ? 360 : 390}px`))}${block(text('header', 'date'), `class="bd f-header" style="font:700 18px/1.4 ${B};color:${s.fg};margin-top:14px`)}</div>
+        <div class="px" style="padding:0 ${pad}">${byChange('title', (f) => block(F('header', f), `class="bt f-header" style="font:700 ${kind === 'remind' ? 50 : 54}px/1.06 ${H};letter-spacing:-2.4px;color:${s.fg};padding-top:${kind === 'cancelled' ? 34 : 44}px;max-width:${kind === 'cancelled' ? 360 : 390}px`))}${block(text('header', 'date'), isClubKind(kind) ? `class="cl f-header" style="font:700 24px/1.25 ${H};letter-spacing:-.4px;color:${s.fg};margin-top:14px;max-width:390px;word-break:break-word` : `class="bd f-header" style="font:700 18px/1.4 ${B};color:${s.fg};margin-top:14px`)}</div>
         </td></tr><tr><td class="px" valign="bottom" style="padding:0 ${pad}">${strip}</td></tr></table>`;
       // Over a photo of one's own the title needs a quiet ground; the drawn pictures leave room for it themselves.
       const veil = own ? `linear-gradient(90deg,${hexA(s.bg, 0.94)} 0%,${hexA(s.bg, 0.7)} 45%,${hexA(s.bg, 0)} 88%),` : '';
@@ -117,6 +119,8 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
           <div class="bk" style="font:700 23px/1.35 ${H};letter-spacing:-.5px;margin-top:4px">${struck(`${D('termin.datum_slovy')} · ${D('termin.zacatek')}`)}</div><div class="bs" style="font:600 16px/1.5 ${B};margin-top:4px">${D('klient.cele_jmeno')}</div></td></tr></table></td></tr>`);
       }
       rows.push(`<tr><td colspan="2" ${cell}0 30px">${kind === 'moved' ? '' : rule('term')}</td></tr><tr><td colspan="2" ${cell}22px 30px ${kind === 'cancelled' ? 28 : 20}px">${kind === 'moved' ? `${onlyWith('zmena.jen_termin', service())}${onlyWith('zmena.cinnost', changedService())}` : service()}</td></tr>`);
+      // Whose order the place belongs to; only an athlete from a club's link has it.
+      if (kind === 'created') rows.push(onlyWith('klub.nazev', `<tr><td colspan="2" ${cell}0 30px 20px">${label(text('term', 'club'))}<div class="bs" style="font:700 17px/1.4 ${B};margin-top:3px">${D('klub.nazev')}</div></td></tr>`));
       if (kind !== 'cancelled') rows.push(`<tr><td colspan="2" ${cell}0 30px">${rule('term', 'dashed')}</td></tr><tr><td colspan="2" ${cell}16px 30px 22px">${person(kind === 'created')}</td></tr>`);
       return sec('term', `<div class="px" style="padding:0 ${pad} 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-term hl" bgcolor="${card('term')}" style="background-color:${s.card};border:1px solid ${line('term')};border-top:0;border-radius:0 0 ${R}px ${R}px;border-collapse:separate;box-shadow:0 16px 32px -14px ${hexA(state.colors.ink, 0.22)}">${rows.join('')}</table></div>`);
     };
@@ -167,6 +171,7 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
     const end = (): string => sec('end', `<div class="px" style="padding:32px ${pad} 0">${rule('end')}<div style="height:24px;font-size:0;line-height:0">&nbsp;</div>${block(text('end', 'text'), `style="font:400 16px/1.6 ${B}`)}${block(text('end', 'sign'), `style="font:700 16px/1.6 ${B}`)}</div>`);
     const gap = `<tr><td style="height:44px;font-size:0;line-height:0">&nbsp;</td></tr>`;
 
+    if (isClubKind(kind)) return clubBody(kind, { kit, pad, radius: R, accent, opening, intro, bring, cardPart, mainButton, bigButton, text, block, label, heading, rule, chip, gap });
     switch (kind) {
       case 'created': return [opening(), appointment(), intro(), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), bring(), manage(), gap];
       case 'moved': return [opening(), appointment(), intro(), cardPart('note'), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), same(), manage(), gap];

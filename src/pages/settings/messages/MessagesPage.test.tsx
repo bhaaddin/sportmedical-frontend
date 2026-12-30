@@ -143,8 +143,8 @@ describe('Zprávy', () => {
     expect(within(auto).getByText('E-maily rezervace')).toBeInTheDocument();
     expect(within(auto).getByText('Připomínky platnosti prohlídek')).toBeInTheDocument();
     expect(within(auto).getByText('Registrace a přístupy')).toBeInTheDocument();
-    expect(within(auto).getByText('Kluby')).toBeInTheDocument();
-    expect(within(auto).getByText('Klub: blok přesunut')).toBeInTheDocument();
+    expect(within(auto).getByText('E-maily klubům')).toBeInTheDocument();
+    expect(within(auto).getByText('Změna termínů')).toBeInTheDocument();
     expect(within(auto).queryByText('Posun dne')).toBeNull();
     expect(within(screen.getByRole('list', { name: 'Vlastní zprávy' })).getByText('Posun dne')).toBeInTheDocument();
   });

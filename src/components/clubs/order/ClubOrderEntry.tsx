@@ -20,7 +20,7 @@ const TEXT = {
   phone: 'Vyplním sám (telefonická objednávka)',
   phoneHint: 'Klub volá nebo píše. Zadám počty hráčů a vyberu termíny rovnou v kalendáři.',
   link: 'Poslat odkaz klubu',
-  linkHint: 'Klub si objednávku vyplní sám. Dostanete krátký odkaz ke zkopírování.',
+  linkHint: 'Klub si objednávku vyplní sám. Odkaz mu pošlete e-mailem, nebo si ho zkopírujete.',
   close: 'Zavřít',
 };
 

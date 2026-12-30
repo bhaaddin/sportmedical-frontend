@@ -71,7 +71,7 @@ describe('the Owner sees every settings item', () => {
     it('opens a page module that exists', () => {
       const line = routeLine(item.to);
       if (line === undefined) return;
-      const names = [...line.matchAll(/<([A-Z]\w+)\s*\/?>/g)].map((m) => m[1]).filter((n) => n !== 'RequirePermission' && n !== 'Suspense' && n !== 'Navigate');
+      const names = [...line.matchAll(/<([A-Z]\w+)(?=[\s/>])/g)].map((m) => m[1]).filter((n) => n !== 'Route' && n !== 'RequirePermission' && n !== 'Suspense' && n !== 'Navigate');
       expect(names.length, `no page element on the route line for ${item.to}`).toBeGreaterThan(0);
       const importPath = lazyModules.get(names[0]);
       expect(importPath, `${names[0]} is not lazy-imported in App.tsx`).toBeDefined();

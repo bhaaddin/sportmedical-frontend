@@ -1,5 +1,5 @@
 /*
- * From the four designs to what the server stores and sends: the subject, the whole e-mail with every client detail left as
+ * From the designs to what the server stores and sends: the subject, the whole e-mail with every client detail left as
  * `{{key}}`, and the design itself. The pictures drawn in the browser are uploaded and replaced by their addresses.
  */
 import type { BookingEmailDraft } from '../../../api/emailTemplates';
@@ -7,9 +7,9 @@ import { serializeKind } from '../validity/designer/designModel';
 import type { ClinicInfo } from '../validity/designer/clinicInfo';
 import { drawSettled, replaceDataUrls } from '../validity/designer/emailBuild';
 import type { BuildImages } from '../validity/designer/emailBuild';
-import { savedSubject } from './bookingDesign';
+import { kindsIn, savedSubject } from './bookingDesign';
 import type { BookingDesign, BookingDoc } from './bookingDesign';
-import { BOOKING_CODE, BOOKING_KINDS } from './bookingKinds';
+import { BOOKING_CODE } from './bookingKinds';
 import type { BookingKind } from './bookingKinds';
 import { renderBooking } from './bookingRender';
 
@@ -29,6 +29,6 @@ export async function buildBooking(kind: BookingKind, design: BookingDesign, { c
 
 export async function buildAllBooking(doc: BookingDoc, ctx: BookingBuildContext): Promise<BookingEmailDraft[]> {
   const out: BookingEmailDraft[] = [];
-  for (const kind of BOOKING_KINDS) out.push(await buildBooking(kind, doc[kind], ctx));
+  for (const kind of kindsIn(doc)) out.push(await buildBooking(kind, doc[kind], ctx));
   return out;
 }

@@ -1,5 +1,5 @@
 /*
- * When the clinic's address, name or opening hours change, the saved e-mails (validity reminders and appointments) are drawn again.
+ * When the clinic's address, name or opening hours change, the saved e-mails (validity reminders, appointments and clubs) are drawn again.
  *
  * The e-mails carry their map and the initials of the clinic as pictures (e-mail programs show nothing live) and the
  * opening hours as a ready table, so a change means drawing the saved designs again and saving them. This runs on its own after the address is saved in
@@ -15,6 +15,7 @@ import { emailTemplatesApi } from '../../../api/emailTemplates';
 import { validityApi } from '../../../api/validity';
 import { buildAllBooking } from '../bookingEmails/bookingBuild';
 import { bookingDocOf } from '../bookingEmails/bookingDesign';
+import { ALL_KINDS, BOOKING_CODE } from '../bookingEmails/bookingKinds';
 import { buildAllTemplates } from './designer/emailBuild';
 import { createBrowserImages } from './designer/browserImages';
 import { CLINIC_EXTRA_KEYS, clinicExtraOf, clinicInfoOf } from './designer/clinicInfo';
@@ -100,8 +101,8 @@ export async function refreshEmailMap(): Promise<RefreshOutcome> {
   }
   const saved = new Set(bookings.items.filter((b) => (b.designJson ?? '') !== '' && (b.html ?? '') !== '').map((b) => b.code));
   if (saved.size > 0) {
-    const built = await buildAllBooking(bookingDocOf(bookings.items), { clinic, origin: window.location.origin, images, upload: validityApi.uploadAsset });
-    await emailTemplatesApi.saveDesigns(built.filter((b) => saved.has(b.code)));
+    const built = await buildAllBooking(bookingDocOf(bookings.items, ALL_KINDS.filter((kind) => saved.has(BOOKING_CODE[kind]))), { clinic, origin: window.location.origin, images, upload: validityApi.uploadAsset });
+    await emailTemplatesApi.saveDesigns(built);
   }
   await saveSettings({ [EMAIL_MAP_KEY]: JSON.stringify(record) });
   return { rebuilt: designed || saved.size > 0, map };

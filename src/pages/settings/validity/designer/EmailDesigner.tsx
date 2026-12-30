@@ -307,7 +307,7 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
             open={open === s.key}
             onToggle={() => (open === s.key ? setOpen('') : openSection(s.key))}
             head={<><Swatch color={cs.bg} />{s.label}</>}
-            extra={set.locked?.has(s.key) === true ? <Typography sx={{ ...MUTED_SX, fontSize: 12.5, pr: 1.5, flex: 'none' }}>vždy zobrazeno</Typography> : (
+            extra={set.locked?.(s.key, kind) === true ? <Typography sx={{ ...MUTED_SX, fontSize: 12.5, pr: 1.5, flex: 'none' }}>vždy zobrazeno</Typography> : (
               <FormControlLabel
                 sx={{ m: 0, pr: 1, minHeight: 48, flex: 'none' }}
                 label={<Typography sx={{ fontSize: 12.5 }}>zobrazit</Typography>}
@@ -330,7 +330,7 @@ export function EmailDesigner({ set, doc, onDoc, initialKind, clinic, extra, err
     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mb: 1 }}>
       <Seg label="Zařízení" items={[[false, 'Počítač'], [true, 'Telefon']]} value={mobile} onPick={setMobile} />
       <Seg label="Režim" items={[[false, 'Světlý režim'], [true, 'Tmavý režim']]} value={darkMode} onPick={setDarkMode} />
-      <Seg label="Pacient" items={[['M', 'Pán Novák'], ['F', 'Paní Nováková']]} value={gender} onPick={setGender} />
+      {set.patient === false ? null : <Seg label="Pacient" items={[['M', 'Pán Novák'], ['F', 'Paní Nováková']]} value={gender} onPick={setGender} />}
       {options.length > 1 ? <Seg label={set.caseLabel} items={options} value={now} onPick={(o) => setCases((d) => ({ ...d, [kind]: o }))} /> : null}
     </Box>
   );

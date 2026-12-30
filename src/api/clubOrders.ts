@@ -88,6 +88,8 @@ export interface ClubOrderView {
   contact: OrderContact | null;
   formToken: string;
   formUrl: string;
+  /** Where the e-mails about the order go; empty = the club hears nothing. Only one order knows it, a list does not. */
+  clubEmails?: string[];
   /** The club's ONE link (form while Invited, portal afterwards); also present for orders the desk made as Confirmed. Blank when `linksStale`. */
   portalUrl?: string;
   /** The signing key changed: the server can no longer show this order's links until they are rotated. */
@@ -377,6 +379,7 @@ export function toOrder(raw: unknown): ClubOrderView {
     formUrl: str(o.formUrl),
     portalUrl: str(o.portalUrl),
     linksStale: o.linksStale === true,
+    ...(Array.isArray(o.clubEmails) ? { clubEmails: o.clubEmails.filter((x): x is string => typeof x === 'string') } : {}),
     registrationToken: str(o.registrationToken),
     registrationUrl: str(o.registrationUrl),
     releaseDaysBefore: typeof o.releaseDaysBefore === 'number' ? o.releaseDaysBefore : null,
@@ -534,6 +537,13 @@ export const clubOrdersApi = {
   /** Etapa 11: "Napsat klubu" — a note the club sees in its portal (max 500). Returns the order with the new history. */
   notice: (id: string, text: string): Promise<ClubOrderView> =>
     call(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/notice`, { text: text.trim() })).data))),
+
+  /**
+   * "Odeslat klubu e-mailem": the order form while the order waits for the club, the players' link once it is confirmed.
+   * `remember` keeps the address on the club's card when the card has none.
+   */
+  sendLink: (id: string, input: { email: string; message?: string; remember?: boolean }): Promise<ClubOrderView> =>
+    call(async () => toOrder(unwrap((await client.post(`${BASE}/${id}/send-link`, input)).data))),
 
   /** Etapa 11: issues new club/player links; the old ones stop working. Returns the order with the new `formUrl`/`registrationUrl`. */
   rotateLinks: (id: string): Promise<ClubOrderView> =>

@@ -322,6 +322,7 @@ export default function ClubRegistration() {
           calendarName: claim.calendarName ?? null,
           activityName: claim.activityName ?? (infoMode ? chosen?.activityName ?? null : null),
           bring: chosen?.description ?? null,
+          clubName: info?.clubName ?? '',
           email: claim.confirmationQueued === true ? email.trim() : null,
           priceLine: chosen === undefined ? null : priceLabel(chosen.unitPriceCzk, paysClub, cal),
         });

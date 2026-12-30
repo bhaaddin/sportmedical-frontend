@@ -101,6 +101,12 @@ export function InfoPanel({
   return (
     <Panel labelledBy="club-info-title" sx={{ gap: 2.5 }}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+        {info.clubName !== '' && (
+          <Box data-testid="club-name" sx={{ mb: 1 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600, color: LABEL_COLOR }}>Klub</Typography>
+            <Typography sx={{ fontFamily: ARCHIVO, fontWeight: 800, fontSize: 'clamp(24px, 3vw, 30px)', lineHeight: 1.15, letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{info.clubName}</Typography>
+          </Box>
+        )}
         <PanelTitle id="club-info-title">{t['formulare.club-reg.info.title']}</PanelTitle>
         <Typography sx={{ fontSize: 15.5, color: SOFT_TEXT, lineHeight: 1.55 }}>{intro}</Typography>
       </Box>

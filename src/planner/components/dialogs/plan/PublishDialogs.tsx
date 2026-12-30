@@ -8,10 +8,11 @@
  *   Náhled formuláře              the club's terms as the club sees them (nothing is booked from the preview)
  *   Náhled e-mailu                the text the club would get
  *
- * NOTHING is e-mailed from here: there is no sending - the desk copies the link / the text and sends it. The
- * numbers are the order's own counter (plan/orderFigures.ts).
+ *   Odeslat klubu e-mailem       the designed e-mail with the link, once the order exists (SendClubLink)
+ *
+ * Nothing goes out by itself: the desk presses the button, or copies the link / the text. The numbers are the order's own counter (plan/orderFigures.ts).
  */
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { usePlannerData } from '../../../data/PlannerDataProvider';
 import { PLANNER_TEXT } from '../../../text';
 import { usePlannerCommands } from '../../../data/usePlannerCommands';
@@ -29,6 +30,8 @@ import { publishSteps } from '../../../guide/advice';
 import '../../../guide/guide.base.css';
 import { createFlowStore, useFlow } from './flowStore';
 import { useCopy } from './shared';
+
+const SendClubLink = lazy(() => import('../../../../components/clubs/orders/SendClubLink'));
 
 /** The link generated in this session (survives going to a preview and back). */
 const published = createFlowStore<{ url: string | null; generated: boolean; busy: boolean; owner: object | null; previewed: boolean; copied: boolean }>({ url: null, generated: false, busy: false, owner: null, previewed: false, copied: false });
@@ -104,9 +107,12 @@ function PublishSide({ profileEmail, generated, link, figures }: { profileEmail:
   const commands = usePlannerCommands();
   const copy = useCopy();
   const profile = usePlannerProfile();
-  const { catalogue } = usePlannerModelState();
+  const { catalogue, order } = usePlannerModelState();
   const { source } = usePlannerData();
   const state = usePublished();
+  const status = order?.status;
+  const sendable = catalogue?.capabilities.realPublish === true && order !== null && order !== undefined && (status === 'Invited' || status === 'Confirmed') && link !== null
+    ? { id: order.id, status, clubName: profile.clubName } as const : null;
   const [error, setError] = useState<string | null>(null);
 
   const generate = async () => {
@@ -177,7 +183,14 @@ function PublishSide({ profileEmail, generated, link, figures }: { profileEmail:
         <button type="button" id="pub-edit-contact" onClick={() => act.openDialog({ kind: 'clubEdit' })}>Upravit kontakt</button>
       </div>
       {error ? <p className="plan-dialog-error" role="alert">{error}</p> : null}
-      <p className="pub-note"><strong>NIC SE NEODESÍLÁ.</strong> Plánovač neposílá e-maily: odkaz a text e-mailu zkopírujete a klubu je pošlete sami. Odkaz je soukromý a patří jen tomuto klubu.</p>
+      {sendable !== null ? (
+        <>
+          <div style={{ marginTop: 14 }}><Suspense fallback={null}><SendClubLink order={sendable} /></Suspense></div>
+          <p className="pub-note">Samo se nic neodešle: odkaz pošlete tlačítkem, nebo ho zkopírujete. Odkaz je soukromý a patří jen tomuto klubu.</p>
+        </>
+      ) : (
+        <p className="pub-note"><strong>NIC SE NEODESÍLÁ.</strong> Odkaz a text e-mailu zkopírujete a klubu je pošlete sami. Odkaz je soukromý a patří jen tomuto klubu.</p>
+      )}
     </section>
   );
 }

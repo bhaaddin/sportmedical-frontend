@@ -11,6 +11,7 @@ import { clubOrdersApi } from '../../../api/clubOrders';
 import type { ClubOrderView } from '../../../api/clubOrders';
 import { invalidateClubWorld } from '../clubWorld';
 import { LinkCopyRow } from './LinkCopyRow';
+import { SendClubLink } from './SendClubLink';
 
 export function RotateLinksDialog({ order, onClose, onRotated }: {
   order: Pick<ClubOrderView, 'id'>;
@@ -67,6 +68,7 @@ export function ClubLinksBlock({ order }: { order: ClubOrderView }) {
         testId="club-portal-url"
       />
       {players ? <LinkCopyRow label="Odkaz pro hráče a rodiče (registrace)" path={order.registrationUrl} testId="players-url" /> : null}
+      <SendClubLink order={order} />
       {canRotate ? (
         <Box>
           <Button variant="outlined" size="small" onClick={() => setConfirming(true)} data-testid="rotate-links" sx={{ minHeight: 44 }}>Vygenerovat nový odkaz</Button>

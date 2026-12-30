@@ -304,6 +304,15 @@ const RAW_SECTIONS: RawSection[] = [
         keywords: ['e-mail', 'rezervace', 'potvrzení', 'objednávka', 'změna termínu', 'přeobjednání', 'zrušení', 'připomínka termínu', 'vzhled e-mailu', 'příchod na recepci'],
       },
       {
+        id: 'emaily-kluby',
+        label: 'E-maily klubům',
+        description: 'Vzhled a texty e-mailů pro kluby: odkaz na objednávku, potvrzení s odkazem pro hráče, změna a zrušení',
+        to: '/nastaveni/emaily-kluby',
+        scope: null,
+        requires: 'communication.manage',
+        keywords: ['e-mail', 'klub', 'kluby', 'klubová objednávka', 'odkaz na formulář', 'odkaz pro hráče', 'potvrzení', 'změna', 'zrušení', 'vzhled e-mailu'],
+      },
+      {
         id: 'platnost-prohlidek',
         label: 'Platnost prohlídek',
         description: 'Kdy a jakým e-mailem připomenout konec platnosti prohlídky: zapnutí, kroky, texty a vzhled e-mailu',

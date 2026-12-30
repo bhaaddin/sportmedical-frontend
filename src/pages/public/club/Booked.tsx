@@ -17,6 +17,8 @@ export interface BookedInfo {
   bring: string | null;
   /** Where the confirmation went; null when none was sent. */
   email?: string | null;
+  /** Whose order the place belongs to; absent on a legacy block token. */
+  clubName?: string;
   /** Etapa 12: "1 200 Kč · hradí klub" / "bez ceny" for the chosen činnost; null on a legacy block token. */
   priceLine?: string | null;
 }
@@ -47,6 +49,7 @@ export function Booked({
       <Typography data-testid="booked-when" sx={{ fontFamily: ARCHIVO, fontWeight: 700, fontSize: 20 }}>{when}</Typography>
       {(booked.activityName !== null || booked.calendarName !== null || priceLine !== null) && (
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, fontSize: 16, color: SOFT_TEXT }}>
+          {(booked.clubName ?? '') !== '' && <li data-testid="booked-club">Klub: {booked.clubName}</li>}
           {booked.activityName !== null && <li>Činnost: {booked.activityName}</li>}
           {priceLine !== null && <li data-testid="booked-price">{priceLabel}: {priceLine}</li>}
           {booked.calendarName !== null && <li>Místo: {booked.calendarName}</li>}

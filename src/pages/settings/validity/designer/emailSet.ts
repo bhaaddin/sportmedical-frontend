@@ -32,9 +32,11 @@ export interface EmailSet {
   /** Sections without a panel of their own: they are set in the panel of the section named here. */
   ownerOf: (section: string, kind: string) => string;
   /** Parts the e-mail always has. */
-  locked?: ReadonlySet<string>;
+  locked?: (section: string, kind: string) => boolean;
   /** Every e-mail has a logo of its own (their openings differ in colour); else one for all. */
   logoPerKind?: boolean;
+  /** False when the e-mail is not for a patient: the preview then has none to choose. */
+  patient?: boolean;
   cases: (kind: string) => ReadonlyArray<readonly [number, string]>;
   caseLabel: string;
   defaultCase: (kind: string) => number;

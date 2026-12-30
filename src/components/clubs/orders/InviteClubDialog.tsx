@@ -1,7 +1,6 @@
 /*
  * "Poslat odkaz klubu": the desk picks a club (and maybe a service and a note), the order is created as
- * Invited and its form link is shown short and big, with a one-click "Zkopírovat". Nothing is e-mailed - the desk
- * sends the link itself. The address is built by `absoluteLink` (the admin-set public address, never the long
+ * Invited and its form link goes to the club by e-mail (SendClubLink) or is copied with one click. The address is built by `absoluteLink` (the admin-set public address, never the long
  * preview address of the staff app).
  */
 import { useState } from 'react';
@@ -14,6 +13,7 @@ import { invalidateClubWorld } from '../clubWorld';
 import type { ClubOrderView } from '../../../api/clubOrders';
 import { useIsPhone } from '../../../layout/useDevice';
 import { LinkCopyRow } from './LinkCopyRow';
+import { SendClubLink } from './SendClubLink';
 import { OfferedDaysEditor } from './OfferedDaysEditor';
 import { daysText } from './dayOffer';
 
@@ -89,14 +89,15 @@ export function InviteClubDialog({ open, onClose, defaultClubId, onInvited }: {
             </Box>
             {offerOpen ? <OfferedDaysEditor value={offered} onChange={setOffered} /> : null}
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              Nic se neodesílá e-mailem — odkaz vám zobrazíme a pošlete ho klubu sami.
+              V dalším kroku odkaz pošlete klubu e-mailem, nebo si ho zkopírujete.
             </Typography>
             {error !== null ? <Alert severity="error">{error}</Alert> : null}
           </Stack>
         ) : (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <Typography sx={{ fontWeight: 600 }}>Odkaz pro {created.clubName} je připravený.</Typography>
-            <LinkCopyRow label="Odkaz na formulář pro klub" path={created.formUrl} testId="invite-link" big />
+            <SendClubLink order={created} startOpen />
+            <LinkCopyRow label="Odkaz na formulář pro klub" path={created.formUrl} testId="invite-link" />
             {(created.offeredDates ?? []).length > 0 ? (
               <Typography variant="body2" data-testid="invite-offered">
                 Nabídnuto klubu: {(created.offeredDates ?? []).length} dní ({daysText(created.offeredDates ?? [])})

@@ -43,6 +43,7 @@ export interface ConfirmationProps {
   next: string;
   change: string;
   reference: string;
+  clubName: string;
   serviceName: string;
   lines: { name: string; seats: number }[];
   termText: string;
@@ -66,6 +67,7 @@ export function Confirmation(p: ConfirmationProps) {
         </Box>
         <PanelTitle>Shrnutí</PanelTitle>
         <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 0.5, fontSize: 15 }}>
+          <li data-testid="order-club">Klub: <b>{p.clubName}</b></li>
           <li>Služba: {p.serviceName}</li>
           {p.lines.map((l) => <li key={l.name}>{l.name}: {l.seats} hráčů</li>)}
           <li>Termín: {p.termText}</li>

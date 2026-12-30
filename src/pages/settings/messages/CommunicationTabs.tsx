@@ -1,12 +1,13 @@
 import { NavLink } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { BOOKING_EMAILS_PATH } from '../bookingEmails/bookingKinds';
+import { BOOKING_EMAILS_PATH, CLUB_EMAILS_PATH } from '../bookingEmails/bookingKinds';
 
-/** The parts of Komunikace: every e-mail in one list, and the two groups with a designer of their own. */
+/** The parts of Komunikace: every e-mail in one list, and the groups with a designer of their own. */
 const TABS = [
   { label: 'Všechny e-maily', to: '/nastaveni/zpravy' },
   { label: 'E-maily rezervace', to: BOOKING_EMAILS_PATH },
+  { label: 'E-maily klubům', to: CLUB_EMAILS_PATH },
   { label: 'Připomínky platnosti', to: '/nastaveni/platnost-prohlidek' },
 ] as const;
 
