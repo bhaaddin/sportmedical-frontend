@@ -11,11 +11,11 @@ import type { LoadedQuestionnaire } from '../../../api/publicQuestionnaire';
 import HealthQuestionnaire from '../../../components/public/HealthQuestionnaire';
 import { ARCHIVO, BRAND, czk } from '../../../components/public/brand';
 import { LANDING_PATH } from '../../../components/public/PublicHeader';
-import { Panel, ctaSx, ghostSx, longWhen } from '../../../components/public/kit';
+import { Panel, ctaSx, ghostSx } from '../../../components/public/kit';
 import { answersForSubmission } from '../../../services/publicIntake/healthQuestionnaire';
 import type { Answers } from '../../../services/publicIntake/healthQuestionnaire';
 import { Headline, Pill, Quiet, Section, linkSx } from './parts';
-import { longDay, shortDay, validityStanding } from './portalText';
+import { dateAndTime, longDay, shortDay, validityStanding } from './portalText';
 
 const PAPERS: Record<PortalPaperwork['kind'], { title: string; text: string; button: string }> = {
   questionnaire: { title: 'Vyplňte dotazník před návštěvou', text: 'Na místě už pak nic vyplňovat nebudete.', button: 'Vyplnit dotazník' },
@@ -62,7 +62,7 @@ export function PaperworkCard({ token, person, paperwork, onDone }: {
     <Panel sx={{ bgcolor: '#FFF6EB', borderColor: '#F2D9B8', gap: 1.25 }} labelledBy="portal-paperwork">
       <Typography component="h2" id="portal-paperwork" sx={{ m: 0, fontFamily: ARCHIVO, fontWeight: 700, fontSize: 19, color: BRAND.warn }}>{said.title}</Typography>
       <Typography sx={{ fontSize: 14, color: BRAND.warn, lineHeight: 1.55 }}>
-        Potřebujeme to k termínu {longWhen(paperwork.appointmentStartUtc)}. {said.text}
+        Potřebujeme to k termínu {dateAndTime(paperwork.appointmentStartUtc)}. {said.text}
       </Typography>
       {complaint !== null && form === null && <Alert severity="warning">{complaint}</Alert>}
       <Box><Button variant="contained" disabled={busy} onClick={() => { void open(); }} sx={ctaSx(46)}>{busy && form === null ? 'Otevírám…' : said.button}</Button></Box>

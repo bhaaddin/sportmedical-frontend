@@ -33,6 +33,7 @@ import { PaperworkCard, ToPayCard, ValidityCard } from './portal/OverviewCards';
 import { ChildrenCard, ClinicContactCard, ContactsCard, PasswordCard, SignOutCard } from './portal/AccountView';
 import { DocumentsCard, InvoicesCard } from './portal/DocumentsView';
 import { Quiet, Section, linkSx, plainList } from './portal/parts';
+import { dateAndTime } from './portal/portalText';
 import ResultsView, { MeasurementTiles } from './portal/ResultsView';
 import { toMeasurements } from './portal/resultsModel';
 import { BRAND } from '../../components/public/brand';
@@ -234,7 +235,7 @@ export default function PatientPortal() {
         )}
         {otherUpcoming.length > 0 && (
           <Section id="portal-more" title={`Další termíny: ${otherUpcoming.length}`} action={<Button onClick={() => go('terminy')} sx={linkSx}>Zobrazit</Button>}>
-            <Quiet>Nejbližší z nich {longWhen(otherUpcoming[0].startUtc)}</Quiet>
+            <Quiet>Nejbližší z nich: {longWhen(otherUpcoming[0].startUtc)}</Quiet>
           </Section>
         )}
       </>,
@@ -317,7 +318,7 @@ export default function PatientPortal() {
           onClose={() => setMoving(null)}
           onMoved={(startUtc) => {
             setMoving(null);
-            void done(`Termín je přesunutý na ${longWhen(startUtc)}. Potvrzení vám pošleme e-mailem.`);
+            void done(`Termín je přesunutý na ${dateAndTime(startUtc)}. Potvrzení vám pošleme e-mailem.`);
           }}
         />
       )}

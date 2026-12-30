@@ -45,7 +45,7 @@ export const tileGrid = {
 /** The tiles of one measurement. */
 export function MeasurementTiles({ m, compact = false }: { m: Measurement; compact?: boolean }) {
   return (
-    <Box sx={tileGrid}>
+    <Box sx={compact ? { ...tileGrid, gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', '& > *': { px: 1.25 } } : tileGrid}>
       <MeasureTile label="VO₂max" value={m.vo2Max} unit="ml/kg/min" />
       {!compact && <MeasureTile label="Maximální tep" value={m.maxHeartRate} unit="tepů/min" />}
       {!compact && <MeasureTile label="Tep na prahu" value={m.thresholdHeartRate} unit="tepů/min" />}

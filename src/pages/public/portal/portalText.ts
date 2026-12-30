@@ -42,6 +42,12 @@ const deadlineAhead = (appointment: PortalAppointment): boolean =>
 export const canStillCancel = deadlineAhead;
 export const canStillMove = (appointment: PortalAppointment): boolean => appointment.canMove === true && deadlineAhead(appointment);
 
+/** "8. ledna v 09:00": inside a sentence, where the day of the week would have to be inflected. */
+export function dateAndTime(utc: string): string {
+  const when = new Date(utc);
+  return `${when.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', timeZone: PRAGUE })} v ${when.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: PRAGUE })}`;
+}
+
 /** yyyy-MM-dd of an instant in the clinic's time. */
 export const pragueDay = (utc: string | number | Date): string =>
   new Date(utc).toLocaleDateString('sv-SE', { timeZone: PRAGUE });

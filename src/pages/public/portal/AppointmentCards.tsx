@@ -7,7 +7,7 @@ import { BRAND } from '../../../components/public/brand';
 import { FieldLabel, LABEL_COLOR, Panel, ctaSx, ghostSx, longWhen } from '../../../components/public/kit';
 import { Headline, Pill, Quiet, linkSx } from './parts';
 import {
-  STATUS_LABELS, canStillCancel, canStillMove, daysAway, lengthText, patientPriceLine, portalEvent,
+  STATUS_LABELS, canStillCancel, canStillMove, dateAndTime, daysAway, lengthText, patientPriceLine, portalEvent,
 } from './portalText';
 
 export interface AppointmentActions {
@@ -42,7 +42,7 @@ export function NextAppointmentCard({ appointment, address, onMove, onCancel }: 
       </Box>
       <Quiet>
         {cancellable && appointment.cancelUntilUtc !== null
-          ? `${movable ? 'Změnit nebo zrušit' : 'Zrušit'} ho můžete do ${longWhen(appointment.cancelUntilUtc)}.`
+          ? `${movable ? 'Změnit nebo zrušit' : 'Zrušit'} ho můžete do ${dateAndTime(appointment.cancelUntilUtc)}.`
           : 'Změnit nebo zrušit ho teď můžete jen telefonicky.'}
       </Quiet>
     </Panel>
