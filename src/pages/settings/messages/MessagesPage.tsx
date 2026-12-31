@@ -130,7 +130,7 @@ export default function MessagesPage() {
       )}
 
       {notDeployed || !mayMessages ? null : (
-      <SettingsBoard id="email-self-service" title="Změna termínu pacientem" hint="Tlačítko v e-mailu, kterým si pacient termín přesune nebo zruší">
+      <SettingsBoard id="email-self-service" title="Změna termínu pacientem" hint="Zda si pacient termín sám přesune nebo zruší z e-mailu a v portálu">
         <SelfServiceSwitch onToast={setToast} />
       </SettingsBoard>
       )}

@@ -324,6 +324,15 @@ export async function changePortalPassword(
   }
 }
 
+/** Ends this device's sign-in on the server. Never stops the patient from leaving the page. */
+export async function signOutHere(token: string): Promise<void> {
+  try {
+    await publicClient.post(`/api/patient-portal/${encodeURIComponent(token)}/sign-out`);
+  } catch {
+    /* the browser forgets the token either way, and the sign-in runs out on its own */
+  }
+}
+
 /** Revokes every portal session of this patient, this one included. */
 export async function signOutEverywhere(token: string): Promise<void> {
   try {

@@ -17,7 +17,7 @@ import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'rea
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
 import { LogoutOutlined } from '@mui/icons-material';
 import {
-  PortalAuthError, PortalCancelError, cancelPortalAppointment, forgetPortalToken, openPortal, rememberPortalToken, signOutEverywhere,
+  PortalAuthError, PortalCancelError, cancelPortalAppointment, forgetPortalToken, openPortal, rememberPortalToken, signOutEverywhere, signOutHere,
 } from '../../api/patientPortal';
 import type { PortalAppointment, PortalDashboard } from '../../api/patientPortal';
 import { readPublicClinic } from '../../api/clinicSettings';
@@ -145,16 +145,21 @@ export default function PatientPortal() {
     }
   };
 
-  const signOut = (): void => {
+  const leave = (): void => {
     forgetPortalToken();
     navigate(PORTAL_SIGN_IN_PATH, { replace: true });
+  };
+
+  const signOut = (): void => {
+    if (token) void signOutHere(token);
+    leave();
   };
 
   const signOutEverywhereNow = async (): Promise<void> => {
     if (!token || !window.confirm('Odhlásit se ze všech zařízení? Odkazy a přihlášení, které teď používáte, přestanou platit.')) return;
     try {
       await signOutEverywhere(token);
-      signOut();
+      leave();
     } catch (error) {
       setNotice({ severity: 'warning', text: error instanceof PortalAuthError ? error.message : 'Odhlášení se nepodařilo.' });
     }

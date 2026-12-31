@@ -18,7 +18,7 @@ export function SelfServiceSwitch({ onToast }: { onToast: (text: string) => void
     mutationFn: emailLayoutApi.saveSelfService,
     onSuccess: (enabled) => {
       queryClient.setQueryData(KEY, enabled);
-      onToast(enabled ? 'Pacienti dostanou v e-mailu tlačítko Změnit nebo zrušit termín.' : 'Tlačítko Změnit nebo zrušit termín se v e-mailech nezobrazí.');
+      onToast(enabled ? 'Pacienti mohou termín měnit a rušit z e-mailu i v portálu.' : 'Pacient teď termín sám nezmění ani nezruší v portálu ani z nových e-mailů.');
     },
   });
 
@@ -34,11 +34,11 @@ export function SelfServiceSwitch({ onToast }: { onToast: (text: string) => void
             onChange={(e) => save.mutate(e.target.checked)}
           />
         )}
-        label="Pacient může termín sám změnit nebo zrušit přes tlačítko v e-mailu"
+        label="Pacient může termín sám změnit nebo zrušit"
         sx={{ minHeight: 44 }}
       />
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        Každý e-mail o termínu dostane osobní tlačítko „Změnit nebo zrušit termín“. Pacient nemusí volat a vy nemusíte nic přepisovat.
+        Každý e-mail o termínu dostane osobní tlačítko „Změnit nebo zrušit termín“ a totéž jde i v portálu pacienta. Po vypnutí musí pacient zavolat.
       </Typography>
       {save.error != null ? <Alert severity="error">{errorText(save.error, t)}</Alert> : null}
     </Stack>

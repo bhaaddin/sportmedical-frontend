@@ -18,11 +18,12 @@ const movePortalAppointment = vi.fn();
 const loadPortalQuestionnaire = vi.fn();
 const openPortalRegistration = vi.fn();
 const changePortalContacts = vi.fn();
+const signOutHere = vi.fn();
 
 vi.mock('../../api/patientPortal', async () => {
   const actual = await vi.importActual<typeof import('../../api/patientPortal')>('../../api/patientPortal');
   return {
-    ...actual, openPortal, cancelPortalAppointment, portalFreeTimes, movePortalAppointment, loadPortalQuestionnaire, openPortalRegistration, changePortalContacts,
+    ...actual, openPortal, cancelPortalAppointment, portalFreeTimes, movePortalAppointment, loadPortalQuestionnaire, openPortalRegistration, changePortalContacts, signOutHere,
   };
 });
 
@@ -67,7 +68,7 @@ const renderPortal = (token = 'tok-123', tab = '') =>
 beforeEach(() => {
   setViewport(VIEWPORTS.desktop);
   openPortal.mockReset();
-  [cancelPortalAppointment, portalFreeTimes, movePortalAppointment, loadPortalQuestionnaire, openPortalRegistration, changePortalContacts].forEach((m) => m.mockReset());
+  [cancelPortalAppointment, portalFreeTimes, movePortalAppointment, loadPortalQuestionnaire, openPortalRegistration, changePortalContacts, signOutHere].forEach((m) => m.mockReset());
 });
 
 const inAWeek = new Date(Date.now() + 7 * 24 * 3600 * 1000);
@@ -438,6 +439,22 @@ describe('prices in the patient portal', () => {
       expect(screen.queryByText(/upraveno/)).not.toBeInTheDocument();
     },
   );
+
+  it('offers neither a move nor a cancellation when the clinic switched them off', async () => {
+    openPortal.mockResolvedValue(dashboard({ appointments: [upcoming({ canMove: false, cancelUntilUtc: null })] }));
+    renderPortal();
+    expect(await screen.findByText('Změnit nebo zrušit ho teď můžete jen telefonicky.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zrušit termín' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Přesunout termín' })).not.toBeInTheDocument();
+  });
+
+  it('ends this device\'s sign-in on the server when the patient signs out', async () => {
+    signOutHere.mockResolvedValue(undefined);
+    openPortal.mockResolvedValue(dashboard());
+    renderPortal();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Odhlásit' }))[0]);
+    expect(signOutHere).toHaveBeenCalledExactlyOnceWith('tok-123');
+  });
 
   it('names the club, and says the club pays instead of a price', async () => {
     openPortal.mockResolvedValue(
