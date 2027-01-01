@@ -11,10 +11,13 @@ import { clubLinkEmailApi } from '../../../api/clubLinkEmail';
 import type { ClubLinkInput } from '../../../api/clubLinkEmail';
 import { clubOrdersApi } from '../../../api/clubOrders';
 import type { ClubOrderView } from '../../../api/clubOrders';
+import { usePermission } from '../../../auth/usePermission';
+import { bookingEmailLink } from '../../../pages/settings/bookingEmails/bookingKinds';
 import { EmailTextField } from '../../ui/EmailTextField';
 import { invalidateClubWorld } from '../clubWorld';
 import { ClubEmailFrame, ClubEmailMissing, useClubEmail } from './ClubEmailPreview';
 import type { ClubLinkOf } from './ClubEmailPreview';
+import { clubEmailsReady } from './clubEmailsReady';
 import { ClubMessageField } from './ClubMessageField';
 
 export const SEND_CLUB_LINK = 'Odeslat klubu e-mailem';
@@ -61,6 +64,7 @@ function LinkSender({ of, clubName, emails, send: sendLink, startOpen = false, s
   of: ClubLinkOf; clubName: string; emails: string[] | undefined; send: (input: ClubLinkInput) => Promise<string[] | undefined>;
 } & Shown) {
   const queryClient = useQueryClient();
+  const mayDesign = usePermission('communication.manage');
   const [open, setOpen] = useState(startOpen || startPreview);
   const [preview, setPreview] = useState(startPreview);
   const [typed, setTyped] = useState<string | null>(null);
@@ -75,11 +79,14 @@ function LinkSender({ of, clubName, emails, send: sendLink, startOpen = false, s
   const incomplete = (mail.data?.missingDetails.length ?? 0) > 0;
 
   const send = useMutation({
-    mutationFn: () => sendLink({
-      email: email.trim(),
-      ...(message.trim() !== '' ? { message: message.trim() } : {}),
-      ...(known?.length === 0 && remember ? { remember: true } : {}),
-    }),
+    mutationFn: async () => {
+      await clubEmailsReady();
+      return sendLink({
+        email: email.trim(),
+        ...(message.trim() !== '' ? { message: message.trim() } : {}),
+        ...(known?.length === 0 && remember ? { remember: true } : {}),
+      });
+    },
     onSuccess: (answer) => {
       setSaved(answer);
       void invalidateClubWorld(queryClient);
@@ -117,6 +124,8 @@ function LinkSender({ of, clubName, emails, send: sendLink, startOpen = false, s
           <ClubMessageField value={message} onChange={setMessage} disabled={send.isPending} label="Vzkaz do e-mailu (nepovinné)" hint="Zobrazí se v e-mailu pro klub." testId="club-link-message" />
           {send.isError ? <Alert severity="error" data-testid="club-link-failure">{send.error instanceof Error ? send.error.message : 'E-mail se nepodařilo odeslat. Zkuste to prosím znovu.'}</Alert> : null}
           <Stack direction="row" useFlexGap spacing={1} sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            {/* A tab of its own, so what is written here stays. */}
+            {mayDesign ? <Button variant="text" component="a" href={bookingEmailLink(invitation ? 'clubInvite' : 'clubBooked')} target="_blank" rel="noopener" sx={{ minHeight: 44 }}>Upravit šablonu</Button> : null}
             {startPreview ? null : <Button variant="text" onClick={() => setPreview(!preview)} sx={{ minHeight: 44 }}>{preview ? 'Skrýt náhled' : 'Zobrazit náhled'}</Button>}
             {startOpen || startPreview ? null : <Button variant="outlined" onClick={() => setOpen(false)} disabled={send.isPending} sx={{ minHeight: 44 }}>Zavřít</Button>}
             <Button variant="contained" onClick={() => send.mutate()} disabled={email.trim() === '' || refused || incomplete || send.isPending} sx={{ minHeight: 44 }}>

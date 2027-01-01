@@ -54,6 +54,17 @@ describe('Odeslat klubu e-mailem', () => {
     expect(screen.getByTestId('send-club-link')).toHaveTextContent('s odkazem, který přepošle hráčům a rodičům');
   });
 
+  it('leads whoever may change it to the look of this very e-mail', () => {
+    const first = show({}, true);
+    expect(screen.queryByRole('link', { name: 'Upravit šablonu' })).toBeNull();
+    first.unmount();
+    localStorage.setItem('permissions', JSON.stringify(['communication.manage']));
+    show({}, true).unmount();
+    show({ status: 'Confirmed' }, true);
+    expect(screen.getByRole('link', { name: 'Upravit šablonu' })).toHaveAttribute('href', '/nastaveni/emaily-kluby?email=club-block-booked');
+    localStorage.removeItem('permissions');
+  });
+
   it('shows why the server refused', async () => {
     post.mockRejectedValue(new Error('Tento e-mail odešel na stejnou adresu před chvílí.'));
     show({}, true);

@@ -334,6 +334,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   usePageArrival(regionRef, fit ? location.pathname : '__planner');
   /* The animation library is fetched once the shell has painted, so the first dialog or list already finds it. */
   useEffect(() => warmMotion(), []);
+  /* A club never gets the old plain e-mails: the designed ones are made in the background, once the first screen has had its time. */
+  useEffect(() => {
+    const timer = window.setTimeout(() => void import('./components/clubs/orders/clubEmailsReady').then((m) => m.clubEmailsReady(true)).catch(() => undefined), 6000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const body = adminArea ? <Suspense fallback={<PageLoader />}><AdminGate>{children}</AdminGate></Suspense> : children;
   const settingsNeedsFrame = settingsHere !== null && SETTINGS_UNFRAMED.has(settingsHere.item.to);

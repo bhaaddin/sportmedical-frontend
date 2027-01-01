@@ -11,6 +11,7 @@ import { clubLinkEmailApi } from '../../../api/clubLinkEmail';
 import type { ClubLinkEmail } from '../../../api/clubLinkEmail';
 import { HtmlPreview } from '../../messages/HtmlPreview';
 import { useDebounced } from '../dialog/useBlockCalculation';
+import { clubEmailsReady } from './clubEmailsReady';
 
 /* Its own chunk: the planner carries this file, and the list with the form is needed only while something is missing. */
 const MissingByName = lazy(() => import('../../../pages/settings/validity/MissingDetails').then((m) => ({ default: m.MissingByName })));
@@ -22,7 +23,10 @@ export function useClubEmail(of: ClubLinkOf, message: string, enabled = true): U
   const text = useDebounced(message.trim(), 400);
   return useQuery({
     queryKey: ['club-link-email', of, text],
-    queryFn: () => (of.kind === 'order' ? clubLinkEmailApi.preview(of.id, text) : clubLinkEmailApi.previewReservation(of.id, text)),
+    queryFn: async () => {
+      await clubEmailsReady();
+      return of.kind === 'order' ? clubLinkEmailApi.preview(of.id, text) : clubLinkEmailApi.previewReservation(of.id, text);
+    },
     placeholderData: keepPreviousData,
     staleTime: 0,
     retry: false,
