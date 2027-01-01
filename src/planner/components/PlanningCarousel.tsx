@@ -2,7 +2,7 @@
  * PlanningCarousel - `section#planning-cards.planning-cards` (prototype `renderPlanningActivities`): the
  * bottom deck with the činnost cards of the order being planned (two visible at a time, `.mode-1/2/scroll`),
  * the crystal arrows, the page dots and - in the same grid - the "Celková objednávka" summary card
- * `.s42-summary-card` with its ring, numbers, mini bars and the Zpět / Připravit formulář buttons.
+ * `.s42-summary-card` with its ring, numbers, mini bars and the Zpět / Uložit objednávku buttons.
  *
  * Every number comes from `orderFigures` (plan/orderFigures.ts), i.e. from the club order's own counter
  * (`pickPlan.ts`): per činnost, window by window, whole slots, parallel capacity - never one pool of
@@ -36,6 +36,7 @@ import { personsWord, type CategoryFigure } from './plan/orderFigures';
 import { orderSummary } from './plan/orderSummary';
 import { S41Icon } from './plan/S41Icon';
 import { useClubPlanningContext } from './plan/useClubPlanningContext';
+import { useOrderAction } from './plan/useOrderAction';
 import { usePlanActions } from './plan/usePlanActions';
 import { usePlanFigures } from './plan/usePlanFigures';
 import { deckColumns, useDeckVisible } from './PlannerMetrics';
@@ -232,6 +233,7 @@ function PlanningDeck() {
   const profile = usePlannerProfile();
   const act = usePlannerActions();
   const plan = usePlanActions();
+  const main = useOrderAction();
   const { session } = useClubPlanningContext();
   /* Standard booking (no club order): there is nothing to plan, the deck stays in the DOM but is not drawn. */
   const standard = usePlannerModelState().order?.club === false;
@@ -605,7 +607,7 @@ function PlanningDeck() {
           onClick={(e) => {
             const target = e.target as Element;
             if (target.closest('[data-summary-back]')) { e.preventDefault(); plan.backToOrder(); return; }
-            if (target.closest('[data-publish-launch]')) { e.preventDefault(); plan.publish(); return; }
+            if (target.closest('[data-publish-launch]')) { e.preventDefault(); main.open(); return; }
             plan.openSummary();
           }}
           onKeyDown={(e) => {
@@ -660,7 +662,7 @@ function PlanningDeck() {
           </div>
           <div className="s42-summary-actions">
             <button type="button" className="s42-back-action" data-summary-back="" title={kicker ? `Zpět k objednávce klubu ${kicker}` : 'Zpět k objednávce'}><S41Icon name="back" /><span>Zpět</span></button>
-            <button type="button" className="s42-primary-action" data-publish-launch="" data-ready={t.remaining === 0 ? 'true' : undefined}><S41Icon name="document" /><span>Připravit formulář</span><S41Icon name="next" /></button>
+            <button type="button" className="s42-primary-action" data-publish-launch="" data-ready={t.remaining === 0 ? 'true' : undefined}><S41Icon name="document" /><span>{main.label}</span><S41Icon name="next" /></button>
           </div>
         </aside>
       </section>

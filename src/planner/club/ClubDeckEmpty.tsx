@@ -14,7 +14,7 @@ export function emptyDeckReason(status: string | null, adhoc: 'new' | 'edit' | n
   switch (status) {
     case null: return 'Klub zatím nemá žádnou objednávku.';
     case 'Invited': return 'Objednávku zatím nevyplnil klub - odkaz čeká na odpověď.';
-    case 'Requested': return 'Klub objednávku odeslal. Čeká na zpracování a potvrzení.';
+    case 'Requested': return 'Klub objednávku odeslal. Čeká na naplánování termínů.';
     case 'Completed': return 'Objednávka je dokončena, termíny už se neplánují.';
     default: return 'Objednávku nelze plánovat.';
   }

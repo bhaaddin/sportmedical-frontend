@@ -75,7 +75,6 @@ export interface ApiDeps {
   createStaffOrder(input: StaffOrderInput): Promise<ClubOrderView>;
   updateOrder(id: string, input: OrderUpdateInput, cancelAffectedAthletes: boolean): Promise<ClubOrderView>;
   confirmOrder(id: string, input: { calendarIds: string[]; ranges: OrderRange[] }): Promise<ClubOrderView>;
-  inviteClub(input: { clubId: string; serviceId?: string; note?: string }): Promise<ClubOrderView>;
   club(id: string): Promise<Club>;
   updateClub(id: string, data: Partial<Club>): Promise<Club>;
   /** The permissions of the signed-in user (stored by the sign-in / account refresh). */
@@ -164,7 +163,6 @@ export function defaultApiDeps(queryClient?: QueryClient | null): ApiDeps {
     createStaffOrder: (input) => clubOrdersApi.createStaff(input),
     updateOrder: (id, input, cancelAffectedAthletes) => clubOrdersApi.update(id, input, cancelAffectedAthletes),
     confirmOrder: (id, input) => clubOrdersApi.confirm(id, input),
-    inviteClub: (input) => clubOrdersApi.invite(input),
     /* The key the club's own screen reads (`useClubPlannerData`), so opening the planner from it asks nothing twice. */
     club: (id) => read(['clubs', 'one', id], () => clubsApi.getById(id)),
     updateClub: (id, data) => clubsApi.update(id, data),

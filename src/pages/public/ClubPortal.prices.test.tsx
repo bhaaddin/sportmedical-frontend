@@ -54,6 +54,8 @@ const portal = (over: Partial<ClubPortal> = {}): ClubPortal => ({
   priceQuote: { listTotalCzk: 12000, discounts: [{ label: 'Skupinová sleva', amountCzk: 1200 }], totalCzk: 10800 },
   groupPriceQuote: null,
   billing: { state: 'None', invoiceNumber: null },
+  termsToAgree: null,
+  termsAgreedAtUtc: null,
   ...over,
 });
 

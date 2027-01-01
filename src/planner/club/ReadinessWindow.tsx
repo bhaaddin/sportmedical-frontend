@@ -80,7 +80,7 @@ function tooOld(issued: string, months: number | null, visitUtc: string): boolea
 }
 
 function ReportCheck({ orderId, player: p, months, onDone }: { orderId: string; player: ReadinessPlayer; months: number | null; onDone: (mail: PaperworkRequestOutcome | null) => void }) {
-  const may = usePermission('documents.manage');
+  const may = usePermission('bookings.edit');
   const [issued, setIssued] = useState('');
   const [openError, setOpenError] = useState(false);
   const today = pragueDateKey(new Date());
@@ -130,7 +130,7 @@ function ReportCheck({ orderId, player: p, months, onDone }: { orderId: string; 
       ) : (
         <>
           <div className="rd-grow" />
-          <p className="rd-hint">Výpis potvrdí kolega, který má v Nastavení povoleno „Měnit dokumenty pacienta“.</p>
+          <p className="rd-hint">Výpis potvrdí kolega, který smí upravovat rezervace.</p>
         </>
       )}
     </>

@@ -171,6 +171,13 @@ describe.each(['phone', 'tablet', 'desktop'] as const)('ClubOrderDialog at %s wi
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('a request opened with "Upravit" has no terms yet: saving its plan must confirm it, not only store it', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { onEditTerms } = open({ order: requested() });
+    await click(user, 'Upravit termíny v kalendáři');
+    expect(onEditTerms.mock.calls[0][0].editOrder).toMatchObject({ mode: 'process', orderId: 'o-1', blocks: [], firstDate: '2026-12-07' });
+  });
+
   it('process mode: shows the request, the calendar gets it as a hint and nothing is picked for the club', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { onEditTerms } = open({ processOrder: requested() });
@@ -199,6 +206,16 @@ describe.each(['phone', 'tablet', 'desktop'] as const)('ClubOrderDialog at %s wi
     await click(user, 'Potvrdit podle požadavku');
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith('o-1', { activitySeats: [{ activityId: 'a-1', seats: 21 }], paymentMethod: 'ClubInvoice', note: 'Dvě třídy' });
+  });
+
+  it('an order the club filled in itself: the days are only its wish, the one way on is the planner with its numbers', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { onEditTerms } = open({ processOrder: requested({ createdBy: 'Club', requestedRanges: [] }) });
+    expect(await screen.findByText('Zpracovat požadavek klubu')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Potvrdit podle požadavku' })).toBeNull();
+    await click(user, 'Naplánovat termíny');
+    expect(onEditTerms.mock.calls[0][0]).toMatchObject({ activities: [{ activityId: 'a-1', seats: 20 }], editOrder: { mode: 'process', requested: [], firstDate: null } });
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('a server refusal is shown in the dialog', async () => {

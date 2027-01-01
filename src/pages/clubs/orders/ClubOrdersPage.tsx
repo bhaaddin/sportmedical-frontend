@@ -1,8 +1,8 @@
 /*
  * Objednávky klubů (Etapa 4): every club order in one list - table on a desktop, cards on a tablet, one column on a
  * phone. A row opens the detail (ClubOrderDetailPanel); "Nová objednávka" asks the two-way
- * question: "Vyplním sám" goes to the calendar's manual picking mode (small setup form, then the calendar),
- * "Poslat odkaz klubu" creates an Invited order and shows its short link.
+ * question: "Klub zavolal nebo napsal" goes to the calendar's manual picking mode (small setup form, then the calendar),
+ * "Poslat objednávku klubu" creates an Invited order and shows its short link.
  *
  * The page is one screen (the planner rebuild's owner rule: nothing scrolls up and down): from 1024 px the list is a
  * panel of its own (head sticks, rows scroll) and an opened order is a second panel beside it, each scrolling by
@@ -277,7 +277,7 @@ export default function ClubOrdersPage() {
     <PageFrame
       fit
       title="Objednávky klubů"
-      purpose="Co kluby objednaly, co čeká na zpracování a co je v kalendáři"
+      purpose="Co kluby objednaly, co čeká na naplánování a co je v kalendáři"
       primaryAction={{ label: 'Nová objednávka', icon: <Add />, onClick: () => setEntryOpen(true) }}
       actions={historyButton}
     >

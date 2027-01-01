@@ -72,10 +72,11 @@ export function clubBody(kind: ClubKind, { kit, pad, radius: R, accent, opening,
   };
 
   const message = (): string => onlyWith('zprava', cardPart('message'));
+  const agree = (): string => onlyWith('odkaz.formular', cardPart('agree', text('agree', 'btn') === '' ? '' : bigButton('agree', F('agree', 'btn'), link('odkaz.formular'), { text: '#ffffff', bg: S('agree').card ?? S('agree').bg, maxW: 440, h: 50, fs: 15.5 })));
   switch (kind) {
     case 'clubInvite': return [opening(), club(), intro(), mainButton('odkaz.formular', ''), message(), steps(), gap];
-    case 'clubBooked': return [opening(), club(), intro(), players(), message(), cardPart('note'), bring(), gap];
-    case 'clubMoved': return [opening(), club(), intro(), message(), players(), cardPart('note'), gap];
+    case 'clubBooked': return [opening(), club(), intro(), agree(), players(), message(), cardPart('note'), bring(), gap];
+    case 'clubMoved': return [opening(), club(), intro(), agree(), message(), players(), cardPart('note'), gap];
     default: return [opening(), club(), intro(), message(), cardPart('note'), gap];
   }
 }

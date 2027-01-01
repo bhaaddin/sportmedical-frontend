@@ -452,7 +452,7 @@ export function finishPlanModel(ctx: PlannerContext, profile: ClubProfile): Fini
     contactName: profile.contactName || 'nevyplněno',
     contactEmail: profile.contactEmail || 'nevyplněn',
     primary,
-    primaryLabel: primary === 'confirm' ? 'Označit plán jako připravený' : primary === 'fillContact' ? 'Doplnit kontakt klubu' : 'Pokračovat v plánování',
+    primaryLabel: primary === 'confirm' ? 'Uložit objednávku' : primary === 'fillContact' ? 'Doplnit kontakt klubu' : 'Pokračovat v plánování',
   };
 }
 

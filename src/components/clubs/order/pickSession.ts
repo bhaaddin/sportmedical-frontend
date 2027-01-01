@@ -24,7 +24,7 @@ export interface EditOrderRef {
   orderId: string;
   /** Process only: the seats, payment or note were changed in the dialog, so they are saved before confirming. */
   dirty: boolean;
-  /** Process only: what the club asked for, shown as a hint ("Klub žádá: ..."). */
+  /** Process only: what the club asked for, shown as a hint ("Přání klubu: ..."). */
   requested: string[];
   /**
    * Edit only: the činnosti the order has RIGHT NOW (saved), set when the caller changed the numbers (`Přidat hráče`).

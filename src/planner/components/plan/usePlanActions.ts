@@ -1,6 +1,6 @@
 /*
  * The few things club planning does from several places (the carousel's summary card, the command panel,
- * the corner button, the dialogs): arming a činnost, going back to the order, opening the publication.
+ * the corner button, the dialogs): arming a činnost, going back to the order. The main button is useOrderAction.
  */
 import { useMemo, useRef } from 'react';
 import { usePlannerMetrics } from '../PlannerMetrics';
@@ -21,8 +21,6 @@ export interface PlanActions {
   backToOrder: () => void;
   /** The order overview without leaving the armed činnost (`orderDetails`). */
   orderDetails: () => void;
-  /** "Připravit formulář" (`adaptivePublishDialog`). */
-  publish: () => void;
   openSummary: () => void;
 }
 
@@ -69,7 +67,6 @@ export function usePlanActions(): PlanActions {
         act.openDialog({ kind: 'orderDetails' });
       },
       orderDetails: () => act.openDialog({ kind: 'orderDetails' }),
-      publish: () => act.openDialog({ kind: 'publish' }),
       openSummary: () => act.openSummary(),
     };
   }, [act, store]);

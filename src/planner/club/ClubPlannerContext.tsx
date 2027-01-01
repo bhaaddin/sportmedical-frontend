@@ -18,7 +18,7 @@ import { invalidateClubWorld } from '../../components/clubs/clubWorld';
 import { ClubOrderEntry } from '../../components/clubs/order/ClubOrderEntry';
 import type { CoverageActivity } from '../../components/clubs/order/coverage';
 import type { PickSession } from '../../components/clubs/order/pickSession';
-import { editSessionFor, requestSessionFor } from '../../components/clubs/order/editSession';
+import { editSessionFor } from '../../components/clubs/order/editSession';
 import { fetchBlockableActivities } from '../../api/clubBlocks';
 import { todayInPrague } from '../../components/clubs/blockLogic';
 import { CancelOrderDialog } from '../../components/clubs/orders/CancelOrderDialog';
@@ -64,9 +64,7 @@ export interface ClubPlannerValue {
   groupWith: (activityId: string) => ClubGroup | undefined;
   /** The link the club needs now, by e-mail once more. */
   sendLink: (order: ClubOrderView) => void;
-  /** "Zkontrolovat a potvrdit": the request a club sent. */
-  processOrder: (order: ClubOrderView) => void;
-  /** "Přidat den": the club's request in the calendar, where its days are picked by hand. */
+  /** "Naplánovat termíny": the order a club filled in, opened in the planner with its činnosti and numbers. */
   planRequest: (order: ClubOrderView) => void;
   /** An order's own panel (`ClubOrderDetailPanel`: contact, links, history, windows, invoice). */
   openOrder: (orderId: string) => void;
@@ -145,7 +143,7 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
   const planRequest = useCallback(
     async (order: ClubOrderView) => {
       try {
-        pickIn(requestSessionFor(order, await fetchBlockableActivities(), todayInPrague()));
+        pickIn(editSessionFor(order, await fetchBlockableActivities(), todayInPrague()));
       } catch {
         toast.error('Kalendář se nepodařilo připravit. Zkuste to prosím znovu.');
       }
@@ -195,7 +193,6 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
       openActivity,
       groupWith,
       sendLink: (order) => setDeckDialog({ kind: 'link', order }),
-      processOrder: (order) => setDeckDialog({ kind: 'process', order }),
       planRequest: (order) => void planRequest(order),
       openOrder: setOpenOrderId,
       changePlayers: (order, intent) => setPlayers({ order, intent }),
@@ -231,8 +228,6 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
             dialog={deckDialog}
             clubName={club.name}
             onClose={() => setDeckDialog(null)}
-            onChanged={reload}
-            onEditTerms={(session) => { setDeckDialog(null); pickIn(session); }}
           />
         </Suspense>
       ) : null}

@@ -16,6 +16,7 @@ import { useEffect } from 'react';
 import { usePlannerActions, usePlannerSelector } from '../state/PlannerStoreProvider';
 import { Icon } from './Icons';
 import { S41Icon } from './plan/S41Icon';
+import { useOrderAction } from './plan/useOrderAction';
 import { usePlanActions } from './plan/usePlanActions';
 import { usePlanFigures } from './plan/usePlanFigures';
 import { completionAdvice } from '../guide/advice';
@@ -25,7 +26,7 @@ import './plan/plan.css';
 import type { CSSProperties } from 'react';
 
 const HIDE_AFTER_MS = 10000;
-/* The whole order is complete: the next step ("Připravit formulář") stays on screen long enough to be read and used. */
+/* The whole order is complete: the next step ("Uložit objednávku") stays on screen long enough to be read and used. */
 const HIDE_COMPLETE_AFTER_MS = 30000;
 const G = PLANNER_TEXT.guide.callout;
 
@@ -34,6 +35,7 @@ export function CompletionCallout() {
   const act = usePlannerActions();
   const { base } = usePlanFigures();
   const plan = usePlanActions();
+  const main = useOrderAction();
 
   useEffect(() => {
     if (!completion) return undefined;
@@ -72,16 +74,16 @@ export function CompletionCallout() {
         <p className="completion-message">
           {wholeOrder ? 'Všechny činnosti v objednávce jsou naplánované.' : 'Další sloty pro tuto činnost již nelze přidávat.'}
         </p>
-        <p className="completion-next" data-completion-next={advice.kind}>{advice.sentence}</p>
+        <p className="completion-next" data-completion-next={advice.kind}>{advice.kind === 'save' && main.saved ? G.sendSentence : advice.sentence}</p>
         <div className="completion-actions">
-          {advice.kind === 'prepare' ? (
+          {advice.kind === 'save' ? (
             <button
               type="button"
               className="completion-primary"
-              data-completion-prepare=""
-              onClick={() => { act.hideCompletion(); plan.publish(); }}
+              data-completion-save=""
+              onClick={() => { act.hideCompletion(); main.open(); }}
             >
-              <S41Icon name="document" /> {G.prepare}
+              <S41Icon name="document" /> {main.label}
             </button>
           ) : (
             <button
@@ -115,7 +117,7 @@ export function CompletionCallout() {
           >
             Přidat termín navíc
           </button>
-          {advice.kind === 'prepare' ? (
+          {advice.kind === 'save' ? (
             <button type="button" data-completion-another="" onClick={() => act.hideCompletion()}>{G.close}</button>
           ) : null}
         </div>

@@ -53,7 +53,7 @@ describe.each([
     const bar = within(document.getElementById('order-command')!);
     expect(dock).toContainElement(document.getElementById('order-command'));
     expect(bar.getByText('Zpět')).toBeInTheDocument();
-    expect(bar.getByText('Připravit formulář')).toBeInTheDocument();
+    expect(bar.getByText('Uložit objednávku')).toBeInTheDocument();
     expect(within(dock).getByTestId('compact-summary-button')).toBeInTheDocument();
     expect(screen.getByTestId('planning-carousel')).toBeInTheDocument();
   });

@@ -338,7 +338,6 @@ export function fakeDeps(state: FakeState = fakeState()): FakeDeps {
     createStaffOrder: vi.fn(async () => state.order),
     updateOrder: vi.fn(async () => state.order),
     confirmOrder: vi.fn(async () => state.order),
-    inviteClub: vi.fn(async () => state.order),
     club: vi.fn(async () => club()),
     updateClub: vi.fn(async (_id: string, data: Partial<Club>) => club(data)),
     permissions: vi.fn(() => state.permissions),

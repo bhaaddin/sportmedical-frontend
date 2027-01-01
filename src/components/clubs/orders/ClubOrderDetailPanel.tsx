@@ -40,7 +40,6 @@ import { RemoveWindowDialog } from './RemoveWindowDialog';
 import { orderWindows, termsWord } from './orderWindows';
 import { ClubLinksBlock } from './ClubLinksBlock';
 import { WriteToClubDialog } from './WriteToClubDialog';
-import { OfferedDaysBlock } from './OfferedDaysBlock';
 import { ClubInvoiceDialog } from './ClubInvoiceDialog';
 import { getOneOrderSettings } from '../../../api/clubOneOrder';
 import { isOneOrder, ONE_ORDER_SETTINGS_KEY, OneOrderBlock, useCombinedOrder } from './OneOrderBlock';
@@ -237,8 +236,6 @@ export function ClubOrderDetailPanel({ orderId: initialId, initialOrder, onClose
           </Block>
         ) : null}
 
-        <OfferedDaysBlock order={order} onChanged={refresh} />
-
         <Block title="Termíny objednávky">
           {windows.length > 0 ? (
             <>
@@ -257,16 +254,21 @@ export function ClubOrderDetailPanel({ orderId: initialId, initialOrder, onClose
               ) : null}
             </>
           ) : order.requestedRanges.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">{order.status === 'Confirmed' ? 'Objednávka nemá žádný termín.' : 'Klub žádné termíny neuvedl.'}</Typography>
+            <Typography variant="body2" color="text.secondary">{order.status === 'Confirmed' ? 'Objednávka nemá žádný termín.' : 'Termíny ještě nejsou naplánované.'}</Typography>
           ) : (
             <>
-              <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>Požadované termíny</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>{order.createdBy === 'Club' ? 'Klub by uvítal (jen informace, nic neblokuje)' : 'Požadované termíny'}</Typography>
               <Stack component="ul" sx={{ m: 0, pl: 2.5 }} data-testid="requested-ranges">
                 {order.requestedRanges.map((r, i) => <li key={i}><Typography variant="body2">{rangeText(r, order)}</Typography></li>)}
               </Stack>
             </>
           )}
           <UncoveredNotice order={order} />
+          {order.agreementAwaited === true || order.termsAgreedAtUtc ? (
+            <Typography variant="body2" sx={{ mt: 1, fontWeight: 600, color: order.termsAgreedAtUtc ? 'success.main' : 'warning.main' }} data-testid="order-agreement">
+              {order.termsAgreedAtUtc ? `Klub termíny odsouhlasil ${new Date(order.termsAgreedAtUtc).toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague' })}.` : 'Čeká se, až klub termíny odsouhlasí.'}
+            </Typography>
+          ) : null}
         </Block>
 
         <Block title="Činnosti">
@@ -395,7 +397,7 @@ export function ClubOrderDetailPanel({ orderId: initialId, initialOrder, onClose
         return (
           <>
             {addendumButton}
-            <Button variant="outlined" onClick={() => setDialog('process')} {...btn}>Zpracovat</Button>
+            <Button variant="outlined" onClick={() => setDialog('process')} {...btn}>{order.createdBy === 'Club' ? 'Naplánovat termíny' : 'Zpracovat'}</Button>
             {writeButton}
             <Button variant="outlined" onClick={() => setDialog('edit')} {...btn}>Upravit</Button>
             {invoiceButton}

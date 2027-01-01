@@ -6,10 +6,10 @@
    (clubOrder/ClubPortalPage); Invited - or a portal call that fails - falls through to the order form below.
 
    The link the clinic sends a club. Order of the screen: (1) who pays (required), (2) service (only when
-   more than one), činnosti + players, (3) term, (4) contact, (5) note. The club states ONE service,
-   the činnosti with the number of players, one wanted term (od–do) and a
-   contact. It is a REQUEST: nothing is reserved until the clinic processes it, and the
-   club cannot change it afterwards (409 → "call us").
+   more than one), činnosti + players, (3) preferred days (optional), (4) contact, (5) note. The club states ONE
+   service, the činnosti with the number of players and a contact. The days are only its wish: the clinic plans the
+   terms by the number of players and the club agrees to them on the portal. Nothing is reserved until then, and
+   the club cannot change the order afterwards (409 → "call us").
 
    Everything numeric (prices, total players, needed time, the minimum of players, the
    discounts) is the server's answer (`quote`); clinic-worded sentences are editable
@@ -20,10 +20,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, CircularProgress } from '@mui/material';
 import {
-  ClubOrderLinkError, ClubOrderValidationError, getClubPortal, getOrderForm, quoteOrder, submitOrder,
+  agreeToTerms, ClubOrderLinkError, ClubOrderValidationError, getClubPortal, getOrderForm, quoteOrder, submitOrder,
 } from '../../api/publicClubOrder';
 import type { OrderForm, OrderQuote } from '../../api/publicClubOrder';
 import { usePublicClinic } from '../../web/data';
@@ -33,7 +33,7 @@ import PublicLayout from './PublicLayout';
 import { ColumnGroup, NoticeScreen, PageTitle, PaneColumn, PinnedBar, PublicMain, LoadError, ctaSx } from '../../components/public/kit';
 import { telHref } from '../../components/public/brand';
 import {
-  ActivitySection, ContactSection, DaysSection, NoteSection, PaymentSection, ServiceSection, TermSection,
+  ActivitySection, ContactSection, NoteSection, PaymentSection, ServiceSection, TermSection,
 } from './clubOrder/Sections';
 import { SummaryCard } from './clubOrder/SummaryCard';
 import type { SummaryLine } from './clubOrder/SummaryCard';
@@ -43,10 +43,9 @@ import { ClubPortalPage } from './clubOrder/ClubPortalPage';
 import { PORTAL_SLOT_KEYS } from './clubOrder/PortalSections';
 import { useNoIndex } from './clubOrder/useNoIndex';
 import {
-  MAX_SEATS, activitySeatsOf, czk, emptyState, isValid, sortFieldErrors, stateFromDraft, submitPayload, termProblem, termSummary, todayPrague,
+  MAX_SEATS, activitySeatsOf, czk, emptyState, isValid, sortFieldErrors, stateFromDraft, submitPayload, termProblem, termText, todayPrague,
 } from './clubOrder/model';
 import type { FieldKey, OrderState } from './clubOrder/model';
-import { toggleDate } from '../../components/clubs/orders/dayOffer';
 import { usePageTitle } from '../../hooks/usePageTitle';
 
 const QUOTE_DELAY_MS = 350;
@@ -58,11 +57,6 @@ const SLOT_KEYS = [
   'formulare.club-order.pay.person.sub',
   'formulare.club-order.next',
   'formulare.club-order.terms.hint',
-  'formulare.club-order.days.title',
-  'formulare.club-order.days.hint',
-  'formulare.club-order.days.count',
-  'formulare.club-order.days.empty',
-  'formulare.club-order.days.required',
   'formulare.club-order.price.note',
   'formulare.club-order.minimum',
   'formulare.club-order.thanks.title',
@@ -102,6 +96,13 @@ export default function ClubOrderForm() {
     refetchInterval: (query) => (query.state.data !== undefined && query.state.data.status !== 'Invited' ? PORTAL_REFRESH_MS : false),
     refetchIntervalInBackground: false,
   });
+  const queryClient = useQueryClient();
+  const agree = useMutation({
+    mutationFn: (termsKey: string) => agreeToTerms(token, termsKey),
+    onSuccess: (next) => queryClient.setQueryData(['club-portal', token], next),
+    // Most likely the clinic changed the terms while the page was open: show the ones that count.
+    onError: () => { void portal.refetch(); },
+  });
 
   if (portal.isPending) return <PublicLayout><Loading /></PublicLayout>;
   const data = portal.data;
@@ -110,7 +111,7 @@ export default function ClubOrderForm() {
     const email = data.clinic.email !== '' ? data.clinic.email : clinic.email.trim();
     return (
       <PublicLayout>
-        <ClubPortalPage portal={{ ...data, clinic: { phone, email } }} t={t} stale={portal.isError} />
+        <ClubPortalPage portal={{ ...data, clinic: { phone, email } }} t={t} stale={portal.isError} onAgree={agree.mutate} agreeing={agree.isPending} agreeFailed={agree.isError} />
       </PublicLayout>
     );
   }
@@ -252,7 +253,7 @@ function OrderForm() {
           clubName={offer.clubName}
           serviceName={svc?.serviceName ?? ''}
           lines={(svc?.activities ?? []).filter((a) => (done.snapshot.seats[a.activityId] ?? 0) > 0).map((a) => ({ name: a.name, seats: done.snapshot.seats[a.activityId] }))}
-          termText={termSummary(done.snapshot, offer.offeredDates)}
+          preferred={termText(done.snapshot.term)}
           quote={done.quote}
           paymentLabel={done.snapshot.payment === 'PerPerson' ? payTexts.PerPerson.title : payTexts.ClubInvoice.title}
           perPerson={done.snapshot.payment === 'PerPerson'}
@@ -263,9 +264,7 @@ function OrderForm() {
     );
   }
 
-  const offeredDays = offer.offeredDates;
-  const hasOffer = offeredDays.length > 0;
-  const valid = isValid(state, today, offeredDays);
+  const valid = isValid(state, today);
   const lines: SummaryLine[] = (service?.activities ?? [])
     .filter((a) => (state.seats[a.activityId] ?? 0) > 0)
     .map((a) => ({ activity: a, seats: state.seats[a.activityId] }));
@@ -279,7 +278,7 @@ function OrderForm() {
     setSubmitting(true);
     setServerErrors({});
     try {
-      const result = await submitOrder(token, submitPayload(state, offeredDays));
+      const result = await submitOrder(token, submitPayload(state));
       setDone({ reference: result.reference, snapshot: state, quote });
     } catch (error) {
       if (error instanceof ClubOrderValidationError) setServerErrors(sortFieldErrors(error.errors));
@@ -331,33 +330,14 @@ function OrderForm() {
   );
   const sectionsWho = (
     <>
-      {hasOffer ? (
-        <DaysSection
-          n={stepOf('term')}
-          offered={offeredDays}
-          selected={state.days}
-          onToggle={(d) => { patch({ days: toggleDate(state.days, d) }); clearErrors('ranges'); }}
-          texts={{
-            title: t['formulare.club-order.days.title'],
-            hint: t['formulare.club-order.days.hint'],
-            empty: t['formulare.club-order.days.empty'],
-            required: t['formulare.club-order.days.required'],
-            count: t['formulare.club-order.days.count'],
-          }}
-          showProblems={showProblems}
-          errors={serverErrors.ranges}
-        />
-      ) : (
-        <TermSection
-          n={stepOf('term')}
-          term={state.term}
-          today={today}
-          hint={t['formulare.club-order.terms.hint']}
-          showProblems={showProblems}
-          errors={serverErrors.ranges}
-          onChange={(p) => { patch({ term: { ...state.term, ...p } }); clearErrors('ranges'); }}
-        />
-      )}
+      <TermSection
+        n={stepOf('term')}
+        term={state.term}
+        today={today}
+        hint={t['formulare.club-order.terms.hint']}
+        errors={serverErrors.ranges}
+        onChange={(p) => { patch({ term: { ...state.term, ...p } }); clearErrors('ranges'); }}
+      />
       <ContactSection
         n={stepOf('contact')}
         value={state.contact}
@@ -374,7 +354,7 @@ function OrderForm() {
     ? null
     : [
       `Objednáváte ${totalPlayers} hráčů (${lines.map((l) => `${l.activity.name} ${l.seats}×`).join(', ')})`,
-      (hasOffer ? state.days.length > 0 : termProblem(state.term, today) === null) ? `, ${hasOffer ? 'vybrané dny' : 'termín'} ${termSummary(state, offeredDays)}` : '',
+      state.term.from !== '' && termProblem(state.term, today) === null ? `, preferovaný termín ${termText(state.term)}` : '',
       quote !== null ? `. ${perPerson ? 'Orientační cena celkem' : 'Celkem'} ${czk(quote.totalCzk)}` : '',
       state.payment === null ? '. Vyberte, kdo platí.' : `, ${perPerson ? 'platí rodiče / hráči sami, každý za sebe' : 'platí klub'}.`,
     ].join('');

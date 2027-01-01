@@ -2,7 +2,7 @@ import { Alert, Box, Typography } from '@mui/material';
 import type { OrderActivity, OrderQuote } from '../../../api/publicClubOrder';
 import { ARCHIVO, BRAND } from '../../../components/public/brand';
 import { FieldLabel, NoticeBox, Panel, PanelTitle, SOFT_TEXT } from '../../../components/public/kit';
-import { czk, hhmm } from './model';
+import { czk, durationText } from './model';
 
 export interface SummaryLine {
   activity: OrderActivity;
@@ -54,7 +54,7 @@ export function SummaryCard({ lines, quote, pending, failed, minimumHint, priceN
       <PanelTitle id="club-order-summary">Shrnutí a cena</PanelTitle>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }} aria-busy={pending}>
         <Row label="Celkem hráčů" value={empty ? dash : String(quote?.totalSeats ?? lines.reduce((n, l) => n + l.seats, 0))} testId="sum-players" />
-        <Row label="Potřebný čas" value={empty || quote === null ? dash : hhmm(quote.neededMinutes)} testId="sum-time" />
+        <Row label="Potřebný čas" value={empty || quote === null ? dash : durationText(quote.neededMinutes)} testId="sum-time" />
       </Box>
       {!empty && (
         <Box component="ul" aria-label="Ceny činností" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 0.75, borderTop: `1px solid ${BRAND.line}`, pt: 1.5 }}>

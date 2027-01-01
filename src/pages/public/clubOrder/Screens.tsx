@@ -4,7 +4,7 @@ import { CheckCircleOutlined } from '@mui/icons-material';
 import type { OrderQuote } from '../../../api/publicClubOrder';
 import { ARCHIVO, BRAND, telHref } from '../../../components/public/brand';
 import { FieldLabel, NoticeScreen, PanelTitle, SOFT_TEXT, ctaSx } from '../../../components/public/kit';
-import { czk, hhmm } from './model';
+import { czk, durationText } from './model';
 
 
 export function Centered({ children }: { children: ReactNode }) {
@@ -46,7 +46,8 @@ export interface ConfirmationProps {
   clubName: string;
   serviceName: string;
   lines: { name: string; seats: number }[];
-  termText: string;
+  /** The days the club would like; empty when it named none. */
+  preferred: string;
   perPerson: boolean;
   quote: OrderQuote | null;
   paymentLabel: string;
@@ -70,9 +71,9 @@ export function Confirmation(p: ConfirmationProps) {
           <li data-testid="order-club">Klub: <b>{p.clubName}</b></li>
           <li>Služba: {p.serviceName}</li>
           {p.lines.map((l) => <li key={l.name}>{l.name}: {l.seats} hráčů</li>)}
-          <li>Termín: {p.termText}</li>
+          {p.preferred !== '' && <li data-testid="order-preferred">Preferovaný termín: {p.preferred}</li>}
           <li>Platba: {p.paymentLabel}</li>
-          {p.quote !== null && <li>Potřebný čas: {hhmm(p.quote.neededMinutes)}</li>}
+          {p.quote !== null && <li>Potřebný čas: {durationText(p.quote.neededMinutes)}</li>}
           {p.quote !== null && <li>{p.perPerson ? 'Orientační cena celkem (každý platí za sebe)' : 'Cena celkem'}: {czk(p.quote.totalCzk)}</li>}
         </Box>
         <Typography sx={{ fontSize: 15.5, color: SOFT_TEXT, lineHeight: 1.55 }}>{p.next}</Typography>

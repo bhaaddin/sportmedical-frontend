@@ -14,10 +14,11 @@ import { VIEWPORTS, setViewport } from '../../test/viewport';
 
 const getClubPortal = vi.fn();
 const getOrderForm = vi.fn();
+const agreeToTerms = vi.fn();
 
 vi.mock('../../api/publicClubOrder', async () => {
   const actual = await vi.importActual<typeof import('../../api/publicClubOrder')>('../../api/publicClubOrder');
-  return { ...actual, getClubPortal, getOrderForm };
+  return { ...actual, getClubPortal, getOrderForm, agreeToTerms };
 });
 vi.mock('../../api/clinicSettings', async () => {
   const actual = await vi.importActual<typeof import('../../api/clinicSettings')>('../../api/clinicSettings');
@@ -52,6 +53,8 @@ const portal = (over: Partial<ClubPortal> = {}): ClubPortal => ({
   priceQuote: { listTotalCzk: 12000, discounts: [{ label: 'Skupinová sleva', amountCzk: 1200 }], totalCzk: 10800 },
   groupPriceQuote: null,
   billing: { state: 'None', invoiceNumber: null },
+  termsToAgree: null,
+  termsAgreedAtUtc: null,
   windows: [
     { date: DAY1, startLocal: '08:00', endLocal: '12:00', activityIds: ['a1', 'a2'], calendarName: 'Ambulance' },
     { date: DAY1, startLocal: '13:00', endLocal: '15:00', activityIds: ['a1'], calendarName: 'Ambulance' },
@@ -81,7 +84,6 @@ const invitedForm = (): OrderForm => ({
   minimumPlayers: null,
   registrationUrl: null,
   registrationOpen: false,
-  offeredDates: [],
 });
 
 const renderPage = () =>
@@ -121,7 +123,7 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
   });
 
   it.each([
-    ['Requested', 'Čeká na potvrzení', 'Čeká na potvrzení ordinací'],
+    ['Requested', 'Čeká na termíny', 'Termíny pro vás připravujeme podle počtu hráčů'],
     ['Completed', 'Dokončeno', 'Objednávka je dokončena'],
     ['Cancelled', 'Zrušeno', 'Objednávka byla zrušena ordinací'],
   ] as const)('shows the %s status with its own wording', async (status, chip, sentence) => {
@@ -203,8 +205,39 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     getClubPortal.mockResolvedValue(portal({ status: 'Requested', windows: [], athletes: [], registrationUrl: null }));
     renderPage();
     await portalShown();
-    expect(screen.getByTestId('portal-cal-empty')).toHaveTextContent('Termíny se tu zobrazí, jakmile je ordinace potvrdí.');
+    expect(screen.getByTestId('portal-cal-empty')).toHaveTextContent('Termíny se tu zobrazí, jakmile je ordinace naplánuje.');
     expect(screen.queryByTestId('portal-calendar')).not.toBeInTheDocument();
+  });
+
+  it('asks the club to agree to the planned terms, sends exactly the ones on the screen and then says when it agreed', async () => {
+    getClubPortal.mockResolvedValue(portal({ termsToAgree: 'k1' }));
+    agreeToTerms.mockReset().mockResolvedValue(portal({ termsAgreedAtUtc: '2099-02-01T10:00:00Z' }));
+    renderPage();
+    await portalShown();
+    expect(screen.getByTestId('portal-status')).toHaveTextContent('Čeká na vaše odsouhlasení');
+    expect(screen.getByTestId('portal-agree-terms').querySelectorAll('li')).toHaveLength(4);
+    await userEvent.click(screen.getByRole('button', { name: 'Odsouhlasit termíny' }));
+    expect(agreeToTerms).toHaveBeenCalledWith(expect.any(String), 'k1');
+    expect(await screen.findByTestId('portal-agreed')).toHaveTextContent('Termíny jste odsouhlasili 1. 2. 2099');
+    expect(screen.queryByTestId('portal-agree')).toBeNull();
+  });
+
+  it('an agreement to terms that changed meanwhile is not saved: the page says so and reads the new ones', async () => {
+    getClubPortal.mockResolvedValue(portal({ termsToAgree: 'k1' }));
+    agreeToTerms.mockReset().mockRejectedValue(new Error('409'));
+    renderPage();
+    await portalShown();
+    getClubPortal.mockClear();
+    await userEvent.click(screen.getByTestId('portal-agree'));
+    expect(await screen.findByTestId('portal-agree-failed')).toHaveTextContent('Podívejte se na termíny ještě jednou');
+    expect(getClubPortal).toHaveBeenCalled();
+  });
+
+  it('asks nothing when the terms were agreed with the desk', async () => {
+    renderPage();
+    await portalShown();
+    expect(screen.queryByTestId('portal-agree')).toBeNull();
+    expect(screen.queryByTestId('portal-agreed')).toBeNull();
   });
 
   it('shows the progress per činnost with a bar', async () => {

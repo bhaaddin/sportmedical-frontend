@@ -45,11 +45,11 @@ describe('what the completion card offers next', () => {
     const wrap = [{ categoryId: 'a', name: 'A', done: false }, { categoryId: 'b', name: 'B', done: true }, { categoryId: 'c', name: 'C', done: true }];
     expect(completionAdvice({ list: wrap, categoryId: 'c' }).next?.categoryId).toBe('a');
   });
-  it('the whole order complete: the form is the next step, in one sentence', () => {
+  it('the whole order complete: saving is the next step, in one sentence', () => {
     const done = list.map((x) => ({ ...x, done: true }));
     const advice = completionAdvice({ list: done, categoryId: 'b' });
-    expect(advice).toMatchObject({ kind: 'prepare', next: null });
-    expect(advice.sentence).toBe(PLANNER_TEXT.guide.callout.prepareSentence);
+    expect(advice).toMatchObject({ kind: 'save', next: null });
+    expect(advice.sentence).toBe(PLANNER_TEXT.guide.callout.saveSentence);
     expect(advice.sentence.split('. ')).toHaveLength(1);
   });
 });

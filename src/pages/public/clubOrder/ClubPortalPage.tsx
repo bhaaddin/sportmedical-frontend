@@ -16,17 +16,17 @@ import { ARCHIVO, BRAND } from '../../../components/public/brand';
 import { ColumnGroup, PageTitle, PaneColumn, Panel, PanelTitle, PublicMain, SOFT_TEXT, LABEL_COLOR, NoticeBox } from '../../../components/public/kit';
 import { LinkCard } from './LinkCard';
 import { PortalCalendar } from './PortalCalendar';
-import { PortalContact, PortalDay, PortalNotices, PortalPrices, PortalProgress } from './PortalSections';
+import { PortalAgree, PortalContact, PortalDay, PortalNotices, PortalPrices, PortalProgress } from './PortalSections';
 import type { PortalTexts } from './PortalSections';
 import { latestNotice, windowsByDate } from './portalModel';
 
 type Shown = Exclude<PortalStatus, 'Invited'>;
 const todayPrague = (): string => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
 
-function StatusChip({ status, label }: { status: Shown; label: string }) {
-  const tone = status === 'Confirmed'
+function StatusChip({ status, label, waiting = false }: { status: Shown; label: string; waiting?: boolean }) {
+  const tone = status === 'Confirmed' && !waiting
     ? { bg: BRAND.successWash, fg: BRAND.success }
-    : status === 'Requested' ? { bg: BRAND.warnWash, fg: BRAND.warn } : { bg: '#EFECE6', fg: '#4A463F' };
+    : status === 'Requested' || waiting ? { bg: BRAND.warnWash, fg: BRAND.warn } : { bg: '#EFECE6', fg: '#4A463F' };
   return (
     <Box
       component="span"
@@ -39,23 +39,28 @@ function StatusChip({ status, label }: { status: Shown; label: string }) {
   );
 }
 
-export function ClubPortalPage({ portal, t, stale = false }: {
+export function ClubPortalPage({ portal, t, stale = false, onAgree = () => undefined, agreeing = false, agreeFailed = false }: {
   portal: ClubPortal;
   t: PortalTexts;
   /** The last refresh failed: the data on screen is the last one that loaded. */
   stale?: boolean;
+  /** The club agrees to the terms it sees (`portal.termsToAgree`). */
+  onAgree?: (termsKey: string) => void;
+  agreeing?: boolean;
+  agreeFailed?: boolean;
 }) {
   const device = useDevice();
   const [day, setDay] = useState<string | null>(null);
   const status: Shown = portal.status === 'Invited' ? 'Requested' : portal.status;
   const cancelled = status === 'Cancelled';
+  const waiting = status === 'Confirmed' && portal.termsToAgree !== null;
   const today = useMemo(() => todayPrague(), []);
 
   const byDate = useMemo(() => windowsByDate(portal.windows), [portal.windows]);
   const dates = useMemo(() => [...byDate.keys()].sort(), [byDate]);
   const counts = useMemo(() => new Map([...byDate].map(([date, list]) => [date, list.length])), [byDate]);
 
-  const chip = t[`formulare.club-order.portal.chip.${status.toLowerCase() as Lowercase<Shown>}`];
+  const chip = waiting ? t['formulare.club-order.portal.agree.chip'] : t[`formulare.club-order.portal.chip.${status.toLowerCase() as Lowercase<Shown>}`];
   const sentence = t[`formulare.club-order.portal.status.${status.toLowerCase() as Lowercase<Shown>}`];
   const reference = t['formulare.club-order.portal.reference']
     .replace('{service}', portal.serviceName).replace('{reference}', portal.reference)
@@ -67,8 +72,13 @@ export function ClubPortalPage({ portal, t, stale = false }: {
     <>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
         <PageTitle sub={reference}>{portal.clubName}</PageTitle>
-        <StatusChip status={status} label={chip} />
-        <Typography data-testid="portal-status-text" sx={{ fontFamily: ARCHIVO, fontWeight: 700, fontSize: 19, color: BRAND.text }}>{sentence}</Typography>
+        <StatusChip status={status} label={chip} waiting={waiting} />
+        <Typography data-testid="portal-status-text" sx={{ fontFamily: ARCHIVO, fontWeight: 700, fontSize: 19, color: BRAND.text }}>{waiting ? t['formulare.club-order.portal.agree.status'] : sentence}</Typography>
+        {status === 'Confirmed' && portal.termsAgreedAtUtc !== null && (
+          <Typography data-testid="portal-agreed" sx={{ fontSize: 15.5, color: SOFT_TEXT }}>
+            {t['formulare.club-order.portal.agree.done'].replace('{date}', new Date(portal.termsAgreedAtUtc).toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague' }))}
+          </Typography>
+        )}
       </Box>
 
       {stale && <NoticeBox tone="plain"><span data-testid="portal-stale">{t['formulare.club-order.portal.stale']}</span></NoticeBox>}
@@ -113,6 +123,7 @@ export function ClubPortalPage({ portal, t, stale = false }: {
         ) : (
           <>
             <PaneColumn>
+              {waiting && <PortalAgree portal={portal} t={t} onAgree={onAgree} agreeing={agreeing} failed={agreeFailed} />}
               <Panel labelledBy="portal-cal-title">
                 <PanelTitle id="portal-cal-title">{t['formulare.club-order.portal.cal.title']}</PanelTitle>
                 {dates.length === 0 ? (

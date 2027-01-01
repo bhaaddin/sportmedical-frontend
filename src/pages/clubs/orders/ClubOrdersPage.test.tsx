@@ -244,7 +244,7 @@ describe('detail and actions', () => {
     const actions = screen.getByTestId('order-actions');
     expect(within(actions).getByRole('button', { name: 'Upravit' })).toBeInTheDocument();
     expect(within(actions).getByRole('button', { name: 'Zrušit' })).toBeInTheDocument();
-    await user.click(within(actions).getByRole('button', { name: 'Zpracovat' }));
+    await user.click(within(actions).getByRole('button', { name: 'Naplánovat termíny' }));
     expect(lastDialog().open).toBe(true);
     expect((lastDialog().processOrder as ClubOrderView).id).toBe('o-1');
     expect(lastDialog().order).toBeUndefined();
@@ -336,11 +336,11 @@ describe('new order: two ways in', () => {
     expect(screen.queryByRole('button', { name: 'Poslat formulář klubu' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Nová objednávka' }));
     const entry = await screen.findByTestId('club-order-entry');
-    expect(within(entry).getByRole('button', { name: /Vyplním sám \(telefonická objednávka\)/ })).toBeInTheDocument();
-    expect(within(entry).getByRole('button', { name: /Poslat odkaz klubu/ })).toBeInTheDocument();
+    expect(within(entry).getByRole('button', { name: /Klub zavolal nebo napsal/ })).toBeInTheDocument();
+    expect(within(entry).getByRole('button', { name: /Poslat objednávku klubu/ })).toBeInTheDocument();
   });
 
-  it('"Vyplním sám" goes straight to the calendar picking mode', async () => {
+  it('"Klub zavolal nebo napsal" goes straight to the calendar picking mode', async () => {
     const user = setupUser();
     render(<Wrap><ClubOrdersPage /></Wrap>);
     await screen.findAllByTestId('order-row');
@@ -349,15 +349,15 @@ describe('new order: two ways in', () => {
     expect(await screen.findByTestId('state')).toHaveTextContent('/planovani {"pickOrder":true}');
   });
 
-  it('"Poslat odkaz klubu" creates an Invited order and shows the short link with one-click Zkopírovat', async () => {
+  it('"Poslat objednávku klubu" creates an Invited order and shows the short link with one-click Zkopírovat', async () => {
     invite.mockResolvedValue(make({ id: 'o-9', status: 'Invited', clubName: 'HC Kladno', formUrl: 'https://app.test/klub-objednavka/zz' }));
     const user = setupUser();
     render(<Wrap><ClubOrdersPage /></Wrap>);
     await screen.findAllByTestId('order-row');
     await user.click(screen.getByRole('button', { name: 'Nová objednávka' }));
     await user.click(await screen.findByTestId('entry-link'));
-    const dialog = await screen.findByRole('dialog', { name: 'Poslat odkaz klubu' });
-    expect(within(dialog).getByText(/odkaz pošlete klubu e-mailem/)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Poslat objednávku klubu' });
+    expect(within(dialog).getByText(/Termíny naplánujete až potom/)).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText('Klub'));
     await user.click(await screen.findByRole('option', { name: 'HC Kladno' }));
     await user.type(within(dialog).getByLabelText('Poznámka (nepovinné)'), 'Podzim');

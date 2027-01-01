@@ -1,21 +1,13 @@
 import { EmailTextField } from '../../../components/ui/EmailTextField';
-import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Box, ButtonBase, IconButton, TextField, Typography } from '@mui/material';
 import { AddRounded, RemoveRounded } from '@mui/icons-material';
 import type { ClubPaymentMethod, OrderActivity, OrderService } from '../../../api/publicClubOrder';
 import { ARCHIVO, BRAND } from '../../../components/public/brand';
 import { Panel, PanelTitle, SOFT_TEXT } from '../../../components/public/kit';
-import { DayCalendar } from '../../../components/clubs/orders/DayCalendar';
-import type { DayCalendarColors } from '../../../components/clubs/orders/DayCalendar';
-import { daysText, todayIso } from '../../../components/clubs/orders/dayOffer';
 import { PhoneField } from '../../../components/ui/PhoneField';
 import { MAX_SEATS, contactProblems, czk, termProblem } from './model';
 import type { ContactState, TermState } from './model';
-
-const PUBLIC_CALENDAR: DayCalendarColors = {
-  accent: BRAND.accent, onAccent: BRAND.ink, wash: BRAND.accentWash, edge: BRAND.accentEdge, text: BRAND.text, muted: BRAND.faint, line: BRAND.line,
-};
 
 export function FieldErrors({ messages, id }: { messages?: string[]; id?: string }) {
   if (messages === undefined || messages.length === 0) return null;
@@ -153,36 +145,36 @@ export function ActivitySection({
   );
 }
 
+/** The days the club would like. Only a wish: the clinic plans the terms by the number of players, so nothing here is required. */
 export function TermSection({
-  term, today, hint, showProblems, onChange, errors, n,
+  term, today, hint, onChange, errors, n,
 }: {
-  term: TermState; today: string; hint: string; showProblems: boolean; onChange: (patch: Partial<TermState>) => void;
+  term: TermState; today: string; hint: string; onChange: (patch: Partial<TermState>) => void;
   errors?: string[]; n: number;
 }) {
   const problem = termProblem(term, today);
-  const shown = (showProblems || (term.from !== '' && (term.from < today || (term.to !== '' && term.to < term.from)))) && problem !== null ? problem : null;
   const field = { '& .MuiInputBase-root': { minHeight: 48 } } as const;
   return (
     <Panel labelledBy="co-term">
-      <PanelTitle id="co-term">{n}. Termín</PanelTitle>
+      <PanelTitle id="co-term">{n}. Preferované termíny (nepovinné)</PanelTitle>
       <Typography sx={{ fontSize: 14.5, color: SOFT_TEXT }}>{hint}</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25 }}>
         <TextField
-          label="Od" type="date" value={term.from} required error={shown !== null}
+          label="Od" type="date" value={term.from} error={problem !== null}
           onChange={(e) => onChange({ from: e.target.value })}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today, 'aria-label': 'Termín od' } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today, 'aria-label': 'Preferovaný termín od' } }}
           sx={{ flex: '1 1 150px', ...field }}
         />
         <TextField
-          label="Do (nepovinné)" type="date" value={term.to}
+          label="Do" type="date" value={term.to}
           onChange={(e) => onChange({ to: e.target.value })}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: term.from || today, 'aria-label': 'Termín do' } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: term.from || today, 'aria-label': 'Preferovaný termín do' } }}
           sx={{ flex: '1 1 150px', ...field }}
         />
       </Box>
-      <FieldErrors messages={shown !== null ? [shown] : undefined} />
+      <FieldErrors messages={problem !== null ? [problem] : undefined} />
       <TextField
-        label="Preferovaný čas (nepovinné)" placeholder="např. dopoledne, po 16. hodině" value={term.preferred}
+        label="Preferovaný čas" placeholder="např. dopoledne, po 16. hodině" value={term.preferred}
         onChange={(e) => onChange({ preferred: e.target.value })} fullWidth
         slotProps={{ htmlInput: { 'aria-label': 'Preferovaný čas' } }} sx={field}
       />
@@ -232,49 +224,6 @@ export function NoteSection({ note, onNote, errors, n }: { note: string; onNote:
     <Panel labelledBy="co-note">
       <PanelTitle id="co-note">{n}. Poznámka (nepovinná)</PanelTitle>
       <TextField label="Poznámka" value={note} onChange={(e) => onNote(e.target.value)} multiline minRows={2} fullWidth />
-      <FieldErrors messages={errors} />
-    </Panel>
-  );
-}
-
-/** Etapa 8: instead of the free term, the club ticks days among the ones the clinic offered. */
-export function DaysSection({
-  offered, selected, onToggle, texts, showProblems, errors, n,
-}: {
-  offered: string[]; selected: string[]; onToggle: (date: string) => void;
-  texts: { title: string; hint: string; empty: string; required: string; count: string };
-  showProblems: boolean; errors?: string[]; n: number;
-}) {
-  const offeredSet = useMemo(() => new Set(offered), [offered]);
-  const today = useMemo(todayIso, []);
-  const first = offered.find((d) => d >= today) ?? offered[0] ?? today;
-  const missing = showProblems && selected.length === 0;
-  return (
-    <Panel labelledBy="co-days">
-      <PanelTitle id="co-days">{n}. {texts.title}</PanelTitle>
-      <Typography sx={{ fontSize: 14.5, color: SOFT_TEXT }}>{texts.hint}</Typography>
-      {/* On a narrow phone the seven day buttons are 39 px wide; a few px of the panel's padding go to them and each is a full 44 px target. */}
-      <Box sx={{ mx: { xs: '-8px', sm: 0 }, '& button': { minWidth: 44 } }}>
-      <DayCalendar
-        selected={selected}
-        onToggle={onToggle}
-        isDisabled={(d) => !offeredSet.has(d) || d < today}
-        marked={offeredSet}
-        initialMonth={first}
-        colors={PUBLIC_CALENDAR}
-        testId="club-days-calendar"
-        label="Nabízené dny"
-      />
-      </Box>
-      <Typography sx={{ fontSize: 15, fontWeight: 600 }} data-testid="club-days-count" aria-live="polite">
-        {texts.count.replace('{n}', String(selected.length))}
-      </Typography>
-      {selected.length === 0 ? (
-        <Typography sx={{ fontSize: 14, color: SOFT_TEXT }}>{texts.empty}</Typography>
-      ) : (
-        <Typography sx={{ fontSize: 15 }} data-testid="club-days-list">{daysText(selected)}</Typography>
-      )}
-      <FieldErrors messages={missing ? [texts.required] : undefined} />
       <FieldErrors messages={errors} />
     </Panel>
   );

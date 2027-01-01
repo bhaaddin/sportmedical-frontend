@@ -432,15 +432,16 @@ describe('a club with nothing to plan - the same layout, an empty deck', () => {
     expect(await screen.findByTestId('panel-stub')).toHaveAttribute('data-order', I);
   });
 
-  it('a request of a club: "Zkontrolovat a potvrdit" opens the existing dialog for that order', async () => {
-    seed([toOrder({ ...base, id: B, groupId: B, status: 'Requested', parentOrderId: null, addenda: [], createdAtUtc: '2026-09-03T10:00:00Z', activitySeats: seats, blocks: [], requestedRanges: [] })]);
+  it('a request of a club: "Naplánovat termíny" plans at once, with its činnosti and numbers', async () => {
+    seed([toOrder({ ...base, id: B, groupId: B, status: 'Requested', createdBy: 'Club', parentOrderId: null, addenda: [], createdAtUtc: '2026-09-03T10:00:00Z', activitySeats: seats, blocks: [], requestedRanges: [] })]);
     mount();
     const deck = await screen.findByTestId('club-overview-deck');
     expect(deck).toHaveAttribute('data-status', 'Requested');
+    expect(within(deck).getByTestId('ov-path').querySelector('[aria-current="step"]')).toHaveTextContent('Naplánujte termíny');
     expect(within(deck).getByTestId('club-overview-say')).toHaveTextContent('Klub objednávku vyplnil');
     expect(within(deck).queryByTestId('ov-add-day')).toBeNull();
     fireEvent.click(within(deck).getByTestId('ov-process-request'));
-    expect(await screen.findByTestId('process-stub')).toHaveAttribute('data-order', B);
+    await waitFor(() => expect(lastOptions().session).toMatchObject({ clubId: 'club-1', editOrder: { mode: 'process', orderId: B, requested: [] } }));
   });
 
   it('"Připomenout klubu" opens the e-mail with the link, a circle opens the window with the players', async () => {

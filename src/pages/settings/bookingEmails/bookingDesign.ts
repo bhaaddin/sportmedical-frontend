@@ -14,7 +14,7 @@ import { clinicSample } from '../validity/designer/clinicInfo';
 import type { ClinicInfo, Gender } from '../validity/designer/clinicInfo';
 import { BODY, HEAD, HELP, HELP_TEXT, PAPER, bring, button, contact, finish, footer, manage, opening, part } from './bookingParts';
 import type { Tone } from './bookingParts';
-import { CLUB_CASES, CLUB_LABEL, CLUB_PARTS, CLUB_PICTURE, CLUB_PICTURES, CLUB_PREHEADER, CLUB_SUBJECT, CLUB_TONES, clubSample } from './clubDesign';
+import { CLUB_CASES, CLUB_LABEL, CLUB_PARTS, CLUB_PICTURE, CLUB_PICTURES, CLUB_PREHEADER, CLUB_SUBJECT, CLUB_TONES, clubSample, withTodaysWords } from './clubDesign';
 import { PORTAL_CASES, PORTAL_LABEL, PORTAL_PARTS, PORTAL_PICTURE, PORTAL_PICTURES, PORTAL_PREHEADER, PORTAL_SUBJECT, PORTAL_TONES, portalSample } from './portalDesign';
 
 export type BookingDesign = KindDesign<string>;
@@ -264,9 +264,10 @@ export function parseBooking(kind: BookingKind, json: string | null | undefined)
   return design;
 }
 
+const savedJson = (kind: BookingKind, json: string | null | undefined) => (kind.startsWith('club') && json ? withTodaysWords(json) : json);
 /** The designs as the server holds them; an e-mail it has none for starts from the shipped look. */
 export const bookingDocOf = (items: ReadonlyArray<{ code: string; designJson: string | null }>, kinds: readonly BookingKind[] = BOOKING_KINDS): BookingDoc =>
-  Object.fromEntries(kinds.map((k) => [k, parseBooking(k, items.find((i) => i.code === BOOKING_CODE[k])?.designJson)])) as BookingDoc;
+  Object.fromEntries(kinds.map((k) => [k, parseBooking(k, savedJson(k, items.find((i) => i.code === BOOKING_CODE[k])?.designJson))])) as BookingDoc;
 
 /** What can have changed: the preview's case, the server's key for it, the suffix of its own texts and how the editor calls it. */
 export const CHANGES = [

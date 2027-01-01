@@ -1,8 +1,8 @@
 /*
- * `publish`, `formPreview`, `emailPreview` - "Připravit přihlašovací formulář" (prototype `adaptivePublishDialog`,
+ * `publish`, `formPreview`, `emailPreview` - "Odeslat klubu" of a saved order (prototype `adaptivePublishDialog`,
  * `adaptiveClubFormPreview`, `adaptiveEmailPreview`, `adaptiveEmailDraft`), bound to the real invitation:
  *
- *   Vygenerovat / Obnovit odkaz   `publishForm()` - the private link of the club's order form (the source invites the club)
+ *   Vygenerovat / Obnovit odkaz   `publishForm()` - the private link of the club's page of the SAVED order
  *   Kopírovat odkaz               the link to the clipboard
  *   Kopírovat text e-mailu        the e-mail draft (with the link) to the clipboard
  *   Náhled formuláře              the club's terms as the club sees them (nothing is booked from the preview)
@@ -47,7 +47,7 @@ function useSendable(link: string | null): { real: boolean; id: string | null; s
 /** The link generated in this session (survives going to a preview and back). */
 const published = createFlowStore<{ url: string | null; generated: boolean; busy: boolean; owner: object | null; previewed: boolean; copied: boolean }>({ url: null, generated: false, busy: false, owner: null, previewed: false, copied: false });
 
-export const LINK_PLACEHOLDER = '[ODKAZ ZATÍM NEBYL VYGENEROVÁN - nejdřív ho vygenerujte v „Připravit formulář“]';
+export const LINK_PLACEHOLDER = '[ODKAZ ZATÍM NEBYL VYGENEROVÁN - nejdřív uložte objednávku]';
 
 /** The plain-text e-mail the club gets: the order's numbers, the link, the clinic's name (a setting). */
 export function emailText(figures: Pick<OrderFigures, 'requested' | 'planned'>, clubName: string, clinicName: string, link: string | null): { subject: string; body: string } {
@@ -208,7 +208,7 @@ export const publishDialog: DialogRenderer<'publish'> = ({ close, model }) => ({
   body: <PublishBody />,
   footer: <button type="button" className="app-button" data-close="1" onClick={close}>Zpět do plánovače</button>,
   className: 'adaptive-publish-modal',
-  subtitle: `${model.profile?.clubName ?? ''} · Náhled publikace objednávky`,
+  subtitle: `${model.profile?.clubName ?? ''} · odkaz a e-mail k objednávce`,
 });
 
 /* ------------------------------ form preview ------------------------------ */
@@ -270,7 +270,7 @@ function EmailPreviewBody() {
       <div className="pub-side-heading">Náhled e-mailu klubu</div>
       <p className="pub-side-desc">Komu: {profile.contactEmail || 'kontaktní e-mail není vyplněn'}<br />Předmět: {mail.subject}</p>
       <div className="pub-link-row">
-        <div className="pub-link" data-testid="email-link" data-url={link ?? ''}>{link ?? 'Odkaz zatím nebyl vygenerován - vygenerujte ho v „Připravit formulář“.'}</div>
+        <div className="pub-link" data-testid="email-link" data-url={link ?? ''}>{link ?? 'Odkaz zatím nebyl vygenerován - nejdřív uložte objednávku.'}</div>
         <CopyButton text={link ?? ''} ariaLabel="Zkopírovat odkaz pro klub" testId="email-link-copy" />
       </div>
       <div className="pub-email-body" data-testid="email-draft">{mail.body}</div>

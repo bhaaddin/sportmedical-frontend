@@ -103,3 +103,35 @@ export function sentSummary(outcomes: readonly PaperworkRequestOutcome[]): { sen
   for (const o of outcomes) if (o !== 'Queued') counts.set(OUTCOME_TEXT[o], (counts.get(OUTCOME_TEXT[o]) ?? 0) + 1);
   return { sent, problems: [...counts].map(([text, n]) => (n > 1 ? `${text} (${n}×)` : text)) };
 }
+
+/** One step of an order's way: what it is called once it is behind us, while it is running and before it starts. */
+type PathStep = readonly [done: string, now: string, next: string];
+const SENT: PathStep = ['Odesláno klubu', 'Odesláno klubu', 'Odesláno klubu'];
+const FILLED: PathStep = ['Klub vyplnil', 'Klub vyplňuje', 'Klub vyplní'];
+const ENTERED: PathStep = ['Objednávka zadána', 'Objednávka zadána', 'Objednávka zadána'];
+const PLANNED: PathStep = ['Termíny naplánovány', 'Naplánujte termíny', 'Naplánování termínů'];
+const AGREED: PathStep = ['Klub odsouhlasil', 'Klub odsouhlasuje', 'Klub odsouhlasí'];
+const SIGNING: PathStep = ['Hráči se přihlašují', 'Hráči se přihlašují', 'Hráči se přihlašují'];
+const VISITS: PathStep = ['Prohlídky', 'Prohlídky', 'Prohlídky'];
+
+/**
+ * The way of an order, one for each of the two kinds. An order the club fills in goes through its hands twice: it fills in
+ * the numbers, the desk plans, and the club agrees to the terms. An order the desk took by phone or e-mail has neither step.
+ */
+export function orderPath(
+  order: { status: string; createdBy: 'Staff' | 'Club'; agreementAwaited?: boolean; termsAgreedAtUtc?: string | null },
+  firstDate: string | null,
+  today: string,
+): { text: string; state: 'done' | 'now' | 'next' }[] {
+  const byClub = order.status === 'Invited' || order.createdBy === 'Club';
+  const open = order.status === 'Invited' || order.status === 'Requested' || order.status === 'Confirmed';
+  /* An order finished without the club's agreement must not claim it had one. */
+  const agrees = byClub && (open || (order.termsAgreedAtUtc ?? null) !== null);
+  const steps = [...(byClub ? [SENT, FILLED] : [ENTERED]), PLANNED, ...(agrees ? [AGREED] : []), SIGNING, VISITS];
+  const running = order.status === 'Invited' ? FILLED
+    : order.status === 'Requested' ? PLANNED
+      : order.agreementAwaited === true ? AGREED
+        : order.status === 'Confirmed' && (firstDate === null || firstDate > today) ? SIGNING : VISITS;
+  const now = steps.indexOf(running);
+  return steps.map((s, i) => (i < now ? { text: s[0], state: 'done' } : i === now ? { text: s[1], state: 'now' } : { text: s[2], state: 'next' }));
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadinessPlayer } from '../../api/clubReadiness';
 import { paperworkState } from '../../api/clubReadiness';
-import { figuresFrom, figuresOf, missingSteps, percentTaken, playerState, rangeWords, sentSummary, toPlayers, visitWords } from './readiness';
+import { figuresFrom, figuresOf, missingSteps, percentTaken, playerState, rangeWords, sentSummary, toPlayers, visitWords, orderPath } from './readiness';
 
 const player = (over: Partial<ReadinessPlayer> = {}): ReadinessPlayer => ({
   appointmentId: 'p1', startUtc: '2027-01-26T07:00:00Z', endUtc: '2027-01-26T08:00:00Z', patientId: 'x', name: 'Adam Novotný', hasEmail: true, upcoming: true,
@@ -49,5 +49,29 @@ describe('the words', () => {
   });
   it('sending to several says how many it reached and why not the rest', () => {
     expect(sentSummary(['Queued', 'NoAddress', 'NoAddress', 'Queued'])).toEqual({ sent: 2, problems: ['Hráč nemá zadaný e-mail. (2×)'] });
+  });
+});
+
+describe('the way of an order', () => {
+  const way = (order: Partial<Parameters<typeof orderPath>[0]>, firstDate: string | null = '2027-02-01') =>
+    orderPath({ status: 'Confirmed', createdBy: 'Club', ...order }, firstDate, '2027-01-05');
+  const now = (steps: ReturnType<typeof orderPath>) => steps.find((s) => s.state === 'now')?.text;
+
+  it('an order sent to the club: the club fills in, the desk plans, the club agrees, the players sign up', () => {
+    expect(now(way({ status: 'Invited', createdBy: 'Staff' }, null))).toBe('Klub vyplňuje');
+    expect(now(way({ status: 'Requested' }, null))).toBe('Naplánujte termíny');
+    expect(now(way({ agreementAwaited: true }))).toBe('Klub odsouhlasuje');
+    expect(way({ termsAgreedAtUtc: '2027-01-04T10:00:00Z' }).map((s) => `${s.text}/${s.state}`)).toEqual([
+      'Odesláno klubu/done', 'Klub vyplnil/done', 'Termíny naplánovány/done', 'Klub odsouhlasil/done', 'Hráči se přihlašují/now', 'Prohlídky/next',
+    ]);
+  });
+
+  it('an order taken by phone or e-mail was never sent and waits for no agreement', () => {
+    expect(way({ createdBy: 'Staff' }).map((s) => s.text)).toEqual(['Objednávka zadána', 'Termíny naplánovány', 'Hráči se přihlašují', 'Prohlídky']);
+    expect(now(way({ createdBy: 'Staff' }, '2027-01-05'))).toBe('Prohlídky');
+  });
+
+  it('an order finished without the agreement does not claim it', () => {
+    expect(way({ status: 'Completed' }).map((s) => s.text)).not.toContain('Klub odsouhlasil');
   });
 });

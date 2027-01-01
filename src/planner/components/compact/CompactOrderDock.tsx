@@ -2,9 +2,9 @@
  * CompactOrderDock - the bottom bar of the tablet / phone layouts while a club order is planned:
  *
  *     [ "Právě plánujete: činnost ..."  (the file's `#active-plan-hint`)            ]
- *     [ ring + planned / requested | Zpět | Připravit formulář ]  [ Souhrn ]
+ *     [ ring + planned / requested | Zpět | Uložit objednávku ]  [ Souhrn ]
  *
- * It is the file's own `#order-command` panel (progress ring, the figures, "Zpět", "Připravit formulář"), which the
+ * It is the file's own `#order-command` panel (progress ring, the figures, "Zpět", "Uložit objednávku"), which the
  * desktop stage hides because the summary card of the deck shows the same; in the compact layouts the deck's
  * summary card is replaced by this bar, so the panel is shown and sticks to the bottom of the screen. The only
  * addition is the "Souhrn" button, the summary card's one other job: it opens the full order summary.

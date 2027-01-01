@@ -238,9 +238,9 @@ describe('club inquiries on the days they ask for', () => {
     expect(lastLocation()).toMatchObject({ path: '/clubs/objednavky', state: { openOrderId: 'o1' } });
   });
 
-  it('the order being processed reads "Klub žádá" on its days', async () => {
+  it('the order being processed reads "Přání klubu" on its days', async () => {
     mount({ config: { inquiryOrderId: 'o1' } });
-    expect(await screen.findByTestId('day-inquiry-2026-12-11')).toHaveTextContent('Klub žádá');
+    expect(await screen.findByTestId('day-inquiry-2026-12-11')).toHaveTextContent('Přání klubu');
   });
 
   it('a failed read of the orders draws no mark and does not break the board', async () => {

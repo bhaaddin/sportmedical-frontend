@@ -1,8 +1,8 @@
 /*
  * "Nová klubová objednávka": exactly two ways in, nothing else.
  *
- *   A  Vyplním sám (telefonická objednávka)  - the club phones; the desk picks the terms straight in the calendar.
- *   B  Poslat odkaz klubu                    - the club fills the order itself; the desk copies the link.
+ *   A  Klub zavolal nebo napsal   - the numbers are known; the desk plans the terms straight in the calendar.
+ *   B  Poslat objednávku klubu    - the club fills in what and how many; the desk plans the terms from that.
  *
  * Opened from the calendar's "chytrá zkratka", from Kluby -> Objednávky and from a club's card. A is handed to
  * `onPhone` (the calendar starts its picking mode; elsewhere the caller navigates to the calendar); B opens the
@@ -17,10 +17,10 @@ import { InviteClubDialog } from '../orders/InviteClubDialog';
 
 const TEXT = {
   title: 'Nová klubová objednávka',
-  phone: 'Vyplním sám (telefonická objednávka)',
-  phoneHint: 'Klub volá nebo píše. Zadám počty hráčů a vyberu termíny rovnou v kalendáři.',
-  link: 'Poslat odkaz klubu',
-  linkHint: 'Klub si objednávku vyplní sám. Odkaz mu pošlete e-mailem, nebo si ho zkopírujete.',
+  phone: 'Klub zavolal nebo napsal',
+  phoneHint: 'Znám činnosti i počty hráčů. Zadám je a rovnou naplánuju termíny.',
+  link: 'Poslat objednávku klubu',
+  linkHint: 'Klub vyplní činnosti, počty hráčů a platbu. Termíny naplánuju potom.',
   close: 'Zavřít',
 };
 

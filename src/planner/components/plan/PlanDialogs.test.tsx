@@ -109,7 +109,7 @@ describe('finish · the shortfall confirm and the one real write', () => {
     mountPlanner(source);
     const dialog = await openFinish();
     expect(within(dialog).getByRole('heading', { name: 'Dokončení plánování' })).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: /označit plán jako připravený/i }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /uložit objednávku/i }));
     const bubble = await screen.findByTestId('pick-shortfall-dialog');
     expect(bubble).toHaveTextContent('Termíny navíc');
     expect(within(bubble).getByTestId('pick-shortfall-spare')).toHaveTextContent('1 600');
@@ -121,7 +121,7 @@ describe('finish · the shortfall confirm and the one real write', () => {
     expect(finish).not.toHaveBeenCalled(); // trimming is not saving
     // now nothing is spare: the plan is marked ready and the summary opens with PŘIPRAVENO
     await waitFor(() => expect(screen.queryByTestId('pick-shortfall-dialog')).toBeNull());
-    fireEvent.click(await screen.findByRole('button', { name: 'Označit plán jako připravený' }));
+    fireEvent.click(await screen.findByTestId('pick-confirm'));
     await waitFor(() => expect(finish).toHaveBeenCalledTimes(1));
     const layer = screen.getByTestId('summary-layer');
     await waitFor(() => expect(layer).not.toHaveAttribute('hidden'));
@@ -138,7 +138,7 @@ describe('finish · the shortfall confirm and the one real write', () => {
       .mockImplementation(original);
     mountPlanner(source);
     const dialog = await openFinish();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Označit plán jako připravený' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uložit objednávku' }));
     const list = await screen.findByTestId('affected-athletes');
     expect(list).toHaveTextContent('Eva Dvořáková (Komplexní)');
     const go = screen.getByTestId('athletes-cancel-confirm');
@@ -159,12 +159,24 @@ describe('finish · the shortfall confirm and the one real write', () => {
     const spy = vi.spyOn(source, 'finishPlan').mockRejectedValueOnce(duplicate).mockImplementation(original);
     mountPlanner(source);
     const dialog = await openFinish();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Označit plán jako připravený' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uložit objednávku' }));
     const panel = await screen.findByTestId('duplicate-orders');
     expect(panel).toHaveTextContent('KO-1234ABCD');
     fireEvent.click(screen.getByTestId('duplicate-separate'));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     expect((spy.mock.calls as unknown[][])[1]![0]).toEqual({ skipDuplicateCheck: true });
+  });
+
+  it('after saving, a reload of the page opens the saved order: the plan is gone from the history entry', async () => {
+    window.history.replaceState({ usr: { pickOrder: { start: {} } }, idx: 3 }, '', '/clubs/club-1/kalendar?plan=1');
+    const source = ownerSource({ demands: kOnly, sessions: [term('a', '2026-11-16', '07:00', '19:00', 'k', 12), term('b', '2026-11-17', '08:00', '16:00', 'k', 8)] });
+    vi.spyOn(source, 'finishPlan').mockResolvedValue({ ready: true, orderId: 'o-77', orderCode: 'KO-77' });
+    mountPlanner(source);
+    const dialog = await openFinish();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uložit objednávku' }));
+    await waitFor(() => expect(window.location.search).toBe('?order=o-77'));
+    expect(window.history.state).toEqual({ usr: null, idx: 3 });
+    window.history.replaceState(null, '', '/');
   });
 
   it('a missing contact sends the desk to the club data instead of saving', async () => {
@@ -182,11 +194,12 @@ describe('publish · the real invitation, the e-mail draft on the clipboard, not
   it('copies the e-mail text with the order\'s numbers; generates and copies the link', async () => {
     const source = ownerSource({ sessions: owner() });
     const publish = vi.spyOn(source, 'publishForm').mockResolvedValue({ url: 'https://klub.test/objednavka/abc', generated: true });
+    Object.assign(source, { hasUnsavedChanges: () => false }); // the order on the screen is the saved one
     mountPlanner(source);
     await screen.findByTestId('planning-carousel');
     fireEvent.click(document.querySelector('[data-publish-launch]')!);
     const dialog = await screen.findByTestId('planner-dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Připravit přihlašovací formulář' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Odeslat klubu' })).toBeInTheDocument();
     expect(dialog).toHaveTextContent('5 / 70 osob');
     expect(dialog).toHaveTextContent('Zbývá naplánovat 65 osob (88 h)');
     expect(dialog).toHaveTextContent('Příjemce: jan@dukla.cz');
@@ -232,6 +245,7 @@ describe('publish · the real invitation, the e-mail draft on the clipboard, not
   it('R11 - a bare path from the server is shown, copied and mailed as the FULL address, with a copy button beside it', async () => {
     const source = ownerSource({ sessions: owner() });
     vi.spyOn(source, 'publishForm').mockResolvedValue({ url: '/klub-objednavka/tok-123', generated: true });
+    Object.assign(source, { hasUnsavedChanges: () => false }); // the order on the screen is the saved one
     mountPlanner(source);
     await screen.findByTestId('planning-carousel');
     fireEvent.click(document.querySelector('[data-publish-launch]')!);
@@ -266,6 +280,7 @@ describe('publish · the real invitation, the e-mail draft on the clipboard, not
     inside.order = { ...inside.order, status: 'Invited', linkUrl: '/klub-objednavka/tok-1' };
     const preview = vi.spyOn(clubLinkEmailApi, 'preview').mockResolvedValue({ subject: 'Objednávka pro klub SK Dukla', bodyHtml: '<html><head></head><body>NÁVRH SK Dukla</body></html>', missingDetails: [] });
     vi.spyOn(clubOrdersApi, 'get').mockRejectedValue(new Error('offline'));
+    Object.assign(source, { hasUnsavedChanges: () => false }); // the order on the screen is the saved one
     mountPlanner(source);
     await screen.findByTestId('planning-carousel');
     fireEvent.click(document.querySelector('[data-publish-launch]')!);
@@ -282,6 +297,7 @@ describe('publish · the real invitation, the e-mail draft on the clipboard, not
   it('a failed link says why and keeps the dialog', async () => {
     const source = ownerSource({ sessions: owner() });
     vi.spyOn(source, 'publishForm').mockRejectedValue(new PlannerWriteError('network', 'Odkaz pro klub se nepodařilo vytvořit.'));
+    Object.assign(source, { hasUnsavedChanges: () => false }); // the order on the screen is the saved one
     mountPlanner(source);
     await screen.findByTestId('planning-carousel');
     fireEvent.click(document.querySelector('[data-publish-launch]')!);
@@ -425,7 +441,7 @@ describe('finish · the figures and the save agree (owner bug 21. 10. 2026)', ()
     expect(dialog).toHaveTextContent('5 / 5');
     expect(dialog).toHaveTextContent('100%');
     expect(dialog).toHaveTextContent('Vše je naplánováno a uloženo');
-    expect(within(dialog).queryByRole('button', { name: /označit plán|Uložit i tak/i })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /Uložit/ })).toBeNull();
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(spy).not.toHaveBeenCalled();
   });
@@ -434,6 +450,6 @@ describe('finish · the figures and the save agree (owner bug 21. 10. 2026)', ()
     const source = ownerSource({ demands: kOnly5, sessions: [term('f1', '2026-11-17', '08:00', '13:00', 'k', 5)] });
     const dialog = await finishDialogOf(source);
     expect(dialog).toHaveTextContent('5 / 5');
-    expect(within(dialog).getByRole('button', { name: /označit plán jako připravený/i })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: /uložit objednávku/i })).toBeEnabled();
   });
 });

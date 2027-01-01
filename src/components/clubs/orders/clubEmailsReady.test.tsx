@@ -19,17 +19,19 @@ const FILLED = {
   'pub.contactCity': 'Praha', 'pub.parkingInfo': 'Před domem', 'pub.entranceInfo': 'Zvonek 1',
 };
 let saved: Record<string, string>;
-const designs = () => ({ arrivalMinutes: 10, items: ['booking-confirmation', ...CLUB].map((code) => ({ code, subject: null, html: saved[code] ?? null, designJson: null, autoSend: true })) });
+let json: Record<string, string>;
+const designs = () => ({ arrivalMinutes: 10, items: ['booking-confirmation', ...CLUB].map((code) => ({ code, subject: null, html: saved[code] ?? null, designJson: json[code] ?? null, autoSend: true })) });
 const sent = () => (put.mock.calls as Array<[string, { items: Array<{ code: string; html: string }> }]>).map(([, body]) => body.items);
 
 beforeEach(() => {
   resetClubEmailsForTests();
   [get, post, put, settings].forEach((m) => m.mockReset());
   saved = {};
+  json = {};
   localStorage.setItem('permissions', JSON.stringify(['communication.manage']));
   get.mockImplementation(() => Promise.resolve({ data: designs() }));
-  put.mockImplementation((_url: string, body: { items: Array<{ code: string; html: string }> }) => {
-    body.items.forEach((i) => { saved[i.code] = i.html; });
+  put.mockImplementation((_url: string, body: { items: Array<{ code: string; html: string; designJson: string }> }) => {
+    body.items.forEach((i) => { saved[i.code] = i.html; json[i.code] = i.designJson; });
     return Promise.resolve({ data: designs() });
   });
   post.mockResolvedValue({ data: { url: 'https://api.invalid/a.png' } });
@@ -49,6 +51,25 @@ describe('designed e-mails to a club without opening the settings', () => {
     settings.mockImplementation(() => { saved['club-block-booked'] = '<html>mezitím</html>'; return Promise.resolve(FILLED); });
     await clubEmailsReady();
     expect(sent().map((items) => items.map((i) => i.code))).toEqual([['club-order-invitation', 'club-block-cancelled']]);
+  });
+
+  it('a design saved before the club agreed to its terms gets the button and today\'s words, and keeps what the clinic wrote', async () => {
+    await clubEmailsReady();
+    const old = JSON.parse(json['club-block-booked']!) as { designs: Record<string, { sections: Record<string, { fields: Record<string, string> }> }> };
+    for (const look of Object.values(old.designs)) { delete look.sections.agree; look.sections.players!.fields.title = 'ZZ vlastní nadpis'; }
+    json['club-block-booked'] = JSON.stringify(old);
+    json['club-order-invitation'] = json['club-order-invitation']!.replaceAll('vyplňte prosím činnosti a počty hráčů', 'vyberte prosím termíny');
+    resetClubEmailsForTests();
+    put.mockClear();
+    await clubEmailsReady();
+    expect(sent().map((items) => items.map((i) => i.code))).toEqual([['club-order-invitation', 'club-block-booked']]);
+    expect(saved['club-block-booked']).toContain('Odsouhlasit termíny');
+    expect(saved['club-block-booked']).toContain('ZZ vlastní nadpis');
+    expect(json['club-order-invitation']).not.toContain('vyberte prosím termíny');
+    resetClubEmailsForTests();
+    put.mockClear();
+    await clubEmailsReady();
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('in the background waits for the clinic details; before sending by hand it does not', async () => {

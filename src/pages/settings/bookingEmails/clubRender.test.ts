@@ -69,13 +69,15 @@ describe('what each club e-mail is for', () => {
     const html = template('clubInvite');
     expect(html).toContain('Vyplnit objednávku');
     expect(html).not.toContain('odkaz.hraci');
-    expect(preview('clubInvite', 3)).not.toContain('Dny, ze kterých');
+    expect(preview('clubInvite', 0)).not.toContain('únor'); // the days come later, by the number of players
   });
 
-  it('the confirmation gives the players\' link as a button and written out, and never the club\'s own page', () => {
+  it('the confirmation gives the players\' link as a button and written out; agreeing is asked only of a club that ordered itself', () => {
     const html = template('clubBooked');
     expect(html).toMatch(/Odkaz pro hráče a rodiče[\s\S]*Přepošlete[\s\S]*>\{\{odkaz\.hraci\}\}</);
-    expect(html).not.toContain('odkaz.formular');
+    expect(html).toContain('Odsouhlasit termíny');
+    expect(preview('clubBooked', 0)).toContain('Odsouhlasit termíny');
+    expect(preview('clubBooked', 3)).not.toContain('Odsouhlasit termíny');
   });
 
   it('a cancelled order has its days crossed out and no link', () => {

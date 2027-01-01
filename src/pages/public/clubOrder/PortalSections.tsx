@@ -3,10 +3,10 @@
  * "Změny od ordinace" and the clinic's contact. All wording comes in as `t` (editable slots in formulare.ts); the
  * lists are the server's. Cancelled players are struck through and labelled, in a calm grey - never red.
  */
-import { Box, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import type { ClubPortal, PortalAthlete } from '../../../api/publicClubOrder';
 import { ARCHIVO, BRAND, clinicDate } from '../../../components/public/brand';
-import { FieldLabel, LABEL_COLOR, Panel, PanelTitle, SOFT_TEXT, longWhen } from '../../../components/public/kit';
+import { FieldLabel, LABEL_COLOR, Panel, PanelTitle, SOFT_TEXT, ctaSx, longWhen } from '../../../components/public/kit';
 import { czk } from './model';
 import { activityNames, isFresh, percentOf, playersOfDay, timeRange } from './portalModel';
 
@@ -20,6 +20,13 @@ export const PORTAL_SLOT_KEYS = [
   'formulare.club-order.portal.status.confirmed',
   'formulare.club-order.portal.status.completed',
   'formulare.club-order.portal.status.cancelled',
+  'formulare.club-order.portal.agree.title',
+  'formulare.club-order.portal.agree.text',
+  'formulare.club-order.portal.agree.button',
+  'formulare.club-order.portal.agree.chip',
+  'formulare.club-order.portal.agree.status',
+  'formulare.club-order.portal.agree.done',
+  'formulare.club-order.portal.agree.failed',
   'formulare.club-order.portal.cal.title',
   'formulare.club-order.portal.cal.hint',
   'formulare.club-order.portal.cal.empty',
@@ -115,6 +122,42 @@ export function PortalDay({ portal, day, t }: { portal: ClubPortal; day: string 
         </Box>
       )}
     </Box>
+  );
+}
+
+/** The one thing the club has to do here: read the terms the clinic planned and agree to them. */
+export function PortalAgree({ portal, t, onAgree, agreeing, failed }: {
+  portal: ClubPortal; t: PortalTexts; onAgree: (termsKey: string) => void; agreeing: boolean; failed: boolean;
+}) {
+  const key = portal.termsToAgree;
+  if (key === null) return null;
+  const all = t['formulare.club-order.portal.cal.allactivities'];
+  const windows = [...portal.windows].sort((a, b) => `${a.date} ${a.startLocal}`.localeCompare(`${b.date} ${b.startLocal}`));
+  return (
+    <Panel labelledBy="portal-agree-title" sx={{ borderColor: BRAND.accent, borderWidth: 2 }}>
+      <PanelTitle id="portal-agree-title">{t['formulare.club-order.portal.agree.title']}</PanelTitle>
+      <Box component="ul" data-testid="portal-agree-terms" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 1 }}>
+        {windows.map((w, i) => (
+          <Box component="li" key={`${w.date}-${w.startLocal}-${i}`} sx={{ p: '10px 14px', borderRadius: '12px', border: `1px solid ${BRAND.line}`, bgcolor: BRAND.page }}>
+            <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{clinicDate(w.date).replace(/^./, (c) => c.toUpperCase())}</Typography>
+            <Typography sx={{ fontSize: 15, color: SOFT_TEXT }}>{`${timeRange(w)} · ${activityNames(w, portal.activities, all)}`}</Typography>
+          </Box>
+        ))}
+      </Box>
+      <Typography sx={{ fontSize: 15.5, color: SOFT_TEXT, lineHeight: 1.5 }}>
+        {t['formulare.club-order.portal.agree.text']}{portal.clinic.phone !== '' ? <> <b style={{ whiteSpace: 'nowrap' }}>{portal.clinic.phone}</b></> : null}
+      </Typography>
+      {failed && <Typography role="alert" data-testid="portal-agree-failed" sx={{ fontSize: 15, color: '#B3261E' }}>{t['formulare.club-order.portal.agree.failed']}</Typography>}
+      <Button
+        data-testid="portal-agree"
+        onClick={() => onAgree(key)}
+        disabled={agreeing}
+        startIcon={agreeing ? <CircularProgress size={18} color="inherit" /> : undefined}
+        sx={{ ...ctaSx(52), alignSelf: { xs: 'stretch', sm: 'flex-start' } }}
+      >
+        {t['formulare.club-order.portal.agree.button']}
+      </Button>
+    </Panel>
   );
 }
 

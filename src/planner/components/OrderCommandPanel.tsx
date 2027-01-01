@@ -8,7 +8,7 @@
  * stay, because the live drag preview writes into them (`.previewing`) and the keyboard / tests reach them.
  *
  * The figures are the club order's own counter (`orderFigures`, plan/orderFigures.ts); "Zpět" opens the order
- * overview, "Připravit formulář" the publication (link, e-mail text, form preview).
+ * overview, "Uložit objednávku" the check that saves it (once saved: "Odeslat klubu", its link and e-mail).
  */
 import type { CSSProperties } from 'react';
 import { timeLeft } from '../model';
@@ -18,6 +18,7 @@ import { Icon } from './Icons';
 import { personsWord } from './plan/orderFigures';
 import { usePlannerModelState } from './context';
 import { stillNeededLine } from './plan/addDay';
+import { useOrderAction } from './plan/useOrderAction';
 import { usePlanActions } from './plan/usePlanActions';
 import { useAddDay } from './plan/useAddDay';
 import { usePlanFigures } from './plan/usePlanFigures';
@@ -27,6 +28,7 @@ export function OrderCommandPanel() {
   const selected = usePlannerSelector((s) => s.planning.selectedCategoryId);
   const preview = usePlannerSelector((s) => s.planning.preview);
   const plan = usePlanActions();
+  const main = useOrderAction();
   const { addDay, busy: addingDay } = useAddDay();
   /* The planning chrome (progress, hint, "Zpět") is for planning: not in the standard calendar, not on a club's overview. */
   const club = useClubPlanner();
@@ -64,8 +66,8 @@ export function OrderCommandPanel() {
             <button type="button" className="oc-back" data-command="backToOrder" onClick={plan.backToOrder}>
               <Icon name="chevron-left" /><span>Zpět</span>
             </button>
-            <button type="button" className={`oc-create${base.remaining === 0 ? ' ready' : ''}`} id="finish-plan" data-command="publishDemo" onClick={plan.publish}>
-              <Icon name="check" /><span>Připravit formulář</span>
+            <button type="button" className={`oc-create${base.remaining === 0 ? ' ready' : ''}`} id="finish-plan" data-command="publishDemo" onClick={main.open}>
+              <Icon name="check" /><span>{main.label}</span>
             </button>
           </div>
         </div>

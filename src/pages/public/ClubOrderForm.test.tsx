@@ -55,7 +55,6 @@ const offer = (over: Partial<OrderForm> = {}): OrderForm => ({
   minimumPlayers: null,
   registrationUrl: null,
   registrationOpen: false,
-  offeredDates: [],
   ...over,
 });
 
@@ -88,7 +87,7 @@ async function fillValid(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('radio', { name: 'Diagnostika' }));
   await user.click(plus('Spiroergometrie'));
   await user.click(plus('Spiroergometrie'));
-  fireEvent.change(screen.getByLabelText('Termín od'), { target: { value: FUTURE } });
+  fireEvent.change(screen.getByLabelText('Preferovaný termín od'), { target: { value: FUTURE } });
   await user.type(screen.getByLabelText(/Jméno a příjmení/), 'Petr Trenér');
   await user.type(screen.getByRole('textbox', { name: /^Telefon/ }), '773539001');
   await user.type(screen.getByLabelText(/E-mail/), 'petr@klub.cz');
@@ -157,7 +156,7 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     expect(quoteOrder.mock.calls[0][1]).toEqual({ serviceId: 's1', activitySeats: [{ activityId: 'a1', seats: 3 }] });
     await waitFor(() => expect(screen.getByTestId('sum-total')).toHaveTextContent('4 500'));
     expect(screen.getByText(/Klubová sleva \(10 %\)/)).toBeInTheDocument();
-    expect(screen.getByTestId('sum-time')).toHaveTextContent('01:30');
+    expect(screen.getByTestId('sum-time')).toHaveTextContent('1 h 30 min');
     expect(screen.getByTestId('sum-players')).toHaveTextContent('5');
     await user.click(plus('Spiroergometrie'));
     await waitFor(() => expect(quoteOrder).toHaveBeenCalledTimes(2));
@@ -185,10 +184,10 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
   it('validates the term per field: past date and end before start, in Czech', async () => {
     renderPage();
     await loaded();
-    fireEvent.change(screen.getByLabelText('Termín od'), { target: { value: PAST } });
+    fireEvent.change(screen.getByLabelText('Preferovaný termín od'), { target: { value: PAST } });
     expect(screen.getByText('Datum už je v minulosti.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Termín od'), { target: { value: FUTURE } });
-    fireEvent.change(screen.getByLabelText('Termín do'), { target: { value: '2099-03-01' } });
+    fireEvent.change(screen.getByLabelText('Preferovaný termín od'), { target: { value: FUTURE } });
+    fireEvent.change(screen.getByLabelText('Preferovaný termín do'), { target: { value: '2099-03-01' } });
     expect(screen.getByText('Konec termínu musí být po začátku.')).toBeInTheDocument();
     expect(submitBtn()).toBeDisabled();
   });
@@ -200,7 +199,7 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     await user.click(screen.getByRole('radio', CLUB));
     await user.click(screen.getByRole('radio', { name: 'Diagnostika' }));
     await user.click(plus('Spiroergometrie'));
-    fireEvent.change(screen.getByLabelText('Termín od'), { target: { value: FUTURE } });
+    fireEvent.change(screen.getByLabelText('Preferovaný termín od'), { target: { value: FUTURE } });
     await user.type(screen.getByLabelText(/Jméno a příjmení/), 'Petr');
     await user.type(screen.getByRole('textbox', { name: /^Telefon/ }), '773539001');
     await user.type(screen.getByLabelText(/E-mail/), 'nonsense');
@@ -217,12 +216,12 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     await user.click(screen.getByRole('radio', CLUB));
     await user.click(screen.getByRole('radio', { name: 'Diagnostika' }));
     await user.click(plus('Spiroergometrie'));
-    fireEvent.change(screen.getByLabelText('Termín od'), { target: { value: FUTURE } });
-    fireEvent.change(screen.getByLabelText('Termín do'), { target: { value: '2099-03-06' } });
+    fireEvent.change(screen.getByLabelText('Preferovaný termín od'), { target: { value: FUTURE } });
+    fireEvent.change(screen.getByLabelText('Preferovaný termín do'), { target: { value: '2099-03-06' } });
     const sentence = await screen.findByTestId('order-sentence');
     await waitFor(() => expect(sentence.textContent).toMatch(/Celkem 4\s500 Kč, platí klub\./));
     expect(sentence).toHaveTextContent(/Objednáváte 5 hráčů \(Spiroergometrie 1×\)/);
-    expect(sentence).toHaveTextContent('termín 4. 3. 2099 – 6. 3. 2099');
+    expect(sentence).toHaveTextContent('preferovaný termín 4. 3. 2099 – 6. 3. 2099');
     expect(screen.getByText('Cena celkem')).toBeInTheDocument();
     expect(screen.getAllByText(/za hráče/).length).toBeGreaterThan(0);
   });
@@ -296,8 +295,8 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     expect(body.contact.phone.replace(/\D/g, '')).toContain('773539001');
     expect(await screen.findByText('Děkujeme, objednávku jsme přijali')).toBeInTheDocument();
     expect(screen.getByTestId('order-reference')).toHaveTextContent('KO-2026-0042');
-    expect(screen.getByText(/Ozveme se vám na uvedený kontakt/)).toBeInTheDocument();
-    expect(screen.getByTestId('order-link-note')).toHaveTextContent('Odkaz pro hráče a rodiče vám pošleme, jakmile ordinace potvrdí termín.');
+    expect(screen.getByText(/Podle počtu hráčů teď připravíme termíny/)).toBeInTheDocument();
+    expect(screen.getByTestId('order-link-note')).toHaveTextContent('Spolu s termíny dostanete i odkaz pro hráče a rodiče.');
   });
 
   it('does not enable submit while the payment method is missing', async () => {
@@ -306,7 +305,7 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     await loaded();
     await user.click(screen.getByRole('radio', { name: 'Diagnostika' }));
     await user.click(plus('Spiroergometrie'));
-    fireEvent.change(screen.getByLabelText('Termín od'), { target: { value: FUTURE } });
+    fireEvent.change(screen.getByLabelText('Preferovaný termín od'), { target: { value: FUTURE } });
     await user.type(screen.getByLabelText(/Jméno a příjmení/), 'Petr');
     await user.type(screen.getByRole('textbox', { name: /^Telefon/ }), '773539001');
     await user.type(screen.getByLabelText(/E-mail/), 'petr@klub.cz');
@@ -401,7 +400,7 @@ describe('ClubOrderForm link states and draft', () => {
     await loaded();
     expect(screen.getByRole('radio', { name: 'Fyzioterapie' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('Počet hráčů: Masáž')).toHaveValue('4');
-    expect(screen.getByLabelText('Termín od')).toHaveValue(FUTURE);
+    expect(screen.getByLabelText('Preferovaný termín od')).toHaveValue(FUTURE);
     expect(screen.getByRole('radio', PERSON)).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText(/Jméno a příjmení/)).toHaveValue('Jana');
     expect(screen.getByText('Nejmenší počet hráčů v objednávce je 8.')).toBeInTheDocument();

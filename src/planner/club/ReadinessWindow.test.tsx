@@ -27,7 +27,7 @@ const players = [
 ];
 const group = { id: 'g1', orders: [], firstDate: '2099-01-26', lastDate: '2099-01-28' } as never;
 
-function open(permissions = ['bookings.edit', 'documents.manage']) {
+function open(permissions = ['bookings.edit']) {
   window.localStorage.setItem('permissions', JSON.stringify(permissions));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ReadinessWindow group={group} clubName="FK Ukázka" startAt="a1" onClose={() => undefined} /></QueryClientProvider>);
@@ -100,7 +100,7 @@ describe('the window with the players', () => {
     fireEvent.click(await row('Petr'));
     expect(screen.queryByRole('button', { name: 'Potvrdit výpis' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Poslat všem, co jim chybí' })).toBeNull();
-    expect(screen.getByTestId('readiness-detail')).toHaveTextContent('Měnit dokumenty pacienta');
+    expect(screen.getByTestId('readiness-detail')).toHaveTextContent('Výpis potvrdí kolega, který smí upravovat rezervace.');
   });
 
   it('on a phone it opens with the list; a player opens over it and "Zpět na seznam" returns', async () => {

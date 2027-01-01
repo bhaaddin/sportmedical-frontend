@@ -60,8 +60,6 @@ export interface OrderForm {
   /** Relative `/klub/{token}` once the order is confirmed; players register through it. */
   registrationUrl: string | null;
   registrationOpen: boolean;
-  /** Etapa 8: the days the clinic offers to choose from (yyyy-MM-dd, sorted). Empty = the club picks a free term. */
-  offeredDates: string[];
 }
 
 export interface QuoteDiscount {
@@ -145,7 +143,6 @@ export async function getOrderForm(token: string): Promise<OrderForm> {
       minimumPlayers: typeof raw.minimumPlayers === 'number' ? raw.minimumPlayers : null,
       registrationUrl: typeof raw.registrationUrl === 'string' && raw.registrationUrl.trim() !== '' ? raw.registrationUrl : null,
       registrationOpen: raw.registrationOpen === true,
-      offeredDates: [...new Set((Array.isArray(raw.offeredDates) ? raw.offeredDates : []).filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)).map((d) => d.slice(0, 10)))].sort(),
     };
   } catch (error) {
     return linkError(error);
@@ -257,6 +254,9 @@ export interface ClubPortal {
   /** Etapa 12: the whole group's price when the order is one of several on one invoice; null otherwise. */
   groupPriceQuote: PortalPriceQuote | null;
   billing: PortalBilling;
+  /** The key of the planned terms while the clinic waits for the club to agree to them; null when it does not. */
+  termsToAgree: string | null;
+  termsAgreedAtUtc: string | null;
 }
 
 /** A price quote as the server sends it; null for anything that is not one. */
@@ -338,6 +338,8 @@ export function toPortal(raw: unknown): ClubPortal {
     priceQuote: toPriceQuote(r.priceQuote),
     groupPriceQuote: toPriceQuote(r.groupPriceQuote),
     billing: toBilling(r),
+    termsToAgree: typeof r.termsToAgree === 'string' && r.termsToAgree !== '' ? r.termsToAgree : null,
+    termsAgreedAtUtc: typeof r.termsAgreedAtUtc === 'string' && r.termsAgreedAtUtc !== '' ? r.termsAgreedAtUtc : null,
   };
 }
 
@@ -349,4 +351,10 @@ export async function getClubPortal(token: string, signal?: AbortSignal): Promis
   } catch (error) {
     return linkError(error);
   }
+}
+
+/** The club agrees to the terms it has on its screen (`termsToAgree`); the answer is the portal as it is now. */
+export async function agreeToTerms(token: string, termsKey: string): Promise<ClubPortal> {
+  const { data } = await webHttp.post<unknown>(`/api/public/club-portal/${encodeURIComponent(token)}/agree`, { termsKey });
+  return toPortal(unwrapEnvelope(data));
 }

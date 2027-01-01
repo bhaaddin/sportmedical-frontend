@@ -261,7 +261,7 @@ export interface PlannerDataSource {
    * `false` = nothing to save. Absent = the source cannot tell; the dialogs then rely on the figures alone.
    */
   hasUnsavedChanges?(): boolean;
-  /** "Označit plán jako připravený". */
+  /** "Uložit objednávku". */
   finishPlan(options?: FinishPlanOptions): Promise<FinishPlanResult>;
   /** "Vygenerovat" the private club form link. */
   publishForm(): Promise<PublishFormResult>;

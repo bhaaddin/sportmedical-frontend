@@ -7,10 +7,10 @@ export const PLANNER_TEXT = {
   /* club inquiries: a club order that blocks no time yet */
   inquiry: {
     kind: 'Poptávka',
-    current: 'Klub žádá',
+    current: 'Přání klubu',
     label: (club: string) => `Poptávka · ${club}`,
     offeredTitle: (club: string) => `${club}: nabídnuté dny, klub si ještě nevybral`,
-    requestedTitle: (club: string) => `${club}: klub žádá tyto dny, objednávka čeká na zpracování`,
+    requestedTitle: (club: string) => `${club}: klub by uvítal tyto dny, objednávka čeká na naplánování`,
     /** On the week's day heading: one word and the number of clubs. */
     flag: (count: number) => (count > 1 ? `Poptávka ×${count}` : 'Poptávka'),
     flagLabel: (count: number) => (count > 1 ? `Poptávky klubů: ${count}` : 'Poptávka klubu'),
@@ -78,8 +78,10 @@ export const PLANNER_TEXT = {
     callout: {
       next: (name: string) => `Další: ${name}`,
       nextSentence: (name: string) => `Pokračujte činností ${name}. Pás karet se posune k ní.`,
-      prepare: 'Připravit formulář',
-      prepareSentence: 'Dál se otevře okno: vygenerujete odkaz pro klub, prohlédnete e-mail a odkaz pošlete sami.',
+      save: 'Uložit objednávku',
+      send: 'Odeslat klubu',
+      saveSentence: 'Uložením se termíny potvrdí v kalendáři, potom je odešlete klubu.',
+      sendSentence: 'Objednávka je uložená. Odkaz pro klub pošlete e-mailem, nebo ho zkopírujete.',
       review: 'Prohlédnout plán',
       close: 'Zavřít',
     },

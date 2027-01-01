@@ -10,7 +10,7 @@
  *      desk chooses (`skipDuplicateCheck`) - never silently a second order.
  *
  * Success: the plan is marked completed, the summary experience (the command centre) opens with the real order
- * reference and prices. Nothing is e-mailed from here.
+ * reference and prices. The server e-mails the terms to the club (when it has an address and the e-mail is on).
  */
 import { useState } from 'react';
 import { usePlannerData } from '../../../data/PlannerDataProvider';
@@ -52,6 +52,17 @@ const duplicatesOf = (error: unknown): DuplicateOrder[] | null => {
   return Array.isArray(rows) ? (rows as DuplicateOrder[]) : null;
 };
 
+/**
+ * The page was opened with the plan in its history entry. Once the order is saved that plan is history: a reload must
+ * open the SAVED order, not the same plan a second time. Only the entry is rewritten, the screen stays as it is.
+ */
+function forgetDraft(orderId: string | undefined): void {
+  if (orderId === undefined) return;
+  const { pathname } = window.location;
+  const entry = (window.history.state ?? {}) as Record<string, unknown>;
+  window.history.replaceState({ ...entry, usr: null }, '', /^\/clubs\/[^/]+\/kalendar$/.test(pathname) ? `${pathname}?order=${encodeURIComponent(orderId)}` : undefined);
+}
+
 const termsWord = (n: number): string => (n === 1 ? 'termín' : n >= 2 && n <= 4 ? 'termíny' : 'termínů');
 
 /**
@@ -76,6 +87,7 @@ function useFinish() {
     flow.set({ busy: true, error: null });
     try {
       const result = await commands.finishPlan(options);
+      forgetDraft(result.orderId);
       act.setPlanCompleted(result.ready);
       act.closeDialog();
       const code = result.orderCode ?? order?.code ?? null;
@@ -83,7 +95,7 @@ function useFinish() {
         result.joinedOrderCode
           ? `Přidáno do objednávky ${result.joinedOrderCode}.`
           : result.ready
-          ? `Plán byl uložen a označen jako připravený.${code ? ` Objednávka ${code}.` : ''}`
+          ? `Objednávka ${code ? `${code} ` : ''}je uložená. Termíny jsou v kalendáři.`
           : `Plán byl uložen, objednávka zatím není kompletní.${code ? ` ${code}.` : ''}`,
         { durationMs: 6000 },
       );
@@ -162,7 +174,7 @@ function FinishBody() {
       <div className="contact-card-info">
         Kontaktní osoba: <strong>{profile.contactName || 'nevyplněno'}</strong> · E-mail: {profile.contactEmail || 'nevyplněn'}
         <br /><br />
-        Po potvrzení se objednávka uloží do systému. Klubu se nic neodesílá - odkaz a text e-mailu připravíte tlačítkem „Připravit formulář“.
+        {profile.contactEmail ? 'Po uložení jsou termíny v kalendáři a klubu odejde e-mail s termíny, pokud ho máte zapnutý v Nastavení. Poslat ho můžete i sami tlačítkem „Odeslat klubu“.' : 'Po uložení jsou termíny v kalendáři. Klub nemá e-mail, odkaz mu předáte sami tlačítkem „Odeslat klubu“.'}
       </div>
       {base.remainingMinutes > 0 ? (
         <p className="plan-dialog-note">Chybějící kapacita ≈ {timeLeft(base.remainingMinutes)} (celé sloty, činnost po činnosti).</p>
@@ -232,10 +244,13 @@ function FinishFooter({ close }: { close: () => void }) {
       <button type="button" className="app-button" data-close="1" onClick={close}>{saved ? 'Zavřít' : 'Zpět'}</button>
       {saved ? null : ready && contact ? (
         <button type="button" className="app-button primary" id="confirm-local-plan" data-testid="pick-confirm" disabled={state.busy} onClick={confirm}>
-          {base.spareSeats > 0 ? 'Zkontrolovat a označit plán jako připravený' : 'Označit plán jako připravený'}
+          {base.spareSeats > 0 ? 'Zkontrolovat a uložit objednávku' : 'Uložit objednávku'}
         </button>
       ) : ready ? (
-        <button type="button" className="app-button primary" id="review-close" onClick={() => { act.closeDialog(); act.openDialog({ kind: 'clubEdit' }); }}>Doplnit kontakt klubu</button>
+        <>
+          <button type="button" className="app-button" data-testid="pick-confirm" disabled={state.busy} onClick={confirm}>Uložit bez kontaktu</button>
+          <button type="button" className="app-button primary" id="review-close" onClick={() => { act.closeDialog(); act.openDialog({ kind: 'clubEdit' }); }}>Doplnit kontakt klubu</button>
+        </>
       ) : (
         <>
           <button type="button" className="app-button" id="confirm-anyway" data-testid="pick-confirm" disabled={state.busy || nothingToSave} title={nothingToSave ? 'Není co uložit: nejsou naplánované žádné termíny ode dneška.' : undefined} onClick={confirm}>Uložit i tak</button>

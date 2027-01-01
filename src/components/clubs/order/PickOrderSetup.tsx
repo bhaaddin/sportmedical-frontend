@@ -1,5 +1,5 @@
 /*
- * "Vyplním sám (telefonická objednávka)": the very small form that comes before picking times in the calendar -
+ * "Klub zavolal nebo napsal": the very small form that comes before picking times in the calendar -
  * club, služba, činnosti with Počet. Nothing more is asked here; the terms are painted in the calendar next.
  */
 import { useMemo, useState } from 'react';

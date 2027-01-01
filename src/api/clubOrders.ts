@@ -77,9 +77,9 @@ export interface ClubOrderView {
   registered: number;
   priceQuote: OrderPriceQuote | null;
   requestedRanges: OrderRange[];
-  /** Etapa 8: the days the desk offered the club to choose from (sorted, yyyy-MM-dd); empty = the club chooses freely. */
+  /** Days the desk offered in older invitations (sorted, yyyy-MM-dd); nobody can offer new ones. */
   offeredDates?: string[];
-  /** Etapa 8: the single days the club chose (sorted); empty until it submitted. */
+  /** The single days of `requestedRanges` (sorted): before the order is confirmed what the club would prefer. */
   requestedDates?: string[];
   blocks: ClubBlockView[];
   /** Etapa 10: činnosti with seats that no window allows (read from the live blocks, or the requested periods). */
@@ -102,6 +102,9 @@ export interface ClubOrderView {
   createdAtUtc: string;
   submittedAtUtc: string | null;
   confirmedAtUtc: string | null;
+  /** The club filled this order in itself and has yet to agree to the terms the desk planned. */
+  agreementAwaited?: boolean;
+  termsAgreedAtUtc?: string | null;
   history: OrderHistoryItem[];
   /** Etapa 5: an addendum points at the ROOT of its group; null on a root and on a lone order. */
   parentOrderId: string | null;
@@ -388,6 +391,8 @@ export function toOrder(raw: unknown): ClubOrderView {
     createdAtUtc: str(o.createdAtUtc),
     submittedAtUtc: typeof o.submittedAtUtc === 'string' ? o.submittedAtUtc : null,
     confirmedAtUtc: typeof o.confirmedAtUtc === 'string' ? o.confirmedAtUtc : null,
+    agreementAwaited: o.agreementAwaited === true,
+    termsAgreedAtUtc: typeof o.termsAgreedAtUtc === 'string' ? o.termsAgreedAtUtc : null,
     history: arr<unknown>(o.history).map((h) => {
       const x = rec(h);
       return { atUtc: str(x.atUtc), user: str(x.user), text: str(x.text), visibleToClub: x.visibleToClub === true };
@@ -484,12 +489,8 @@ export function subsetQuery(subset?: InvoiceSubset): string {
 
 export const clubOrdersApi = {
   /** Creates an order in status Invited and returns it with its form link (nothing is e-mailed). */
-  invite: (input: { clubId: string; serviceId?: string; note?: string; offeredDates?: string[] }): Promise<ClubOrderView> =>
+  invite: (input: { clubId: string; serviceId?: string; note?: string }): Promise<ClubOrderView> =>
     clubCall(async () => toOrder(unwrap((await client.post(BASE, input)).data))),
-
-  /** Etapa 8: replaces the offered days while the order is Invited or Requested (empty list = free term). */
-  setOfferedDates: (id: string, dates: string[]): Promise<ClubOrderView> =>
-    clubCall(async () => toOrder(unwrap((await client.put(`${BASE}/${id}/offered-dates`, { dates })).data))),
 
   /** A phone order or the calendar shortcut: Confirmed creates the blocks atomically. */
   createStaff: (input: StaffOrderInput): Promise<ClubOrderView> =>

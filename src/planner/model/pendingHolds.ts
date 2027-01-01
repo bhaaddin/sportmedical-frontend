@@ -4,7 +4,8 @@
  * Three states, three sources (owner: "we already gave them that day, so it has to show, even though they did not finish"):
  *   confirmed, players missing  a real club block exists; an older server sends no hold fields, so `enrichClubBlocks` completes them
  *                               from the club-order list (`blocks[].id` = the time block's `clubBlockId`) - flagged `holdDerived`.
- *   Requested                   the club chose days / ranges, no block: `pendingHoldBlocks` makes a stand-in block per open day.
+ *   Requested by the desk       its days / ranges, no block yet: `pendingHoldBlocks` makes a stand-in block per open day. What a club wrote
+ *                               into its own order is only what it would like: it holds nothing, the day heading says "Poptávka".
  *   Invited                     the desk offered days: the same, lighter, and it only WARNS (the club may decline).
  * A staff draft (the unsaved planning of the club planner) is not an order and never a hold. A cancelled order never holds anything (R21).
  *
@@ -44,7 +45,8 @@ const minutes = (hhmm: string | null | undefined): number | null => {
 const clock = (min: number): string => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /** The days a Requested / Invited order holds, with the hours of a requested range when the club gave some. Cancelled and confirmed orders: none. */
-export function pendingDaysOf(order: Pick<ClubOrderView, 'status' | 'offeredDates' | 'requestedDates' | 'requestedRanges'>): PendingDay[] {
+export function pendingDaysOf(order: Pick<ClubOrderView, 'status' | 'offeredDates' | 'requestedDates' | 'requestedRanges'> & { createdBy?: ClubOrderView['createdBy'] }): PendingDay[] {
+  if (order.createdBy === 'Club') return [];
   if (order.status !== 'Invited' && order.status !== 'Requested') return [];
   const kind: PendingKind = order.status === 'Invited' ? 'offered' : 'requested';
   const hours = new Map<string, { from: number; to: number } | 'all'>();

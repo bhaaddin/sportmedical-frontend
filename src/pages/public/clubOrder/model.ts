@@ -1,4 +1,3 @@
-import { daysText, daysToRanges } from '../../../components/clubs/orders/dayOffer';
 import type {
   ActivitySeat, ClubPaymentMethod, OrderDraft, OrderForm, OrderRange, SubmitInput,
 } from '../../../api/publicClubOrder';
@@ -6,7 +5,7 @@ import type {
 /* The form's own state and the pure rules around it. No wording and no price here:
    texts are slots, every number comes from the server's answers. */
 
-/** The wanted term: "od–do" (the end is optional = one day) and a free note about the preferred time of day. */
+/** The days the club would prefer: "od–do" (the end is optional = one day) and a free note about the time of day. All of it may be empty. */
 export interface TermState {
   from: string;
   to: string;
@@ -23,8 +22,6 @@ export interface OrderState {
   serviceId: string | null;
   seats: Record<string, number>;
   term: TermState;
-  /** Etapa 8: the days chosen among the offered ones (only used when the clinic offered days). */
-  days: string[];
   payment: ClubPaymentMethod | null;
   contact: ContactState;
   note: string;
@@ -36,7 +33,7 @@ export const todayPrague = (): string => new Date().toLocaleDateString('sv-SE', 
 export const MAX_SEATS = 999;
 
 export function emptyState(): OrderState {
-  return { serviceId: null, seats: {}, term: { from: '', to: '', preferred: '' }, days: [], payment: null, contact: { name: '', phone: '', email: '' }, note: '' };
+  return { serviceId: null, seats: {}, term: { from: '', to: '', preferred: '' }, payment: null, contact: { name: '', phone: '', email: '' }, note: '' };
 }
 
 /** A worker's prefill: only what still exists in the offer is kept. A single service is chosen for the club. */
@@ -53,7 +50,7 @@ export function stateFromDraft(draft: OrderDraft | null, form: OrderForm): Order
     }
   }
   const range = (draft.ranges ?? [])[0];
-  if (range !== undefined && form.offeredDates.length === 0) {
+  if (range !== undefined) {
     const window = range.dailyFrom && range.dailyTo ? `${range.dailyFrom.slice(0, 5)}–${range.dailyTo.slice(0, 5)}` : '';
     state.term = { from: range.fromDate ?? '', to: range.toDate && range.toDate !== range.fromDate ? range.toDate : '', preferred: window };
   }
@@ -66,9 +63,9 @@ export function stateFromDraft(draft: OrderDraft | null, form: OrderForm): Order
 export const activitySeatsOf = (seats: Record<string, number>): ActivitySeat[] =>
   Object.entries(seats).filter(([, n]) => n > 0).map(([activityId, n]) => ({ activityId, seats: n }));
 
-/** Why the term is not acceptable; null when it is. */
+/** Why the preferred days cannot be read; null when they can, also when there are none. */
 export function termProblem(term: TermState, today: string): string | null {
-  if (term.from === '') return 'Vyberte, odkdy se vám termín hodí.';
+  if (term.from === '') return term.to === '' ? null : 'Vyplňte i datum od.';
   if (term.from < today) return 'Datum už je v minulosti.';
   if (term.to !== '' && term.to < term.from) return 'Konec termínu musí být po začátku.';
   return null;
@@ -85,15 +82,15 @@ export function contactProblems(c: ContactState): { name: string | null; phone: 
   };
 }
 
-export function isValid(state: OrderState, today: string, offered: string[] = []): boolean {
+export function isValid(state: OrderState, today: string): boolean {
   if (state.payment === null) return false;
   if (state.serviceId === null || activitySeatsOf(state.seats).length === 0) return false;
-  if (offered.length > 0 ? state.days.length === 0 : termProblem(state.term, today) !== null) return false;
+  if (termProblem(state.term, today) !== null) return false;
   const c = contactProblems(state.contact);
   return c.name === null && c.phone === null && c.email === null;
 }
 
-export const rangesOf = (term: TermState): OrderRange[] => [{ fromDate: term.from, toDate: term.to === '' ? term.from : term.to }];
+export const rangesOf = (term: TermState): OrderRange[] => (term.from === '' ? [] : [{ fromDate: term.from, toDate: term.to === '' ? term.from : term.to }]);
 
 /** "2099-03-04" → "4. 3. 2099". */
 export function czDate(iso: string): string {
@@ -101,43 +98,37 @@ export function czDate(iso: string): string {
   return y && m && d ? `${d}. ${m}. ${y}` : iso;
 }
 
-/** "4. 3. 2099 – 6. 3. 2099" or one day; with the preferred time of day when given. */
+/** "4. 3. 2099 – 6. 3. 2099" or one day, with the preferred time of day when given; empty when the club named none. */
 export function termText(term: TermState): string {
   const range = term.to === '' || term.to === term.from ? czDate(term.from) : `${czDate(term.from)} – ${czDate(term.to)}`;
   const pref = term.preferred.trim();
-  return pref === '' ? range : `${range}, preferovaný čas: ${pref}`;
+  return [term.from === '' ? '' : range, pref].filter((x) => x !== '').join(', ');
 }
 
 /** The preferred time of day has no field in the contract, so it travels at the head of the note. */
-export function noteOf(state: OrderState, offered: string[] = []): string {
-  const pref = offered.length > 0 ? '' : state.term.preferred.trim();
+export function noteOf(state: OrderState): string {
+  const pref = state.term.preferred.trim();
   const note = state.note.trim();
   return [pref === '' ? '' : `Preferovaný čas: ${pref}`, note].filter((x) => x !== '').join('\n');
 }
 
-/** The term as one phrase: the chosen days when the clinic offered days, else the free term. */
-export const termSummary = (state: OrderState, offered: string[]): string => (offered.length > 0 ? daysText(state.days) : termText(state.term));
-
-/*
- * With offered days the club's choice goes out as ranges: consecutive days merge into ONE range (Mon–Wed), a lone day is a
- * one-day range. Every day of every range was chosen, so each stays inside the offer.
- */
-export function submitPayload(state: OrderState, offered: string[] = []): SubmitInput {
-  const note = noteOf(state, offered);
+export function submitPayload(state: OrderState): SubmitInput {
+  const note = noteOf(state);
   return {
     serviceId: state.serviceId ?? '',
     activitySeats: activitySeatsOf(state.seats),
-    ranges: offered.length > 0 ? daysToRanges(state.days) : rangesOf(state.term),
+    ranges: rangesOf(state.term),
     paymentMethod: state.payment ?? 'ClubInvoice',
     contact: { name: state.contact.name.trim(), phone: state.contact.phone.trim(), email: state.contact.email.trim() },
     ...(note !== '' ? { note } : {}),
   };
 }
 
-/** "90" → "01:30". */
-export function hhmm(minutes: number): string {
+/** "90" → "1 h 30 min": a length of time, never to be read as an hour of the day. */
+export function durationText(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const h = Math.floor(m / 60);
+  return [h > 0 ? `${h} h` : '', m % 60 > 0 || h === 0 ? `${m % 60} min` : ''].filter((x) => x !== '').join(' ');
 }
 
 export const czk = (amount: number): string => `${amount.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`;

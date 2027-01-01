@@ -16,7 +16,7 @@ export interface InquiryRef {
   clubName: string;
   /** Invited: the days the desk offered; Requested: the days the club asked for. */
   kind: 'offered' | 'requested';
-  /** The order the desk is processing right now: its days read "Klub žádá" instead of "Poptávka · club". */
+  /** The order the desk is processing right now: its days read "Přání klubu" instead of "Poptávka · club". */
   current: boolean;
   /** The činnosti this day is asked for when the requested period is restricted ("Spiroergometrie"); null = all. */
   only?: string | null;

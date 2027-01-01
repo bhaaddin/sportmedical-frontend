@@ -170,10 +170,12 @@ function OrderDialogBody({ onClose, order, processOrder, onEditTerms, onSaved }:
   const openCalendar = () => {
     setShowErrors(true);
     if (invalid || onEditTerms === undefined) return;
-    const blocks: EditBlockRef[] = mode === 'edit' ? editBlockRefs(src) : [];
+    /* A request opened with "Upravit" has no terms yet: saving the plan has to confirm it, or nothing would reach the calendar. */
+    const planned = mode === 'edit' && src.status !== 'Requested';
+    const blocks: EditBlockRef[] = planned ? editBlockRefs(src) : [];
     const today = todayInPrague();
-    const dates = (mode === 'edit' ? blocks.map((b) => b.range.fromDate) : src.requestedRanges.map((r) => r.fromDate)).filter((d) => d !== '').sort();
-    const upcoming = dates.find((d) => d >= today) ?? (mode === 'edit' ? dates[0] : undefined);
+    const dates = (planned ? blocks.map((b) => b.range.fromDate) : src.requestedRanges.map((r) => r.fromDate)).filter((d) => d !== '').sort();
+    const upcoming = dates.find((d) => d >= today) ?? (planned ? dates[0] : undefined);
     onEditTerms({
       clubId: src.clubId,
       clubName: src.clubName,
@@ -190,10 +192,10 @@ function OrderDialogBody({ onClose, order, processOrder, onEditTerms, onSaved }:
       paymentMethod: paymentMethod ?? 'ClubInvoice',
       note: trimmedNote,
       editOrder: {
-        mode,
+        mode: planned ? 'edit' : 'process',
         orderId: src.id,
         dirty,
-        requested: mode === 'process' ? src.requestedRanges.map(rangeLine) : [],
+        requested: !planned ? src.requestedRanges.map(rangeLine) : [],
         blocks,
         firstDate: upcoming ?? null,
       },
@@ -202,6 +204,9 @@ function OrderDialogBody({ onClose, order, processOrder, onEditTerms, onSaved }:
 
   const serverField = (...keys: string[]) => fieldMessage(failure, ...keys);
   const currentTerms = orderRanges(src, mode === 'process' || src.status !== 'Confirmed');
+
+  /* What a club wrote is only its wish: the terms always come from the planner, by the number of players. */
+  const fromClub = mode === 'process' && src.createdBy === 'Club' && onEditTerms !== undefined;
 
   const requestCard =
     mode === 'process' ? (
@@ -215,8 +220,9 @@ function OrderDialogBody({ onClose, order, processOrder, onEditTerms, onSaved }:
           ) : null}
           <Typography variant="body2">{`Počet míst: ${src.totalSeats}`}</Typography>
           <Typography variant="body2">{`Platba: ${src.paymentMethod === null ? 'neuvedeno' : PAYMENT_METHOD_LABEL[src.paymentMethod]}`}</Typography>
+          {src.requestedRanges.length > 0 && fromClub ? <Typography variant="body2">Hodilo by se mu (jen informace):</Typography> : null}
           {src.requestedRanges.length > 0 ? (
-            <Box component="ul" sx={{ m: 0, pl: 2.25 }} aria-label="Požadované termíny">
+            <Box component="ul" sx={{ m: 0, pl: 2.25 }} aria-label={fromClub ? 'Preferované termíny' : 'Požadované termíny'}>
               {src.requestedRanges.map((r, i) => (
                 <li key={i}><Typography variant="body2">{rangeLine(r)}</Typography></li>
               ))}
@@ -326,7 +332,7 @@ function OrderDialogBody({ onClose, order, processOrder, onEditTerms, onSaved }:
                 onStep={(id, delta) => setSeatsText((t) => ({ ...t, [id]: stepSeats(t[id] ?? '', delta) }))}
               />
               {paymentSection}
-              {termsSection}
+              {fromClub ? null : termsSection}
               <TextField
                 size={fieldSize}
                 label="Poznámka"
@@ -350,9 +356,13 @@ function OrderDialogBody({ onClose, order, processOrder, onEditTerms, onSaved }:
           <>
             <Button variant="outlined" onClick={onClose} disabled={pending} sx={{ minHeight: 44, flex: desktop ? undefined : 1 }}>Zrušit</Button>
             {mode === 'process' ? (
-              <Button variant="contained" onClick={() => submit('confirm')} disabled={pending} sx={{ minHeight: 44, flex: desktop ? undefined : 2 }}>
-                {pending ? 'Potvrzuji…' : 'Potvrdit podle požadavku'}
-              </Button>
+              fromClub ? (
+                <Button variant="contained" onClick={openCalendar} disabled={pending} data-testid="edit-terms" sx={{ minHeight: 44, flex: desktop ? undefined : 2 }}>Naplánovat termíny</Button>
+              ) : (
+                <Button variant="contained" onClick={() => submit('confirm')} disabled={pending} sx={{ minHeight: 44, flex: desktop ? undefined : 2 }}>
+                  {pending ? 'Potvrzuji…' : 'Potvrdit podle požadavku'}
+                </Button>
+              )
             ) : (
               <Button
                 variant="contained"

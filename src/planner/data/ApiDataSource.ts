@@ -995,29 +995,9 @@ export class ApiDataSource implements PlannerDataSource {
   async publishForm(): Promise<PublishFormResult> {
     if (!this.session) throw new PlannerWriteError('validation', 'Odkaz pro klub vzniká až u objednávky klubu.');
     await this.ensureLoaded();
-    const existing = this.orderView;
-    if (existing) {
-      return { url: existing.portalUrl || existing.formUrl || null, generated: true };
-    }
-    try {
-      const invited = await this.deps.inviteClub({
-        clubId: this.session.clubId,
-        ...(this.session.serviceId ? { serviceId: this.session.serviceId } : {}),
-        ...(this.session.note.trim() !== '' ? { note: this.session.note.trim() } : {}),
-      });
-      this.session = {
-        ...this.session,
-        editOrder: { mode: 'edit', orderId: invited.id, dirty: false, requested: [], blocks: [], firstDate: null },
-      };
-      this.mode = 'edit';
-      this.orderView = invited;
-      this.loading = Promise.resolve();
-      await this.deps.invalidate();
-      this.emit();
-      return { url: invited.portalUrl || invited.formUrl || null, generated: true };
-    } catch (error) {
-      throw toWriteError(error, 'Odkaz pro klub se nepodařilo vytvořit.');
-    }
+    const saved = this.orderView;
+    if (!saved) throw new PlannerWriteError('validation', 'Nejdřív objednávku uložte, potom klubu pošlete odkaz.');
+    return { url: saved.portalUrl || saved.formUrl || null, generated: true };
   }
 
   /* ------------------------------ club header ------------------------------ */

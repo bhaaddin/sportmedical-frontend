@@ -58,7 +58,7 @@ export function dialogMeta(dialog: DialogState, names: { clubName: string; clini
     case 'moveConfirm': return { title: 'Opravdu přesunout termín?', subtitle: `Kontrola změny času a kapacity · ${club}`, wide: true };
     case 'expandConfirm': return { title: 'Opravdu rozšířit termín?', subtitle: `Kontrola nové kapacity a času · ${club}`, wide: true };
     case 'finish': return { title: 'Dokončení plánování', subtitle: `${club} · Kontrola objednávky`, wide: true };
-    case 'publish': return { title: 'Připravit přihlašovací formulář', subtitle: `${club} · Náhled publikace objednávky`, wide: true };
+    case 'publish': return { title: 'Odeslat klubu', subtitle: `${club} · odkaz a e-mail k objednávce`, wide: true };
     case 'formPreview': return { title: 'Náhled klubového formuláře', subtitle: 'Jak objednávku uvidí klub a jeho sportovci', wide: true };
     case 'emailPreview': return { title: 'E-mail pro klub', subtitle: 'Přesně takto e-mail klubu přijde', wide: true };
     case 'clubOccupancy': return { title: 'Rezervace klubu', subtitle: 'Kompletní přehled naplňování termínů', wide: true };

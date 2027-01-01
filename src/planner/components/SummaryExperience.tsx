@@ -7,7 +7,7 @@
  * price list / the server's quote (`orderMoneyView`) and the order's reference (KO-xxxxxxxx) from the order.
  *
  *   Zpět                 closes (Esc and a right click close too, a click outside the panel as well)
- *   Připravit formulář   closes and opens the publication dialog
+ *   Uložit objednávku    closes and opens the check that saves the order (once saved: its link and e-mail)
  *   Zobrazit detail      the side sheets "Přehled všech činností" (per činnost, with prices) and "Klubové termíny"
  *
  * It is a real modal: Tab stays inside, focus returns to where it was on closing.
@@ -19,6 +19,7 @@ import { personsWord, type CategoryFigure } from './plan/orderFigures';
 import { detailLine, discountLine, moneyText, orderMoneyView, orderReference, orderSummary, termRows } from './plan/orderSummary';
 import { S41_WAVE_ART } from './plan/s41WaveArt';
 import { S41Icon } from './plan/S41Icon';
+import { useOrderAction } from './plan/useOrderAction';
 import { usePlanFigures } from './plan/usePlanFigures';
 import type { SummarySheet } from '../state/plannerState';
 import { timeLeft } from '../model';
@@ -29,7 +30,7 @@ const FLOW: { id: SummarySheet | 'publish'; label: string }[] = [
   { id: 'overview', label: 'PLÁNOVÁNÍ' },
   { id: 'activities', label: 'KAPACITA' },
   { id: 'terms', label: 'TERMÍNY' },
-  { id: 'publish', label: 'FORMULÁŘ' },
+  { id: 'publish', label: 'ULOŽENÍ' },
 ];
 
 function ProgressRow({ item, detail }: { item: CategoryFigure; detail: boolean }) {
@@ -85,7 +86,8 @@ export function SummaryExperience() {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus({ preventScroll: true }); }
   };
 
-  const toPublish = () => { act.closeSummary(); act.openDialog({ kind: 'publish' }); };
+  const main = useOrderAction();
+  const toPublish = () => { act.closeSummary(); main.open(); };
 
   return (
     <div
@@ -117,6 +119,7 @@ export function SummaryExperience() {
 }
 
 function SummaryScene({ sheet }: { sheet: SummarySheet }) {
+  const main = useOrderAction();
   const ctx = usePlannerCtx();
   const profile = usePlannerProfile();
   const { order } = usePlannerModelState();
@@ -189,11 +192,11 @@ function SummaryScene({ sheet }: { sheet: SummarySheet }) {
             </div>
           </div>
           <div className="s41-actions">
-            <button type="button" className="s41-btn s41-btn-primary" data-s41-action="publish"><S41Icon name="document" /><span>Připravit formulář</span><S41Icon name="next" /></button>
+            <button type="button" className="s41-btn s41-btn-primary" data-s41-action="publish"><S41Icon name="document" /><span>{main.label}</span><S41Icon name="next" /></button>
             <button type="button" className="s41-btn s41-btn-secondary" data-s41-action="activities"><S41Icon name="chart" /><span>Zobrazit detail</span><S41Icon name="next" /></button>
           </div>
           <footer className="s41-footer">
-            <div className="s41-note"><S41Icon name="info" /><span>Formulář se připravuje z naplánovaných termínů klubu</span></div>
+            <div className="s41-note"><S41Icon name="info" /><span>{main.saved ? 'Objednávka je uložená' : 'Termíny platí až po uložení objednávky'}</span></div>
             <div className="s41-readiness"><i className={`s41-dot ${summary.issues.length ? 'needs-action' : ''}`} /><span>{summary.readiness}</span>{!summary.issues.length ? <S41Icon name="check" /> : null}</div>
           </footer>
         </div>

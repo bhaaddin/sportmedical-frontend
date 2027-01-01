@@ -112,7 +112,7 @@ describe('the completion card · the next step', () => {
     const primary = within(callout).getByRole('button', { name: 'Další: Spiroergometrické vyšetření' });
     expect(primary).toHaveClass('completion-primary');
     expect(callout.querySelector('[data-completion-next]')).toHaveAttribute('data-completion-next', 'next');
-    expect(within(callout).queryByRole('button', { name: 'Připravit formulář' })).toBeNull();
+    expect(within(callout).queryByRole('button', { name: 'Uložit objednávku' })).toBeNull();
     fireEvent.click(primary);
     expect(card('s')).toHaveClass('is-selected');
     expect(screen.getByTestId('completion-callout')).toHaveAttribute('hidden');
@@ -128,24 +128,23 @@ describe('the completion card · the next step', () => {
     expect(card('b')).toHaveClass('is-selected');
   });
 
-  it('(c) the whole order complete: "Připravit formulář" is the highlighted action, with one sentence on what happens next', async () => {
+  it('(c) the whole order complete: "Uložit objednávku" is the highlighted action and opens the check that saves it', async () => {
     const all = [term('f1', '2026-11-16', '07:00', '19:00', 'k', 12), term('f2', '2026-11-17', '07:00', '15:00', 'k', 8)];
     mountPlanner(ownerSource({ sessions: all, demands: [{ categoryId: 'k', requested: 20, baselinePlanned: 0 }] }));
     await screen.findByTestId('planning-carousel');
     fireEvent.click(card('k'));
     const callout = await screen.findByTestId('completion-callout');
     expect(callout).toHaveTextContent('Celá objednávka naplánována');
-    const prepare = within(callout).getByRole('button', { name: 'Připravit formulář' });
+    const prepare = within(callout).getByRole('button', { name: 'Uložit objednávku' });
     expect(prepare).toHaveClass('completion-primary');
-    expect(callout.querySelector('[data-completion-next]')).toHaveTextContent(PLANNER_TEXT.guide.callout.prepareSentence);
+    expect(callout.querySelector('[data-completion-next]')).toHaveTextContent(PLANNER_TEXT.guide.callout.saveSentence);
     fireEvent.click(prepare);
     const dialog = await screen.findByTestId('planner-dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Připravit přihlašovací formulář' })).toBeInTheDocument();
-    expect(within(dialog).getByTestId('publish-steps').querySelectorAll('li')).toHaveLength(3);
-    expect(within(dialog).getByTestId('publish-steps').querySelector('[aria-current="step"]')).toHaveAttribute('data-step', '1');
+    expect(within(dialog).getByRole('heading', { name: 'Dokončení plánování' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Uložit objednávku' })).toBeEnabled();
   });
 
-  it('(c) the summary card\'s "Připravit formulář" is marked ready only when nothing is left to plan', async () => {
+  it('(c) the summary card\'s "Uložit objednávku" is marked ready only when nothing is left to plan', async () => {
     mountPlanner(ownerSource({ sessions: kFull }));
     await screen.findByTestId('planning-carousel');
     expect(document.querySelector('[data-publish-launch]')).not.toHaveAttribute('data-ready');

@@ -30,6 +30,9 @@ describe('pendingDaysOf (R22)', () => {
     const d = pendingDaysOf(order({ requestedDates: ['2026-11-05'], requestedRanges: [{ fromDate: '2026-11-05', toDate: '2026-11-05', dailyFrom: '09:00', dailyTo: '10:00' }] }));
     expect(d[0]).toMatchObject({ from: null, to: null });
   });
+  it('the days a club would like hold nothing: only information until the desk plans the terms', () => {
+    expect(pendingDaysOf(order({ createdBy: 'Club', requestedDates: ['2026-11-03'], requestedRanges: [{ fromDate: '2026-11-05', toDate: '2026-11-06', dailyFrom: null, dailyTo: null }] }))).toEqual([]);
+  });
   it('an Invited order holds its offered days as OFFERED', () => {
     expect(pendingDaysOf(order({ status: 'Invited', offeredDates: ['2026-11-09'] }))).toEqual([{ day: '2026-11-09', kind: 'offered', from: null, to: null }]);
   });

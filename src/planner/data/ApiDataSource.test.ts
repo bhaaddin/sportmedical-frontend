@@ -828,16 +828,12 @@ describe('finishPlan: ONE real call', () => {
     expect(await source.listOrderSessions()).toHaveLength(2);
   });
 
-  it('publishForm: an existing order gives its link, a new one is invited once and then is the order being edited', async () => {
+  it('publishForm: an existing order gives its link, an unsaved plan has none until it is saved', async () => {
     const existing = make(fakeState(), editSession());
     expect(await existing.source.publishForm()).toEqual({ url: 'https://example.test/portal/abc', generated: true });
-    expect(existing.deps.inviteClub).not.toHaveBeenCalled();
 
     const fresh = make(fakeState(), newSession());
-    expect(await fresh.source.publishForm()).toEqual({ url: 'https://example.test/portal/abc', generated: true });
-    expect(await fresh.source.publishForm()).toEqual({ url: 'https://example.test/portal/abc', generated: true });
-    expect(fresh.deps.inviteClub).toHaveBeenCalledTimes(1);
-    expect(fresh.deps.inviteClub).toHaveBeenCalledWith({ clubId: 'club-1', serviceId: SVC });
+    await expect(fresh.source.publishForm()).rejects.toMatchObject({ code: 'validation', message: expect.stringContaining('uložte') });
   });
 });
 

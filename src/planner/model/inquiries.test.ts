@@ -17,10 +17,10 @@ describe('inquiries - club orders that block no time yet', () => {
     }
   });
 
-  it('groups by day and marks the order being processed as "Klub žádá"', () => {
+  it('groups by day and marks the order being processed as "Přání klubu"', () => {
     const map = inquiriesByDay([order({ requestedDates: ['2026-11-30'] }), order({ id: 'o2', clubName: 'Slavia', status: 'Invited', offeredDates: ['2026-11-30'] })], 'o1');
     const day = map.get('2026-11-30') ?? [];
-    expect(day.map(inquiryLabel)).toEqual(['Klub žádá', 'Poptávka · Slavia']);
+    expect(day.map(inquiryLabel)).toEqual(['Přání klubu', 'Poptávka · Slavia']);
   });
 
   it('Etapa 10: a requested period restricted to a činnost says which (the other days stay plain)', () => {
@@ -35,7 +35,7 @@ describe('inquiries - club orders that block no time yet', () => {
     const map = inquiriesByDay([o], null);
     expect((map.get('2026-11-02') ?? []).map(inquiryLabel)).toEqual(['Poptávka · Dukla · Spiroergometrie']);
     expect((map.get('2026-11-30') ?? []).map(inquiryLabel)).toEqual(['Poptávka · Dukla']);
-    expect((inquiriesByDay([o], 'o1').get('2026-11-03') ?? []).map(inquiryLabel)).toEqual(['Klub žádá · Spiroergometrie']);
+    expect((inquiriesByDay([o], 'o1').get('2026-11-03') ?? []).map(inquiryLabel)).toEqual(['Přání klubu · Spiroergometrie']);
   });
 });
 

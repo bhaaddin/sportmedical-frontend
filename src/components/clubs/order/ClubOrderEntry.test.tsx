@@ -49,26 +49,26 @@ describe.each(['phone', 'tablet', 'desktop'] as ViewportName[])('two-way chooser
     const entry = await screen.findByTestId('club-order-entry');
     const buttons = within(entry).getAllByRole('button');
     expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toHaveTextContent('Vyplním sám (telefonická objednávka)');
-    expect(buttons[1]).toHaveTextContent('Poslat odkaz klubu');
+    expect(buttons[0]).toHaveTextContent('Klub zavolal nebo napsal');
+    expect(buttons[1]).toHaveTextContent('Poslat objednávku klubu');
     if (name === 'phone') expect(document.querySelector('[data-layout="bottom-sheet"]')).not.toBeNull();
     else expect(document.querySelector('[data-layout="bottom-sheet"]')).toBeNull();
   });
 
-  it('"Vyplním sám" closes the chooser and starts the fast picking mode', async () => {
+  it('"Klub zavolal nebo napsal" closes the chooser and starts the fast picking mode', async () => {
     const { onPhone, onClose } = renderEntry(vi.fn(), vi.fn(), 'club-1');
     await userEvent.click(await screen.findByTestId('entry-phone'));
     expect(onClose).toHaveBeenCalled();
     expect(onPhone).toHaveBeenCalledWith('club-1');
   });
 
-  it('"Poslat odkaz klubu" creates the Invited order and shows the short public link with a one-click copy', async () => {
+  it('"Poslat objednávku klubu" creates the Invited order and shows the short public link with a one-click copy', async () => {
     invite.mockResolvedValue(toOrder({ id: 'o-1', clubId: 'club-1', clubName: 'FK Slaný', status: 'Invited', formToken: 'ft', formUrl: '/klub-objednavka/ft' }));
     const user = userEvent.setup();
     const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     const { onPhone } = renderEntry();
     await user.click(await screen.findByTestId('entry-link'));
-    const dialog = await screen.findByRole('dialog', { name: 'Poslat odkaz klubu' });
+    const dialog = await screen.findByRole('dialog', { name: 'Poslat objednávku klubu' });
     await user.click(within(dialog).getByLabelText('Klub'));
     await user.click(await screen.findByRole('option', { name: 'FK Slaný' }));
     await user.click(within(dialog).getByRole('button', { name: 'Vytvořit odkaz' }));

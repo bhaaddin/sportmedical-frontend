@@ -38,7 +38,10 @@ export function coverageActivity(
   };
 }
 
-/** The calendar in pick mode, prefilled with every current window of the order. `activities` default to the order's own. */
+/**
+ * The calendar in pick mode, prefilled with every current window of the order. `activities` default to the order's own.
+ * An order nobody has planned yet has no window: saving its plan must confirm it, not only store it (`process`).
+ */
 export function editSessionFor(
   order: ClubOrderView,
   catalogue: readonly BlockableActivity[],
@@ -48,6 +51,8 @@ export function editSessionFor(
   const blocks = editBlockRefs(order);
   const saved = order.activitySeats.map((s) => coverageActivity(s, catalogue));
   const changed = activities !== undefined && JSON.stringify(activities.map((a) => [a.activityId, a.seats])) !== JSON.stringify(saved.map((a) => [a.activityId, a.seats]));
+  const unplanned = order.status === 'Requested';
+  const wished = order.requestedRanges.map((r) => r.fromDate).filter((d) => d !== '').sort();
   return {
     clubId: order.clubId,
     clubName: order.clubName,
@@ -57,18 +62,15 @@ export function editSessionFor(
     paymentMethod: order.paymentMethod ?? 'ClubInvoice',
     note: order.note,
     editOrder: {
-      mode: 'edit', orderId: order.id, dirty: false, requested: [], blocks, firstDate: firstWindowDate(blocks, today),
+      mode: unplanned ? 'process' : 'edit',
+      orderId: order.id,
+      /* New counts are a change of their own: without a single term moved the plan still has to be saved. */
+      dirty: changed,
+      requested: unplanned ? order.requestedRanges.map(rangeLine) : [],
+      blocks: unplanned ? [] : blocks,
+      firstDate: unplanned ? (wished.find((d) => d >= today) ?? null) : firstWindowDate(blocks, today),
       ...(changed ? { baseline: saved } : {}),
     },
-  };
-}
-
-/** A club's request in the calendar: nothing is picked yet, its days are the hint. */
-export function requestSessionFor(order: ClubOrderView, catalogue: readonly BlockableActivity[], today: string): PickSession {
-  const days = order.requestedRanges.map((r) => r.fromDate).filter((d) => d !== '').sort();
-  return {
-    ...editSessionFor(order, catalogue, today),
-    editOrder: { mode: 'process', orderId: order.id, dirty: false, requested: order.requestedRanges.map(rangeLine), blocks: [], firstDate: days.find((d) => d >= today) ?? null },
   };
 }
 

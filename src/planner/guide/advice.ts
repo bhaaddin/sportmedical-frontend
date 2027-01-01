@@ -2,7 +2,7 @@
  * The pure parts of the club planning guide that the planner itself needs (so they are NOT in the lazy hint chunk):
  *
  *   refusalAdvice / withAdvice   a refusal ends with what to do instead
- *   completionAdvice             what the "Požadavek naplněn" card offers next (the next činnost, or the form)
+ *   completionAdvice             what the "Požadavek naplněn" card offers next (the next činnost, or saving the order)
  *   publishSteps                 the three numbered steps of the publish dialog and why a step is not ready
  *
  * No React, no DOM, no clock: everything is a function of the planner state it is given.
@@ -44,7 +44,7 @@ export interface CompletionAdviceInput {
   categoryId: string;
 }
 export interface CompletionAdvice {
-  kind: 'next' | 'prepare';
+  kind: 'next' | 'save';
   /** For `next`: the činnost to offer (the first unfulfilled one AFTER this one, then from the start). */
   next: { categoryId: string; name: string } | null;
   /** One sentence: what happens when the highlighted button is pressed. */
@@ -56,7 +56,7 @@ export function completionAdvice(input: CompletionAdviceInput): CompletionAdvice
   const at = input.list.findIndex((x) => x.categoryId === input.categoryId);
   const ordered = at < 0 ? [...input.list] : [...input.list.slice(at + 1), ...input.list.slice(0, at)];
   const next = ordered.find((x) => !x.done && x.categoryId !== input.categoryId) ?? null;
-  if (!next) return { kind: 'prepare', next: null, sentence: T.prepareSentence };
+  if (!next) return { kind: 'save', next: null, sentence: T.saveSentence };
   return { kind: 'next', next: { categoryId: next.categoryId, name: next.name }, sentence: T.nextSentence(next.name) };
 }
 
