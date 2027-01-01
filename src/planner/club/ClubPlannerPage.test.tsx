@@ -62,6 +62,10 @@ vi.mock('../../components/clubs/orders/ChangePlayersDialog', () => ({
 vi.mock('../../components/clubs/orders/CancelOrderDialog', () => ({
   CancelOrderDialog: (p: { order: { id: string } }) => <div role="dialog" aria-label="Zrušit" data-testid="cancel-stub" data-order={p.order.id} />,
 }));
+vi.mock('../../components/clubs/order/ClubOrderDialog', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ClubOrderDialog: (p: { processOrder?: { id: string } }) => (p.processOrder ? <div role="dialog" aria-label="Zpracovat" data-testid="process-stub" data-order={p.processOrder.id} /> : null),
+}));
 vi.mock('../../components/clubs/orders/ClubOrderDetailPanel', () => ({
   ClubOrderDetailPanel: (p: { orderId: string }) => <div role="dialog" aria-label="Objednávka" data-testid="panel-stub" data-order={p.orderId} />,
 }));
@@ -236,47 +240,40 @@ describe('/clubs/:clubId/kalendar - the planner in club mode', () => {
     expect(lastOptions().session).toBeNull();
     expect(lastOptions().clubContext).toMatchObject({ clubId: 'club-1' });
     const deck = await screen.findByTestId('club-overview-deck');
-    expect(within(deck).getByTestId('club-overview-name')).toHaveTextContent('FK Slaný');
-    expect(within(deck).getByTestId('club-overview-order')).toHaveTextContent('KO-0000AA01');
-    expect(within(deck).getByTestId('club-overview-status')).toHaveTextContent('Potvrzeno');
-    expect(within(deck).getByTestId('club-overview-windows')).toHaveTextContent('2 termíny');
-    for (const id of ['ov-new-order', 'ov-plan-terms', 'ov-add-players', 'ov-open-order', 'ov-overview']) expect(within(deck).getByTestId(id)).toBeInTheDocument();
+    expect(deck).toHaveAttribute('data-order', 'KO-0000AA01');
+    expect(deck).toHaveAttribute('data-status', 'Confirmed');
+    expect(within(deck).getByText('Hráči se přihlašují')).toBeInTheDocument();
+    /* the players could not be read here: the order's own numbers stand in, over the whole group */
+    expect(within(deck).getByTestId('ov-activity')).toHaveTextContent('Přihlášeno 0 z 20');
+    expect(await within(deck).findByText(/Připravenost hráčů se nepodařilo načíst/)).toBeInTheDocument();
+    for (const id of ['ov-remind-club', 'ov-open-order']) expect(within(deck).getByTestId(id)).toBeInTheDocument();
     /* none of the planning chrome: no činnost cards, no "Celková objednávka", no progress / hint strip */
     expect(screen.queryByTestId('summary-card')).toBeNull();
     expect(screen.getByTestId('active-plan-hint')).not.toBeVisible();
     expect(screen.getByTestId('order-command')).not.toBeVisible();
   });
 
-  it("\"Plánovat termíny\" is what starts planning: the root's edit session, nothing else", async () => {
-    mount();
-    const deck = await screen.findByTestId('club-overview-deck');
-    fireEvent.click(within(deck).getByTestId('ov-plan-terms'));
-    await waitFor(() => expect(where().dataset.search).toBe(`?order=${A}&plan=1`));
-    await waitFor(() => expect(lastOptions().session?.editOrder).toMatchObject({ mode: 'edit', orderId: A }));
+  it('the address `?order=…&plan=1` (a link that means "plan now") starts planning at once', async () => {
+    mount({ search: `?order=${A}&plan=1` });
+    await screen.findByTestId('planner-page');
     const session = lastOptions().session;
+    expect(session?.editOrder).toMatchObject({ mode: 'edit', orderId: A });
     expect(session?.editOrder?.blocks.map((b) => b.id)).toEqual(['wa']);
     expect(session?.activities).toEqual([expect.objectContaining({ activityId: 'a1', seats: 10, minutesPerSeat: 30 })]);
     expect(screen.queryByTestId('club-overview-deck')).toBeNull();
     expect(await screen.findByTestId('planning-carousel')).toBeInTheDocument();
   });
 
-  it('the address `?order=…&plan=1` (a link that means "plan now") starts planning at once', async () => {
-    mount({ search: `?order=${A}&plan=1` });
-    await screen.findByTestId('planner-page');
-    expect(lastOptions().session?.editOrder).toMatchObject({ mode: 'edit', orderId: A });
-    expect(screen.queryByTestId('club-overview-deck')).toBeNull();
-  });
-
   it('`?order=` names another group for the overview - by its root or by an addendum of it - and plans it with plan=1', async () => {
     mount({ search: `?order=${B}` });
     await screen.findByTestId('planner-page');
     expect(lastOptions().session).toBeNull();
-    expect(within(await screen.findByTestId('club-overview-deck')).getByTestId('club-overview-order')).toHaveTextContent('KO-0000BB01');
+    expect(await screen.findByTestId('club-overview-deck')).toHaveAttribute('data-order', 'KO-0000BB01');
     cleanup();
     apiSource.calls = [];
     mount({ search: `?order=${A2}` });
     await screen.findByTestId('planner-page');
-    expect(within(await screen.findByTestId('club-overview-deck')).getByTestId('club-overview-order')).toHaveTextContent('KO-0000AA01');
+    expect(await screen.findByTestId('club-overview-deck')).toHaveAttribute('data-order', 'KO-0000AA01');
     cleanup();
     apiSource.calls = [];
     mount({ search: `?order=${B}&plan=1` });
@@ -293,7 +290,7 @@ describe('/clubs/:clubId/kalendar - the planner in club mode', () => {
     mount({ state: { clubBlockId: 'wb' } });
     await screen.findByTestId('planner-page');
     expect(lastOptions().session).toBeNull();
-    expect(within(await screen.findByTestId('club-overview-deck')).getByTestId('club-overview-order')).toHaveTextContent('KO-0000BB01');
+    expect(await screen.findByTestId('club-overview-deck')).toHaveAttribute('data-order', 'KO-0000BB01');
   });
 
   it('a session handed over by the router state still plans at once (the order panel\'s "Upravit termíny", "Zpracovat")', async () => {
@@ -352,7 +349,7 @@ describe('the order switcher', () => {
     fireEvent.click(within(menu).getAllByTestId('club-order-option')[1]);
     await waitFor(() => expect(where().dataset.search).toBe(`?order=${B}`));
     expect(await screen.findByTestId('club-order-switch-button')).toHaveTextContent('KO-0000BB01');
-    expect(within(screen.getByTestId('club-overview-deck')).getByTestId('club-overview-order')).toHaveTextContent('KO-0000BB01');
+    expect(screen.getByTestId('club-overview-deck')).toHaveAttribute('data-order', 'KO-0000BB01');
     expect(lastOptions().session).toBeNull();
   });
 
@@ -418,39 +415,43 @@ describe('a club with nothing to plan - the same layout, an empty deck', () => {
     expect(await screen.findByTestId('club-header')).toHaveAttribute('data-mode', 'club');
     const deck = await screen.findByTestId('club-overview-deck');
     expect(deck).toHaveAttribute('data-status', 'none');
-    expect(within(deck).getByTestId('club-overview-reason')).toHaveTextContent('Klub zatím nemá žádnou objednávku.');
+    expect(within(deck).getByTestId('club-overview-say')).toHaveTextContent('Klub zatím nemá žádnou objednávku.');
     expect(within(deck).queryByTestId('ov-open-order')).toBeNull();
-    expect(within(deck).queryByTestId('ov-plan-terms')).toBeNull();
     expect(screen.getByTestId('club-order-switch-button')).toHaveTextContent('Žádná objednávka');
     expect(lastOptions().session).toBeNull();
     fireEvent.click(within(deck).getByTestId('ov-new-order'));
     expect(await screen.findByTestId('entry-stub')).toHaveAttribute('data-club', 'club-1');
   });
 
-  it('a group that is not Confirmed: the reason, no "Plánovat termíny", and the order own panel behind "Otevřít objednávku"', async () => {
+  it('a club that has not filled in the order: the panel says so and offers the link once more, the order is behind "Otevřít objednávku"', async () => {
     mount({ search: `?order=${I}` });
     const deck = await screen.findByTestId('club-overview-deck');
     expect(deck).toHaveAttribute('data-status', 'Invited');
-    expect(within(deck).getByTestId('club-overview-reason')).toHaveTextContent('nevyplnil klub');
-    expect(within(deck).queryByTestId('ov-plan-terms')).toBeNull();
-    expect(within(deck).queryByTestId('ov-add-players')).toBeNull();
+    expect(within(deck).getByTestId('club-overview-say')).toHaveTextContent('Klub zatím nevyplnil objednávku');
     fireEvent.click(within(deck).getByTestId('ov-open-order'));
     expect(await screen.findByTestId('panel-stub')).toHaveAttribute('data-order', I);
   });
 
-  it('"Přidat hráče" of the overview opens the existing dialog for the root of the order in view', async () => {
+  it('a request of a club: "Zkontrolovat a potvrdit" opens the existing dialog for that order', async () => {
+    seed([toOrder({ ...base, id: B, groupId: B, status: 'Requested', parentOrderId: null, addenda: [], createdAtUtc: '2026-09-03T10:00:00Z', activitySeats: seats, blocks: [], requestedRanges: [] })]);
     mount();
     const deck = await screen.findByTestId('club-overview-deck');
-    fireEvent.click(within(deck).getByTestId('ov-add-players'));
-    expect(await screen.findByTestId('players-stub')).toHaveAttribute('data-order', A);
-    expect(screen.getByTestId('players-stub')).toHaveAttribute('data-intent', 'add');
+    expect(deck).toHaveAttribute('data-status', 'Requested');
+    expect(within(deck).getByTestId('club-overview-say')).toHaveTextContent('Klub objednávku vyplnil');
+    expect(within(deck).queryByTestId('ov-add-day')).toBeNull();
+    fireEvent.click(within(deck).getByTestId('ov-process-request'));
+    expect(await screen.findByTestId('process-stub')).toHaveAttribute('data-order', B);
   });
 
-  it('"Přehled klubu" opens the order overview dialog', async () => {
+  it('"Připomenout klubu" opens the e-mail with the link, a circle opens the window with the players', async () => {
     mount();
     const deck = await screen.findByTestId('club-overview-deck');
-    fireEvent.click(within(deck).getByTestId('ov-overview'));
-    expect(await screen.findByTestId('club-overview')).toBeInTheDocument();
+    fireEvent.click(within(deck).getByTestId('ov-activity'));
+    expect(await screen.findByTestId('readiness-window')).toHaveTextContent('Základní');
+    fireEvent.click(screen.getByRole('button', { name: 'Zavřít' }));
+    await waitFor(() => expect(screen.queryByTestId('readiness-window')).toBeNull());
+    fireEvent.click(within(deck).getByTestId('ov-remind-club'));
+    expect(await screen.findByTestId('club-link-dialog')).toHaveTextContent('Připomenout klubu');
   });
 
   it('planning with a činnost-less draft (a new order being set up) still draws the empty planning deck, not the overview', async () => {
@@ -702,8 +703,7 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     setViewport(width);
     mount();
     const deck = await screen.findByTestId('club-overview-deck');
-    expect(within(deck).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual(['ov-new-order', 'ov-plan-terms', 'ov-add-players', 'ov-open-order', 'ov-overview']);
-    for (const button of within(deck).getAllByRole('button')) expect(button.className).toContain('club-ov-action');
+    expect(within(within(deck).getByTestId('club-overview-actions')).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual(['ov-remind-club', 'ov-open-order']);
     expect(lastOptions().session).toBeNull();
     const board = screen.getByTestId('live-ui');
     const before = deck.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING;

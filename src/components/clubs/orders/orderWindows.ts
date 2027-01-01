@@ -16,6 +16,10 @@ import { formatSeats } from '../panel/seats';
 const LONG_AGO = '0000-01-01';
 
 /** Requested or Confirmed: the orders that still hold (or ask for) calendar time. */
+/** Only an order the club still has something to do with has a link to send. */
+export const hasLinkToSend = (order: Pick<ClubOrderView, 'status' | 'linksStale'>): boolean =>
+  (order.status === 'Invited' || order.status === 'Confirmed') && order.linksStale !== true;
+
 export const isLiveOrder = (order: Pick<ClubOrderView, 'status'>): boolean => order.status === 'Requested' || order.status === 'Confirmed';
 
 /** The order's live windows, earliest first. */

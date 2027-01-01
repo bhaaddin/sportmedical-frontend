@@ -94,7 +94,8 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       if (kind === 'remind') return sec('term', `<div class="px" style="padding:28px ${pad} 0">${service()}${onlyWith('klub.nazev', `<div style="padding-top:16px">${club()}</div>`)}<div style="height:16px;font-size:0;line-height:0">&nbsp;</div>${person(true)}<div style="padding-top:26px">${rule('term')}</div></div>`);
       const cell = 'class="bc" style="padding:';
       const rows: string[] = [];
-      if (kind === 'created') {
+      const whole = kind === 'created' || kind === 'paperwork';
+      if (whole) {
         rows.push(`<tr><td class="bc" valign="middle" style="padding:2px 0 24px 30px">${label(D('termin.den'))}<div class="bs3" style="font:700 22px/1.35 ${B};letter-spacing:-.3px;margin-top:4px">${D('termin.datum_slovy')}</div></td>
           <td class="bc" valign="middle" align="right" style="padding:2px 30px 24px 0"><span class="tn bn" style="font:700 62px/1 ${H};letter-spacing:-3.5px;color:${accent};white-space:nowrap">${D('termin.zacatek')}</span></td></tr>`);
       }
@@ -123,7 +124,7 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       }
       rows.push(`<tr><td colspan="2" ${cell}0 30px">${kind === 'moved' ? '' : rule('term')}</td></tr><tr><td colspan="2" ${cell}22px 30px ${kind === 'cancelled' ? 28 : 20}px">${kind === 'moved' ? `${onlyWith('zmena.jen_termin', service())}${onlyWith('zmena.cinnost', changedService())}` : service()}</td></tr>`);
       rows.push(onlyWith('klub.nazev', `<tr><td colspan="2" ${cell}0 30px ${kind === 'cancelled' ? 28 : 20}px">${club()}</td></tr>`));
-      if (kind !== 'cancelled') rows.push(`<tr><td colspan="2" ${cell}0 30px">${rule('term', 'dashed')}</td></tr><tr><td colspan="2" ${cell}16px 30px 22px">${person(kind === 'created')}</td></tr>`);
+      if (kind !== 'cancelled') rows.push(`<tr><td colspan="2" ${cell}0 30px">${rule('term', 'dashed')}</td></tr><tr><td colspan="2" ${cell}16px 30px 22px">${person(whole)}</td></tr>`);
       return sec('term', `<div class="px" style="padding:0 ${pad} 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-term hl" bgcolor="${card('term')}" style="background-color:${s.card};border:1px solid ${line('term')};border-top:0;border-radius:0 0 ${R}px ${R}px;border-collapse:separate;box-shadow:0 16px 32px -14px ${hexA(state.colors.ink, 0.22)}">${rows.join('')}</table></div>`);
     };
 
@@ -169,6 +170,13 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       if (['outline', 'soft'].includes(S('manage').b?.style ?? 'outline')) dark.push(`.bt-manage{color:${light}!important}.b-manage{border-color:${light}!important}`);
       return onlyWith('odkaz.sprava', sec('manage', `<div class="px" style="padding:36px ${pad} 0;text-align:center">${rule('manage')}<div style="height:28px;font-size:0;line-height:0">&nbsp;</div>${heading('manage', 20)}${para('manage', 'text', 'margin-top:8px')}<div style="padding-top:16px;text-align:${S('manage').b?.align ?? 'center'}">${html}</div></div>`));
     };
+    /* What is still missing; the server keeps only the lines that are true for this patient. */
+    const missing = (): string => {
+      const k = 'missing';
+      const item = (key: string, slot: string, n: number): string => onlyWith(key, `<tr>${S(k).icons[slot] ? `<td width="60" valign="top" class="hl" style="padding:18px 0;border-top:1px solid ${line(k)}">${kit.ico(k, slot, 44)}</td>` : ''}<td valign="middle" class="hl" style="padding:18px 0;border-top:1px solid ${line(k)}">${block(text(k, `t${n}`), `style="font:700 17px/1.4 ${B}`)}${block(text(k, `p${n}`), `${mu(k)};font:400 15px/1.55 ${B};margin-top:3px`)}</td></tr>`);
+      const rows = `${item('chybi.registrace', 'registration', 1)}${item('chybi.dotaznik', 'questionnaire', 2)}${item('chybi.vypis', 'report', 3)}${item('chybi.vypis_znovu', 'report', 4)}`;
+      return sec(k, `<div class="px" style="padding:30px ${pad} 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-${k}" bgcolor="${card(k)}" style="background-color:${S(k).card};border-radius:${R}px;border-collapse:separate"><tr><td class="bc" style="padding:26px 30px 10px">${heading(k, 23, 'margin-bottom:16px')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr></table></div>`);
+    };
     const again = (): string => sec('again', `<div class="px" style="padding:36px ${pad} 0">${heading('again', 26)}${para('again', 'text', 'margin-top:12px')}</div>`);
     const end = (): string => sec('end', `<div class="px" style="padding:32px ${pad} 0">${rule('end')}<div style="height:24px;font-size:0;line-height:0">&nbsp;</div>${block(text('end', 'text'), `style="font:400 16px/1.6 ${B}`)}${block(text('end', 'sign'), `style="font:700 16px/1.6 ${B}`)}</div>`);
     const gap = `<tr><td style="height:44px;font-size:0;line-height:0">&nbsp;</td></tr>`;
@@ -180,6 +188,7 @@ function bodyOf(kind: BookingKind): CustomEmail['body'] {
       case 'created': return [opening(), appointment(), intro(), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), bring(), manage(), gap];
       case 'moved': return [opening(), appointment(), intro(), cardPart('note'), mainButton('odkaz.kalendar', 'calendar-dots'), finish(), same(), manage(), gap];
       case 'remind': return [opening(), arrive(), appointment(), intro(), bring(), plan(), manage(), gap];
+      case 'paperwork': return [opening(), appointment(), intro(), missing(), mainButton('odkaz.podklady', ''), cardPart('note'), gap];
       default: return [opening(), appointment(), intro(), onlyWith('duvod', cardPart('reason')), onlyWith('odkaz.objednat', again()), mainButton('odkaz.objednat', ''), end(), gap];
     }
   };

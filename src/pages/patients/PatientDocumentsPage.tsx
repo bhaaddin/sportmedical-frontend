@@ -116,7 +116,7 @@ export default function PatientDocumentsPage() {
         trailing={(
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ...ROW_TARGETS }}>
             <StatusChip tone={status.tone}>{status.text}</StatusChip>
-            <DocumentReview document={doc} onChanged={reloadDocuments} />
+            <DocumentReview document={doc} needsIssueDate={template?.type === 'Vypis' && doc.reportDate == null} onChanged={reloadDocuments} />
             <DocumentActions
               document={doc}
               patientDocuments={documents}

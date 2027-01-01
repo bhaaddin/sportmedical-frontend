@@ -29,13 +29,15 @@ const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text
 const hhmm = (time: string): string => time.slice(0, 5);
 
 export function Booked({
-  booked, title, next, bringTitle, addLabel, onAdd, calendarLine, emailLine = '', calendar, priceLabel = 'Cena',
+  booked, title, next, bringTitle, addLabel, onAdd, calendarLine, emailLine = '', emailNextLine = '', calendar, priceLabel = 'Cena',
   registerLine = '', registerLabel = '', manageLabel = '',
 }: {
   booked: BookedInfo; title: string; next: string; bringTitle: string; addLabel: string; onAdd: (() => void) | null;
   calendarLine: string;
   /** "Potvrzení posíláme na {email}."; an editable slot. */
   emailLine?: string;
+  /** What the e-mail is for, when the link goes only there; an editable slot. */
+  emailNextLine?: string;
   /** The "add to calendar" buttons (components/calendar/AddToCalendar). */
   calendar: ReactNode;
   /** The sentence and the buttons that lead on through the athlete's own link; editable slots. */
@@ -70,6 +72,9 @@ export function Booked({
       )}
       {booked.email != null && emailLine !== '' && (
         <Typography data-testid="booked-email" sx={{ fontSize: 16, overflowWrap: 'anywhere' }}>{emailLine.replace('{email}', booked.email)}</Typography>
+      )}
+      {booked.email != null && booked.manageToken == null && emailNextLine !== '' && (
+        <Typography data-testid="booked-email-next" sx={{ fontSize: 16, maxWidth: 520 }}>{emailNextLine}</Typography>
       )}
       {booked.manageToken != null && registerLabel !== '' && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, alignItems: 'center', maxWidth: 520 }}>

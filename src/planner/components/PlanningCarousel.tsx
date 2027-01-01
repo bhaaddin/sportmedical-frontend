@@ -21,7 +21,7 @@
  * omezené / vypnuto - and a card never clicked says "NOVÁ". The scroll position is the truth: a swipe, a trackpad or a
  * drag that comes to rest tells the store its page.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import crystalArrowUrl from '../assets/crystal-arrow.png';
 import {
   cardVisibility, carouselModel, clampCarouselIndex, deckIndicators, escalatorIndex, planCardModel, revealIndex, snapCarouselIndex, timeLeft,
@@ -40,10 +40,12 @@ import { usePlanActions } from './plan/usePlanActions';
 import { usePlanFigures } from './plan/usePlanFigures';
 import { deckColumns, useDeckVisible } from './PlannerMetrics';
 import { ClubDeckEmpty } from '../club/ClubDeckEmpty';
-import { ClubOverviewDeck } from '../club/ClubOverviewDeck';
 import { useClubPlanner } from '../club/ClubPlannerContext';
 import './plan/plan.css';
 import { accentCss } from '../../accent';
+
+/* The panel of a club's overview: a chunk of its own, the calendar does not wait for it. */
+const ClubOverviewDeck = lazy(() => import('../club/ClubOverviewDeck'));
 
 /** The arrow bitmap that the prototype inlined as a 80 kB base64 string. */
 export const CRYSTAL_ARROW_URL: string = crystalArrowUrl;
@@ -222,7 +224,7 @@ function PlanCard({ figure: f, live, added, active, fresh, chart, restoring, onS
  */
 export function PlanningCarousel() {
   const club = useClubPlanner();
-  return club !== null && !club.planning ? <ClubOverviewDeck /> : <PlanningDeck />;
+  return club !== null && !club.planning ? <Suspense fallback={null}><ClubOverviewDeck /></Suspense> : <PlanningDeck />;
 }
 
 function PlanningDeck() {

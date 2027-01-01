@@ -121,7 +121,7 @@ describe('/rezervace/:token', () => {
     expect(await screen.findByTestId('club-line')).toHaveTextContent('Klub: FC Příklad');
     expect(screen.queryByTestId('price-line')).not.toBeInTheDocument();
     expect(bookableOffer).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Dokončit registraci' })).toHaveAttribute('href', '/rezervace/tok/registrace');
+    expect(screen.getByRole('link', { name: 'Zobrazit, co chybí' })).toHaveAttribute('href', '/rezervace/tok/podklady');
 
     fireEvent.click(screen.getByRole('button', { name: 'Přesunout na jiný čas' }));
     const dialog = await screen.findByRole('dialog');
@@ -130,7 +130,7 @@ describe('/rezervace/:token', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'po 2. 11.' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '10:00' }));
     await waitFor(() => expect(rescheduleBooking).toHaveBeenCalledWith('tok', '2026-11-02T09:00:00Z', 'act-1'));
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Dokončit registraci' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Zobrazit, co chybí' })).not.toBeInTheDocument());
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Zrušit termín' }));

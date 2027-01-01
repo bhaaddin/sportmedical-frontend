@@ -27,6 +27,7 @@ const MAIN_BUTTON: Record<BookingKind, { panel: string; title: string } | null> 
   moved: { panel: 'intro', title: 'Tlačítko do kalendáře' },
   remind: null,
   cancelled: { panel: 'again', title: 'Tlačítko pro nový termín' },
+  paperwork: { panel: 'intro', title: 'Tlačítko pro doplnění podkladů' },
   clubInvite: { panel: 'intro', title: 'Tlačítko na objednávku' },
   clubBooked: null,
   clubMoved: null,

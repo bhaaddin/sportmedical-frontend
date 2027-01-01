@@ -51,6 +51,7 @@ import {
   rescheduleBooking,
 } from '../../api/publicManage';
 import type { ManagedBooking, ManagedPlace } from '../../api/publicManage';
+import { isOwed, readVisitPaperwork } from '../../api/visitPaperwork';
 import { bookableOffer, freeDays, freeSlots } from '../../api/publicBooking';
 import type { BookableSlot } from '../../api/publicBooking';
 import { shownPrice } from '../../components/booking/grid/appointmentPrice';
@@ -176,6 +177,18 @@ export default function ManageBooking() {
 
     return () => { abandoned = true; };
   }, [token]);
+
+  /* A club's athlete the clinic knows registers no more, yet a questionnaire or a výpis may be missing. */
+  const [owesPapers, setOwesPapers] = useState(false);
+  const ofClub = booking !== null && (booking.clubName ?? '') !== '' && !booking.isCancelled;
+  useEffect(() => {
+    if (!ofClub) return undefined;
+    let abandoned = false;
+    readVisitPaperwork(token)
+      .then((papers) => { if (!abandoned) setOwesPapers([papers.registration, papers.questionnaire, papers.report].some(isOwed)); })
+      .catch(() => { /* the booking itself is what the page is for */ });
+    return () => { abandoned = true; };
+  }, [ofClub, token]);
 
   /* The manage route carries no price of its own yet; the public offer names
      the činnost's price, so it is asked once the booking says which činnost. */
@@ -372,20 +385,20 @@ export default function ManageBooking() {
                 </Alert>
               )}
 
-              {booking.needsRegistration === true && (
+              {(booking.needsRegistration === true || owesPapers) && (
                 <Box sx={{ mb: 2.5, p: 2.25, borderRadius: 3, bgcolor: BRAND.accentWash, border: `1px solid ${BRAND.accentEdge}` }}>
-                  <Typography sx={{ fontWeight: 800, fontSize: 17, mb: 0.5 }}>Dokončete registraci</Typography>
+                  <Typography sx={{ fontWeight: 800, fontSize: 17, mb: 0.5 }}>Doplňte podklady k prohlídce</Typography>
                   <Typography variant="body2" sx={{ color: BRAND.muted, mb: 1.5 }}>
-                    Vyplňte údaje a dotazník před návštěvou. Na místě už nic nevypisujete a získáte přístup do svého portálu.
+                    Před návštěvou prosím vyplňte údaje a pošlete podklady, které k prohlídce potřebujeme.
                   </Typography>
                   <Button
                     fullWidth
                     variant="contained"
                     disableElevation
-                    href={`/rezervace/${encodeURIComponent(token)}/registrace`}
+                    href={`/rezervace/${encodeURIComponent(token)}/podklady`}
                     sx={{ borderRadius: 999, py: 1.25, minHeight: 48, color: BRAND.ink }}
                   >
-                    Dokončit registraci
+                    Zobrazit, co chybí
                   </Button>
                 </Box>
               )}

@@ -1,8 +1,8 @@
 /*
- * The designed e-mails: four to a patient about an appointment, four to a club about its order, three about the portal. Their names and
+ * The designed e-mails: five to a patient about an appointment, four to a club about its order, three about the portal. Their names and
  * codes only, kept apart from the designs so a list can name them without loading the designer.
  */
-type PatientKind = 'created' | 'moved' | 'remind' | 'cancelled';
+type PatientKind = 'created' | 'moved' | 'remind' | 'cancelled' | 'paperwork';
 export type ClubKind = 'clubInvite' | 'clubBooked' | 'clubMoved' | 'clubCancelled';
 export type PortalKind = 'portalAccess' | 'portalPassword' | 'portalEmail';
 export type BookingKind = PatientKind | ClubKind | PortalKind;
@@ -12,6 +12,7 @@ const ABOUT: Record<BookingKind, readonly [code: string, title: string, tab: str
   moved: ['booking-rescheduled', 'Změna rezervace', 'Změna rezervace', 'Změna termínu nebo činnosti', 'Odejde, když recepce změní termín nebo činnost'],
   remind: ['booking-reminder', 'Připomínka termínu', 'Připomínka', 'Připomínka před termínem', 'Odejde před termínem podle nastavení v části Kalendář a připomínky'],
   cancelled: ['booking-cancelled', 'Zrušení termínu', 'Zrušení', 'Zrušení rezervace', 'Odejde, když termín zruší recepce'],
+  paperwork: ['booking-paperwork', 'Co ještě chybí k prohlídce', 'Chybějící podklady', 'Registrace, dotazník nebo výpis, které ještě nemáme', 'Odejde sám hráči, který se přihlásí přes klubový odkaz a už ho máte v kartotéce. Jinak ho posíláte tlačítkem „Poslat, co chybí“'],
   clubInvite: ['club-order-invitation', 'Odkaz na objednávku', 'Odkaz na objednávku', 'Klub dostane odkaz na objednávkový formulář', 'Posíláte ho sami tlačítkem „Odeslat klubu e-mailem“'],
   clubBooked: ['club-block-booked', 'Potvrzení s odkazem pro hráče', 'Potvrzení', 'Potvrzená objednávka a odkaz pro hráče', 'Odejde, když objednávku klubu potvrdíte'],
   clubMoved: ['club-block-moved', 'Změna termínů', 'Změna termínů', 'Změna dnů nebo hodin klubu', 'Odejde, když klubu změníte dny nebo hodiny'],
@@ -20,7 +21,7 @@ const ABOUT: Record<BookingKind, readonly [code: string, title: string, tab: str
   portalPassword: ['portal-password', 'Zapomenuté heslo', 'Zapomenuté heslo', 'Odkaz pro nové heslo', 'Odejde hned, když si ho pacient vyžádá na přihlašovací stránce'],
   portalEmail: ['portal-email-changed', 'Změna přihlašovacího e-mailu', 'Změna e-mailu', 'Upozornění na původní adresu', 'Odejde na původní adresu, když si pacient v portálu změní e-mail'],
 };
-export const BOOKING_KINDS: readonly BookingKind[] = ['created', 'moved', 'remind', 'cancelled'];
+export const BOOKING_KINDS: readonly BookingKind[] = ['created', 'moved', 'remind', 'cancelled', 'paperwork'];
 export const CLUB_KINDS: readonly BookingKind[] = ['clubInvite', 'clubBooked', 'clubMoved', 'clubCancelled'];
 export const PORTAL_KINDS: readonly BookingKind[] = ['portalAccess', 'portalPassword', 'portalEmail'];
 export const ALL_KINDS: readonly BookingKind[] = [...BOOKING_KINDS, ...CLUB_KINDS, ...PORTAL_KINDS];

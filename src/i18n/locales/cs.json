@@ -291,6 +291,7 @@
       "patientAttached": "Přiřazen pacient",
       "priceChanged": "Změněna cena",
       "confirmationSent": "Potvrzení odesláno znovu",
+      "paperworkRequested": "Odesláno, co ještě chybí k prohlídce",
       "unknown": "Neznámá akce ({{code}})"
     },
     "day": {

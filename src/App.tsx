@@ -22,6 +22,7 @@ const Login = lazy(() => import('./pages/Login'));
 const IntakeQuestionnaire = lazy(() => import('./pages/public/IntakeQuestionnaire'));
 const PublicBooking = lazy(() => import('./pages/public/PublicBooking'));
 const ManageBooking = lazy(() => import('./pages/public/ManageBooking'));
+const VisitPapers = lazy(() => import('./pages/public/VisitPapers'));
 const PatientPortal = lazy(() => import('./pages/public/PatientPortal'));
 const PortalNewPassword = lazy(() => import('./pages/public/PortalNewPassword'));
 const PatientSignIn = lazy(() => import('./pages/public/PatientSignIn'));
@@ -83,6 +84,8 @@ export default function App() {
             <Route path="/rezervace/:token" element={<Suspense fallback={<PageLoader />}><ManageBooking /></Suspense>} />
             {/* Registrace hráče z klubového odkazu: totožnost je odkaz na jeho vlastní termín. */}
             <Route path="/rezervace/:token/registrace" element={<Suspense fallback={<PageLoader />}><IntakeQuestionnaire forBooking /></Suspense>} />
+            {/* Co hráči nebo pacientovi ještě chybí k prohlídce; odkaz chodí e-mailem. */}
+            <Route path="/rezervace/:token/podklady" element={<Suspense fallback={<PageLoader />}><VisitPapers /></Suspense>} />
             <Route path="/klub/:token" element={<Suspense fallback={<PageLoader />}><ClubRegistration /></Suspense>} />
             <Route path="/klub-objednavka/:token" element={<Suspense fallback={<PageLoader />}><ClubOrderForm /></Suspense>} />
             <Route path="/hodnoceni/:token" element={<Suspense fallback={<PageLoader />}><FeedbackPage /></Suspense>} />

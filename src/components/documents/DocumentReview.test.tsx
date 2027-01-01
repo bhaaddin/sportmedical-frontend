@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderScreen } from '../../test/auditHarness';
 import type { PatientDocument } from '../../api/documents';
@@ -30,6 +30,17 @@ describe('DocumentReview', () => {
     await user.click(screen.getByRole('button', { name: 'Odmítnout' }));
     await waitFor(() => expect(review).toHaveBeenCalledWith('d1', false));
     expect(onChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts a výpis only with the day it was issued', async () => {
+    const user = userEvent.setup();
+    renderScreen(<DocumentReview document={doc()} needsIssueDate onChanged={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Přijmout' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Vystaveno dne'), { target: { value: '2099-01-01' } });
+    expect(screen.getByRole('button', { name: 'Přijmout' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Vystaveno dne'), { target: { value: '2026-11-20' } });
+    await user.click(screen.getByRole('button', { name: 'Přijmout' }));
+    await waitFor(() => expect(review).toHaveBeenCalledWith('d1', true, '2026-11-20'));
   });
 
   it('shows nothing without documents.manage or when nothing waits', () => {

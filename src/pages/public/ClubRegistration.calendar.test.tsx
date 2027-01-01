@@ -74,7 +74,7 @@ const fillPlayer = async () => {
   await userEvent.type(await screen.findByRole('textbox', { name: /Jméno a příjmení sportovce/ }), 'Jan Novák');
   await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'rodic@email.cz');
 };
-const confirmBtn = () => screen.getByRole('button', { name: 'Potvrdit registraci' });
+const confirmBtn = () => screen.getByRole('button', { name: 'Potvrdit termín' });
 
 beforeEach(() => {
   setViewport(VIEWPORTS.desktop);

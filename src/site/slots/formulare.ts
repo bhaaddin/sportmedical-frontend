@@ -307,6 +307,8 @@ export const formulareSlots: SlotDef[] = [
     'Váš termín uvidí i ordinace v kalendáři.'),
   textSlot('formulare.club-reg.done.email', 'Klubová registrace — Hotovo — věta o potvrzení ({email} = adresa hráče)', CLUBREG,
     'Potvrzení posíláme na {email}.'),
+  textSlot('formulare.club-reg.done.email.next', 'Klubová registrace — Hotovo — co je v e-mailu (když odkaz chodí jen e-mailem)', CLUBREG,
+    'Najdete v něm odkaz, přes který před návštěvou doplníte podklady nebo změníte termín.'),
   textSlot('formulare.club-reg.done.ics', 'Klubová registrace — Hotovo — tlačítko do kalendáře', CLUBREG, 'Přidat do kalendáře'),
   textSlot('formulare.club-reg.done.register.line', 'Klubová registrace — Hotovo — věta k registraci', CLUBREG,
     'Vyplňte údaje a dotazník před návštěvou, na místě už nic nevypisujete.'),

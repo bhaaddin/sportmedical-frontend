@@ -14,7 +14,7 @@
 
    ── Three layouts ──
 
-   Phone: one column, one field per row, "Potvrdit registraci" pinned at the
+   Phone: one column, one field per row, "Potvrdit termín" pinned at the
    bottom. iPad and desktop: the same panels in the artboard's 880 px column.
    ══════════════════════════════════════════════════════════════ */
 
@@ -426,6 +426,7 @@ export default function ClubRegistration() {
         onAdd={infoMode ? addAnother : null}
         calendarLine={cal['formulare.club-reg.done.calendar']}
         emailLine={cal['formulare.club-reg.done.email']}
+        emailNextLine={cal['formulare.club-reg.done.email.next']}
         priceLabel={cal['formulare.club-reg.price.label']}
         registerLine={cal['formulare.club-reg.done.register.line']}
         registerLabel={cal['formulare.club-reg.done.register']}
@@ -630,7 +631,7 @@ export default function ClubRegistration() {
               </Alert>
             )}
 
-            <PinnedBar label="Potvrdit registraci" card>
+            <PinnedBar label="Potvrdit termín" card>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.375, minWidth: 0, mr: { sm: 'auto' }, textAlign: { xs: 'center', sm: 'left' } }}>
                 <Typography sx={{ fontSize: 14, color: LABEL_COLOR }}>Vybraný termín</Typography>
                 <Typography sx={{ fontFamily: ARCHIVO, fontWeight: 700, fontSize: 18, fontVariantNumeric: 'tabular-nums' }}>
@@ -652,7 +653,7 @@ export default function ClubRegistration() {
                 startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
                 sx={ctaSx(52)}
               >
-                {submitting ? 'Rezervuji…' : 'Potvrdit registraci'}
+                {submitting ? 'Rezervuji…' : 'Potvrdit termín'}
               </Button>
             </PinnedBar>
           </>

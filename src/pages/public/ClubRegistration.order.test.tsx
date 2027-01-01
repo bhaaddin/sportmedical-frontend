@@ -67,7 +67,7 @@ const fillPlayer = async (name = 'Jan Novák', email = 'rodic@email.cz') => {
   await userEvent.type(await screen.findByRole('textbox', { name: /Jméno a příjmení sportovce/ }), name);
   await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), email);
 };
-const confirmBtn = () => screen.getByRole('button', { name: 'Potvrdit registraci' });
+const confirmBtn = () => screen.getByRole('button', { name: 'Potvrdit termín' });
 
 beforeEach(() => {
   setViewport(VIEWPORTS.desktop);

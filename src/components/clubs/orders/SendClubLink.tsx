@@ -18,16 +18,13 @@ import { invalidateClubWorld } from '../clubWorld';
 import { ClubEmailFrame, ClubEmailMissing, useClubEmail } from './ClubEmailPreview';
 import type { ClubLinkOf } from './ClubEmailPreview';
 import { clubEmailsReady } from './clubEmailsReady';
+import { hasLinkToSend } from './orderWindows';
 import { ClubMessageField } from './ClubMessageField';
 
 export const SEND_CLUB_LINK = 'Odeslat klubu e-mailem';
 export const NO_CLUB_EMAIL = 'Klub nemá zadaný žádný e-mail. Doplňte ho prosím, jinak se nedozví o potvrzení, změně ani zrušení objednávky.';
 
 type Order = Pick<ClubOrderView, 'id' | 'status' | 'clubName' | 'clubEmails' | 'linksStale'>;
-
-/** Only an order the club still has something to do with has a link to send. */
-export const hasLinkToSend = (order: Pick<Order, 'status' | 'linksStale'>): boolean =>
-  (order.status === 'Invited' || order.status === 'Confirmed') && order.linksStale !== true;
 
 interface Shown { startOpen?: boolean; startPreview?: boolean }
 

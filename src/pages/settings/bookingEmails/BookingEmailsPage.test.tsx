@@ -71,7 +71,7 @@ describe('E-maily rezervace', () => {
     expect(put).toHaveBeenCalledTimes(1);
   });
 
-  it('says that the old text still goes out, and the first save stores all four designed e-mails', async () => {
+  it('says that the old text still goes out, and the first save stores all the designed e-mails', async () => {
     serve(false);
     show();
     await ready();

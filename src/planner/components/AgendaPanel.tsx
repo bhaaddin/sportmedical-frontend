@@ -71,6 +71,7 @@ export function AgendaPanel() {
   /* R3: the standard sidebar is the činnosti list alone */
   const tabs = !m.standard;
   const mode = tabs ? agenda.mode : 'activities';
+  const opensPlayers = overview && m.kpi !== null && m.categoryId !== null && club.groupWith(m.categoryId) !== undefined;
   const openTerm = (row: AgendaRowModel) => {
     act.focusDate(row.date, true);
     /* A činnost's several bookings of the day are one row: it opens the day (its people are in the day panel), not one of them. */
@@ -114,7 +115,9 @@ export function AgendaPanel() {
             </button>
           ))}
         </div>
-        <div id="agenda-activity-kpi" className="agenda-kpi" aria-live="polite" style={m.kpi ? tone(m.kpi.tone) : undefined}>
+        <div id="agenda-activity-kpi" className={`agenda-kpi${opensPlayers ? ' is-link' : ''}`} aria-live="polite" style={m.kpi ? tone(m.kpi.tone) : undefined}>
+          {/* A club's overview: the whole card opens the window with the players of the činnost. */}
+          {opensPlayers ? <button type="button" className="agenda-kpi-open" aria-label={`Hráči: ${m.kpi?.name ?? ''}`} data-testid="agenda-open-players" onClick={() => club.openActivity(m.categoryId ?? '')} /> : null}
           {m.kpi ? (
             <>
               <div className="agenda-kpi-top">

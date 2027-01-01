@@ -1,113 +1,191 @@
 /*
- * ClubOverviewDeck - what the deck under the board is while the club's screen is its OVERVIEW (reviewer 2.3): a club opened from
- * the list, a card or a link lands here, in the same planner layout and the club's own data, and nothing of its order is put on
- * the stage until the person chooses an action that plans ("Plánovat termíny"; an order's own "Upravit termíny"; a new order).
+ * ClubOverviewDeck - the panel under the calendar on a club's own screen while nothing is being planned. It answers two
+ * questions: where the club's order is (the five steps on top) and what there is to do now.
  *
- *   left   the club and the order in view: code, status, players, služba(s), how many windows, the reason when it cannot be planned
- *   right  the quick actions as icon buttons - Nová objednávka, Plánovat termíny, Přidat hráče, Otevřít objednávku, Přehled klubu
+ *   the club has not filled the order in    send the link again, or fill it in for the club
+ *   the club has answered                   how many places fit the days it chose; add a day, or check and confirm
+ *   players are signing up                  one circle per činnost: places taken, and under it how many players are ready.
+ *                                           A circle opens the window with the players (`ReadinessWindow`).
  *
- * It takes the deck's own box (`#planning-cards`, desktop stage and the compact strip alike) and its card language (`.plan-card`,
- * `.fx-surface`, the command panel's two buttons), so the planner looks the same whether it is planning or not. Every action is
- * one `ClubPlannerContext` already has - the dialogs and the navigation of the old club page; nothing here is new logic.
+ * Everything else of the order is one button away ("Otevřít objednávku"); a new order is started from the toolbar.
  */
-import { ORDER_STATUS_LABEL } from '../../api/clubOrders';
-import { windowDates } from '../../components/clubs/orders/orderWindows';
-import { Icon } from '../components/Icons';
-import { usePlannerActions } from '../state/PlannerStoreProvider';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { clubReadinessApi, readinessKey } from '../../api/clubReadiness';
+import { fetchBlockableActivities } from '../../api/clubBlocks';
+import { hasLinkToSend } from '../../components/clubs/orders/orderWindows';
+import type { ClubGroup } from './clubGroups';
 import { emptyDeckReason } from './ClubDeckEmpty';
-import { groupPlayers, groupServices } from './clubGroups';
-import { useClubPlanner } from './ClubPlannerContext';
-import './club.css';
+import { useClubPlanner, type ClubPlannerValue } from './ClubPlannerContext';
+import { dayOf, dayWords, figuresFrom, percentTaken, rangeWords, type ActivityFigures } from './readiness';
+import { ReadinessOrb, ReadyBar } from './ReadinessOrb';
+import { useRequestedFit } from './useRequestedFit';
+import './readiness.css';
 
-export const OVERVIEW_TEXT = {
-  kicker: 'PŘEHLED KLUBU',
-  noOrder: 'Klub zatím nemá žádnou objednávku.',
-  actions: 'Rychlé akce klubu',
-  newOrder: 'Nová objednávka',
-  planTerms: 'Plánovat termíny',
-  planTermsHint: 'Otevře plánovač s termíny objednávky',
-  planDisabled: (reason: string) => reason,
-  processRequest: 'Zpracovat poptávku',
-  addPlayers: 'Přidat hráče',
-  openOrder: 'Otevřít objednávku',
-  overview: 'Přehled klubu',
-  windows: (n: number) => `${n} ${n === 1 ? 'termín' : n >= 2 && n <= 4 ? 'termíny' : 'termínů'}`,
-  noWindows: 'zatím bez termínů',
-} as const;
+const STEPS = ['Odkaz odeslán', 'Klub vyplnil', 'Termíny potvrzeny', 'Hráči se přihlašují', 'Prohlídky'];
+/** Circles the panel has room for; with more, the last place says how many are left. */
+const ROOM = 6;
+
+function stepNow(group: ClubGroup, today: string): number {
+  switch (group.root.status) {
+    case 'Invited': return 1;
+    case 'Requested': return 2;
+    case 'Confirmed': return group.firstDate !== null && group.firstDate <= today ? 4 : 3;
+    default: return 4;
+  }
+}
+
+function Path({ now }: { now: number }) {
+  return (
+    <ol className="rd-path" aria-label="Kde objednávka je">
+      {STEPS.map((text, i) => (
+        <li key={text} className={i === now ? 'is-now' : i > now ? 'is-next' : undefined} aria-current={i === now ? 'step' : undefined}><i />{text}</li>
+      ))}
+    </ol>
+  );
+}
+
+export const useReadiness = (orderId: string, enabled = true) =>
+  useQuery({ queryKey: readinessKey(orderId), queryFn: () => clubReadinessApi.get(orderId), enabled, retry: false });
+
+/** The colour a činnost has in the calendar. */
+export function useActivityColor(): (activityId: string) => string {
+  const activities = useQuery({ queryKey: ['club-block-activities'], queryFn: fetchBlockableActivities, staleTime: 5 * 60 * 1000 });
+  return (id) => activities.data?.find((a) => a.id === id)?.colorHex ?? '#1b8aff';
+}
+
+function Circle({ figures: f, small, onOpen }: { figures: ActivityFigures; small: boolean; onOpen: () => void }) {
+  const colorOf = useActivityColor();
+  return (
+    <button type="button" className="rd-activity" data-testid="ov-activity" data-activity-id={f.activityId} onClick={onOpen}>
+      <ReadinessOrb percent={percentTaken(f)} color={colorOf(f.activityId)} size={small ? 46 : 86} />
+      <span>
+        <span className="rd-name" title={f.name}>{f.name}</span>
+        {small ? (
+          <span className="rd-line"><span><b>{f.taken}</b> z {f.seats}</span>{f.ready === null || f.taken === 0 ? null : <span>připraveno <b>{f.ready}</b> z {f.taken}</span>}</span>
+        ) : (
+          <>
+            <span className="rd-line">Přihlášeno <b>{f.taken} z {f.seats}</b></span>
+            {f.ready === null || f.taken === 0 ? null : <span className="rd-line"><span>Připraveno</span><b>{f.ready} z {f.taken}</b></span>}
+          </>
+        )}
+        {f.ready === null || f.taken === 0 ? null : <ReadyBar ready={f.ready} of={f.taken} />}
+      </span>
+    </button>
+  );
+}
+
+function Players({ group, club }: { group: ClubGroup; club: ClubPlannerValue }) {
+  const readiness = useReadiness(group.id);
+  const figures = figuresFrom(readiness.data, group.orders);
+  const shown = figures.length > ROOM ? figures.slice(0, ROOM - 1) : figures;
+  const rest = figures.length - shown.length;
+  const small = figures.length > 3;
+  return (
+    <>
+      <div className={`rd-activities${small ? ' is-small' : ''}`} data-count={figures.length}>
+        {shown.map((f) => <Circle key={f.activityId} figures={f} small={small} onOpen={() => club.openActivity(f.activityId)} />)}
+        {rest > 0 ? (
+          <button type="button" className="rd-activity rd-more" data-testid="ov-more-activities" onClick={() => club.openActivity(figures[shown.length]!.activityId)}>
+            <b>+{rest}</b><span>Další činnosti</span>
+          </button>
+        ) : null}
+      </div>
+      {readiness.isError ? (
+        <p className="rd-note" role="status">Připravenost hráčů se nepodařilo načíst. <button type="button" onClick={() => void readiness.refetch()}>Zkusit znovu</button></p>
+      ) : null}
+    </>
+  );
+}
+
+function Say({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="rd-say" data-testid="club-overview-say"><strong>{title}</strong>{children === undefined ? null : <span>{children}</span>}</div>;
+}
+
+interface Action { id: string; label: string; go?: boolean; run: () => void }
+
+function Actions({ of }: { of: (Action | null)[] }) {
+  return (
+    <div className="rd-actions" data-testid="club-overview-actions" role="group" aria-label="Co dál">
+      {of.map((a) => (a === null ? null : <button key={a.id} type="button" className={`rd-btn${a.go ? ' is-go' : ''}`} data-testid={a.id} onClick={a.run}>{a.label}</button>))}
+    </div>
+  );
+}
+
+function Requested({ group, club, open }: { group: ClubGroup; club: ClubPlannerValue; open: Action }) {
+  const order = group.root;
+  const fit = useRequestedFit(order);
+  const days = order.requestedDates ?? [];
+  const wants = `Klub chce ${order.totalSeats} ${order.totalSeats === 1 ? 'místo' : order.totalSeats < 5 ? 'místa' : 'míst'}`;
+  const short = fit !== null && fit < order.totalSeats;
+  return (
+    <div className="rd-row">
+      {short ? (
+        <Say title={`${wants}, vejde se ${fit}`}>{fit > 0 ? `Přidejte den, nebo potvrďte jen ${fit} míst.` : 'Přidejte den, nebo s klubem domluvte jiný termín.'}</Say>
+      ) : (
+        <Say title={fit === null ? 'Klub objednávku vyplnil' : `${wants}, vejdou se všichni`}>
+          {days.length > 0 ? `Klub si vybral ${days.length === 1 ? dayWords(days[0]!) : rangeWords(days[0]!, days[days.length - 1]!)}.` : 'Zkontrolujte ji a potvrďte termíny.'}
+        </Say>
+      )}
+      <Actions of={[
+        short ? { id: 'ov-add-day', label: 'Přidat den', run: () => club.planRequest(order) } : null,
+        { id: 'ov-process-request', label: 'Zkontrolovat a potvrdit', go: true, run: () => club.processOrder(order) },
+        open,
+      ]} />
+    </div>
+  );
+}
 
 export function ClubOverviewDeck() {
   const club = useClubPlanner();
-  const act = usePlannerActions();
   if (club === null) return null;
   const group = club.selected;
-  const root = group?.root ?? null;
-  const live = root !== null && (root.status === 'Requested' || root.status === 'Confirmed');
-  const windowCount = group?.blockIds.length ?? 0;
-
-  return (
-    <section
-      id="planning-cards"
-      className="planning-cards club-overview-deck"
-      data-testid="club-overview-deck"
-      data-status={root?.status ?? 'none'}
-      aria-label="Přehled klubu a rychlé akce"
-    >
-      <div className="plan-card club-overview-card" data-testid="club-overview-summary">
-        <span className="fx-surface">
-          <span className="fx-liquid" aria-hidden="true" />
-          <span className="card-content">
-            <span className="club-ov-kicker"><i className="s42-led" aria-hidden="true" />{OVERVIEW_TEXT.kicker}</span>
-            <span className="club-ov-name" data-testid="club-overview-name">{club.club.name}</span>
-            {group !== null && root !== null ? (
-              <>
-                <span className="club-ov-line" data-testid="club-overview-order">
-                  {`Objednávka ${group.code}`}
-                  <b className={`club-ov-status is-${root.status.toLowerCase()}`} data-testid="club-overview-status">{ORDER_STATUS_LABEL[root.status]}</b>
-                </span>
-                <span className="club-ov-meta">
-                  <span>{groupServices(group)}</span>
-                  <span>{groupPlayers(group)}</span>
-                  <span data-testid="club-overview-windows">
-                    {windowCount > 0 && group.firstDate !== null ? `${OVERVIEW_TEXT.windows(windowCount)} · ${windowDates(group.firstDate, group.lastDate ?? group.firstDate)}` : OVERVIEW_TEXT.noWindows}
-                  </span>
-                </span>
-                {!group.editable ? <span className="club-ov-reason" data-testid="club-overview-reason">{emptyDeckReason(root.status, null)}</span> : null}
-              </>
-            ) : (
-              <span className="club-ov-reason" data-testid="club-overview-reason">{OVERVIEW_TEXT.noOrder}</span>
-            )}
-          </span>
-        </span>
-      </div>
-
-      <div className="club-ov-actions" role="group" aria-label={OVERVIEW_TEXT.actions} data-testid="club-overview-actions">
-        <button type="button" className="club-ov-action is-primary" data-testid="ov-new-order" onClick={club.newOrder}>
-          <Icon name="plus" /><span>{OVERVIEW_TEXT.newOrder}</span>
-        </button>
-        {group !== null && root !== null && group.editable ? (
-          <button type="button" className="club-ov-action is-primary" data-testid="ov-plan-terms" title={OVERVIEW_TEXT.planTermsHint} onClick={() => club.planGroup(group.id)}>
-            <Icon name="calendar" /><span>{OVERVIEW_TEXT.planTerms}</span>
-          </button>
-        ) : null}
-        {group !== null && root !== null && root.status === 'Requested' ? (
-          <button type="button" className="club-ov-action is-primary" data-testid="ov-process-request" onClick={() => club.openOrder(root.id)}>
-            <Icon name="calendar" /><span>{OVERVIEW_TEXT.processRequest}</span>
-          </button>
-        ) : null}
-        {group !== null && root !== null && live ? (
-          <button type="button" className="club-ov-action" data-testid="ov-add-players" onClick={() => club.changePlayers(root, 'add')}>
-            <Icon name="users" /><span>{OVERVIEW_TEXT.addPlayers}</span>
-          </button>
-        ) : null}
-        {group !== null && root !== null ? (
-          <button type="button" className="club-ov-action" data-testid="ov-open-order" onClick={() => club.openOrder(root.id)}>
-            <Icon name="arrow-up-right" /><span>{OVERVIEW_TEXT.openOrder}</span>
-          </button>
-        ) : null}
-        <button type="button" className="club-ov-action" data-testid="ov-overview" onClick={() => act.openDialog({ kind: 'orderDetails' })}>
-          <Icon name="info" /><span>{OVERVIEW_TEXT.overview}</span>
-        </button>
-      </div>
+  const frame = (children: ReactNode) => (
+    <section className="planning-cards club-overview-deck" id="planning-cards" aria-label="Objednávka klubu" data-testid="club-overview-deck" data-status={group?.root.status ?? 'none'} data-order={group?.code ?? ''}>
+      <div className="rd rd-dock">{children}</div>
     </section>
   );
+  if (group === null) {
+    return frame(
+      <div className="rd-row">
+        <Say title={emptyDeckReason(null, null)}>Pošlete klubu odkaz na objednávku, nebo ji vyplňte sami.</Say>
+        <Actions of={[{ id: 'ov-new-order', label: 'Nová objednávka klubu', go: true, run: club.newOrder }]} />
+      </div>,
+    );
+  }
+
+  const order = group.root;
+  const open: Action = { id: 'ov-open-order', label: 'Otevřít objednávku', run: () => club.openOrder(order.id) };
+  const linkable = hasLinkToSend(order);
+
+  if (order.status === 'Invited') {
+    return frame(
+      <>
+        <Path now={1} />
+        <div className="rd-row">
+          <Say title="Klub zatím nevyplnil objednávku">{order.createdAtUtc !== '' ? `Objednávka na klub čeká od ${dayOf(order.createdAtUtc)}.` : 'Objednávka čeká na klub.'}</Say>
+          <Actions of={[
+            linkable && order.formUrl !== '' ? { id: 'ov-fill-in', label: 'Vyplnit za klub', run: () => { window.open(order.formUrl, '_blank', 'noopener'); } } : null,
+            linkable ? { id: 'ov-send-link', label: 'Poslat odkaz znovu', go: true, run: () => club.sendLink(order) } : null,
+            open,
+          ]} />
+        </div>
+      </>,
+    );
+  }
+  if (order.status === 'Requested') return frame(<><Path now={2} /><Requested group={group} club={club} open={open} /></>);
+  return frame(
+    <div className="rd-split">
+      <div>
+        <Path now={stepNow(group, club.data.today)} />
+        <Players group={group} club={club} />
+      </div>
+      <Actions of={[
+        linkable && group.nextDate !== null ? { id: 'ov-remind-club', label: 'Připomenout klubu', go: true, run: () => club.sendLink(order) } : null,
+        open,
+      ]} />
+    </div>,
+  );
 }
+
+export default ClubOverviewDeck;

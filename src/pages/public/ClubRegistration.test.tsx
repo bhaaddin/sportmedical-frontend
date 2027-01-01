@@ -114,7 +114,7 @@ describe('choosing a time and registering', () => {
 
     expect(await screen.findByLabelText('09:00 — obsazeno')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /09:15/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Potvrdit termín' })).toBeDisabled();
   });
 
   it('sends the name, e-mail, phone and the chosen time, then confirms', async () => {
@@ -126,7 +126,7 @@ describe('choosing a time and registering', () => {
 
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
     await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
-    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit termín' }));
 
     await waitFor(() => expect(claimClubSlot).toHaveBeenCalledTimes(1));
     expect(claimClubSlot).toHaveBeenCalledWith('tok-1', expect.objectContaining({
@@ -143,7 +143,7 @@ describe('choosing a time and registering', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
 
     expect(screen.getByRole('textbox', { name: /E-mail/ })).toBeRequired();
-    expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Potvrdit termín' })).toBeDisabled();
   });
 
   it('says where the confirmation went, so a mistyped address is seen', async () => {
@@ -155,9 +155,11 @@ describe('choosing a time and registering', () => {
     await userEvent.click(await screen.findByRole('button', { name: /09:15/ }));
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
     await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
-    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit termín' }));
 
     expect(await screen.findByTestId('booked-email')).toHaveTextContent('Potvrzení posíláme na jan@email.cz.');
+    /* no link on the page means it is in the e-mail, and the page says so */
+    expect(screen.getByTestId('booked-email-next')).toHaveTextContent('Najdete v něm odkaz');
   });
 
   it('leads on to the registration and to the change of the term through the player\'s own link', async () => {
@@ -167,7 +169,7 @@ describe('choosing a time and registering', () => {
     await userEvent.click(await screen.findByRole('button', { name: /09:15/ }));
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
     await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
-    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit termín' }));
 
     expect(await screen.findByRole('link', { name: 'Dokončit registraci' })).toHaveAttribute('href', '/rezervace/tok%209/registrace');
     expect(screen.getByRole('link', { name: 'Změnit nebo zrušit termín' })).toHaveAttribute('href', '/rezervace/tok%209');
@@ -180,10 +182,10 @@ describe('choosing a time and registering', () => {
     await userEvent.click(await screen.findByRole('button', { name: /09:15/ }));
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
     await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
-    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit termín' }));
 
     expect(await screen.findByText('Tento čas už si vzal někdo jiný.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Potvrdit termín' })).toBeInTheDocument();
   });
 });
 
@@ -201,7 +203,7 @@ describe('the date of birth', () => {
     expect(await screen.findByLabelText(/Datum narození/)).toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
     await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
-    expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Potvrdit termín' })).toBeDisabled();
   });
 });
 
@@ -219,7 +221,7 @@ describe('link states', () => {
     renderClub();
 
     expect(await screen.findByText('Odkaz vypršel')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Potvrdit registraci' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Potvrdit termín' })).not.toBeInTheDocument();
   });
 
   it('a full block says so', async () => {
@@ -248,7 +250,7 @@ describe('three layouts', () => {
 
     const bar = document.querySelector('[data-pinned="true"]') as HTMLElement | null;
     expect(bar).not.toBeNull();
-    expect(within(bar as HTMLElement).getByRole('button', { name: 'Potvrdit registraci' })).toBeInTheDocument();
+    expect(within(bar as HTMLElement).getByRole('button', { name: 'Potvrdit termín' })).toBeInTheDocument();
   });
 
   it.each([['iPad', VIEWPORTS.tablet], ['desktop', VIEWPORTS.desktop]])('%s: the action sits in an inline panel', async (_n, width) => {
@@ -257,6 +259,6 @@ describe('three layouts', () => {
     await screen.findByRole('textbox', { name: /Jméno a příjmení/ });
 
     expect(document.querySelector('[data-pinned="true"]')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Potvrdit registraci' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Potvrdit termín' })).toBeInTheDocument();
   });
 });

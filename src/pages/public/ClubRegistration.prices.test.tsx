@@ -104,7 +104,7 @@ describe.each(Object.entries(VIEWPORTS))('prices on the cards at %s (%ipx)', (_n
 
     await userEvent.type(screen.getByRole('textbox', { name: /Jméno a příjmení/ }), 'Jan Novák');
     await userEvent.type(screen.getByRole('textbox', { name: /E-mail/ }), 'jan@email.cz');
-    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit registraci' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit termín' }));
     expect(await screen.findByText('Máte rezervováno')).toBeInTheDocument();
     expect(screen.getByTestId('booked-price')).toHaveTextContent(`Cena: 1${SP}200${SP}Kč · hradí klub`);
   });

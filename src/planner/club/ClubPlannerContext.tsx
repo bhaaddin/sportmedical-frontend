@@ -17,7 +17,8 @@ import type { ClubOrderView } from '../../api/clubOrders';
 import { invalidateClubWorld } from '../../components/clubs/clubWorld';
 import { ClubOrderEntry } from '../../components/clubs/order/ClubOrderEntry';
 import type { CoverageActivity } from '../../components/clubs/order/coverage';
-import { editSessionFor } from '../../components/clubs/order/editSession';
+import type { PickSession } from '../../components/clubs/order/pickSession';
+import { editSessionFor, requestSessionFor } from '../../components/clubs/order/editSession';
 import { fetchBlockableActivities } from '../../api/clubBlocks';
 import { todayInPrague } from '../../components/clubs/blockLogic';
 import { CancelOrderDialog } from '../../components/clubs/orders/CancelOrderDialog';
@@ -28,6 +29,9 @@ const ClubOrderDetailPanel = lazy(() =>
 );
 import { MergeOrdersDialog } from '../../components/clubs/detail/MergeOrdersDialog';
 import { mergeableRoots } from '../../components/clubs/detail/orderGroups';
+/* What the panel under the calendar opens (the players of a činnost, the link for the club, the club's request): on demand too. */
+const ClubDeckDialogs = lazy(() => import('./ClubDeckDialogs'));
+import type { DeckDialog } from './ClubDeckDialogs';
 import type { ClubGroup } from './clubGroups';
 import type { ClubPlannerData } from './useClubPlannerData';
 
@@ -54,6 +58,16 @@ export interface ClubPlannerValue {
   newOrder: () => void;
   /** "Vytvořit rezervaci": the small setup form on this screen. */
   newReservation: () => void;
+  /** The window with the players of a činnost: who has signed up and what each of them still owes. */
+  openActivity: (activityId: string) => void;
+  /** The club's order with this činnost: the one in view first. */
+  groupWith: (activityId: string) => ClubGroup | undefined;
+  /** The link the club needs now, by e-mail once more. */
+  sendLink: (order: ClubOrderView) => void;
+  /** "Zkontrolovat a potvrdit": the request a club sent. */
+  processOrder: (order: ClubOrderView) => void;
+  /** "Přidat den": the club's request in the calendar, where its days are picked by hand. */
+  planRequest: (order: ClubOrderView) => void;
   /** An order's own panel (`ClubOrderDetailPanel`: contact, links, history, windows, invoice). */
   openOrder: (orderId: string) => void;
   changePlayers: (order: ClubOrderView, intent: 'add' | 'remove') => void;
@@ -81,6 +95,7 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
   const [players, setPlayers] = useState<{ order: ClubOrderView; intent: Intent } | null>(null);
   const [cancelling, setCancelling] = useState<ClubOrderView | null>(null);
   const [merging, setMerging] = useState(false);
+  const [deckDialog, setDeckDialog] = useState<DeckDialog | null>(null);
 
   const reload = useCallback(() => {
     void invalidateClubWorld(queryClient);
@@ -123,6 +138,35 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
     [data.groups, navigate, location.pathname, location.search, planGroup],
   );
 
+  const pickIn = useCallback(
+    (start: PickSession) => navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: { pickOrder: { start } } }),
+    [navigate, location.pathname, location.search],
+  );
+  const planRequest = useCallback(
+    async (order: ClubOrderView) => {
+      try {
+        pickIn(requestSessionFor(order, await fetchBlockableActivities(), todayInPrague()));
+      } catch {
+        toast.error('Kalendář se nepodařilo připravit. Zkuste to prosím znovu.');
+      }
+    },
+    [pickIn],
+  );
+  const groupWith = useCallback(
+    (activityId: string) => {
+      const has = (g: ClubGroup) => g.orders.some((o) => o.activitySeats.some((a) => a.activityId === activityId));
+      return data.selected !== null && has(data.selected) ? data.selected : data.groups.find(has);
+    },
+    [data.selected, data.groups],
+  );
+  const openActivity = useCallback(
+    (activityId: string) => {
+      const group = groupWith(activityId);
+      if (group !== undefined) setDeckDialog({ kind: 'activity', group, activityId });
+    },
+    [groupWith],
+  );
+
   const deactivate = useCallback(async () => {
     if (!window.confirm(`Deaktivovat klub ${club.name}?`)) return;
     try {
@@ -148,6 +192,11 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
       leavePlanning,
       newOrder: () => setEntry(true),
       newReservation,
+      openActivity,
+      groupWith,
+      sendLink: (order) => setDeckDialog({ kind: 'link', order }),
+      processOrder: (order) => setDeckDialog({ kind: 'process', order }),
+      planRequest: (order) => void planRequest(order),
       openOrder: setOpenOrderId,
       changePlayers: (order, intent) => setPlayers({ order, intent }),
       cancelOrder: setCancelling,
@@ -156,7 +205,7 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
       deactivate,
       reload,
     }),
-    [club, data, adhoc, planning, select, planGroup, leavePlanning, newReservation, editTerms, deactivate, reload],
+    [club, data, adhoc, planning, select, planGroup, leavePlanning, newReservation, openActivity, groupWith, planRequest, editTerms, deactivate, reload],
   );
 
   const mergeable = mergeableRoots(data.groups);
@@ -174,6 +223,17 @@ export function ClubPlannerProvider({ data, club, adhoc, planning, children }: {
       {openOrderId !== null ? (
         <Suspense fallback={null}>
           <ClubOrderDetailPanel orderId={openOrderId} onClose={() => setOpenOrderId(null)} onChanged={reload} />
+        </Suspense>
+      ) : null}
+      {deckDialog !== null ? (
+        <Suspense fallback={null}>
+          <ClubDeckDialogs
+            dialog={deckDialog}
+            clubName={club.name}
+            onClose={() => setDeckDialog(null)}
+            onChanged={reload}
+            onEditTerms={(session) => { setDeckDialog(null); pickIn(session); }}
+          />
         </Suspense>
       ) : null}
       {players !== null ? (

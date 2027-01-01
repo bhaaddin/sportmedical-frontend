@@ -17,6 +17,7 @@ export const CAL_DEFAULTS = {
   'formulare.club-reg.cal.reserved': 'Klub rezervoval: {days}',
   'formulare.club-reg.done.calendar': 'Váš termín uvidí i ordinace v kalendáři.',
   'formulare.club-reg.done.email': 'Potvrzení posíláme na {email}.',
+  'formulare.club-reg.done.email.next': 'Najdete v něm odkaz, přes který před návštěvou doplníte podklady nebo změníte termín.',
   'formulare.club-reg.done.ics': 'Přidat do kalendáře',
   'formulare.club-reg.done.register.line': 'Vyplňte údaje a dotazník před návštěvou, na místě už nic nevypisujete.',
   'formulare.club-reg.done.register': 'Dokončit registraci',

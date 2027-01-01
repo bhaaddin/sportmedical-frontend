@@ -20,6 +20,7 @@ export const CLUB_WORLD_KEYS = [
   'club-billing',
   'club-reservations',
   'club-players',
+  'club-readiness',
   'clubs',
   'partner-orders',
   'service-usage',

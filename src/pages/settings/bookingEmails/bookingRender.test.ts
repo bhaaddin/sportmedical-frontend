@@ -1,4 +1,4 @@
-/* The four appointment e-mails: what every one of them must carry, how the saved form differs from the preview, and what a saved design may not break. */
+/* The five appointment e-mails: what every one of them must carry, how the saved form differs from the preview, and what a saved design may not break. */
 import { describe, expect, it } from 'vitest';
 import { clinicInfoOf } from '../validity/designer/clinicInfo';
 import { motifOf, serializeKind } from '../validity/designer/designModel';
@@ -50,7 +50,7 @@ describe.each(BOOKING_KINDS)('e-mail "%s"', (kind) => {
   it('asks the server only for details it knows and never leaves sample data in the saved form', () => {
     const known = new Set([
       ...BOOKING_PLACEHOLDERS.map(([key]) => key),
-      'odkaz.sprava', 'odkaz.kalendar', 'odkaz.dokonceni', 'odkaz.objednat', 'duvod',
+      'odkaz.sprava', 'odkaz.kalendar', 'odkaz.dokonceni', 'odkaz.objednat', 'odkaz.podklady', 'duvod',
       'klinika.nazev', 'klinika.telefon', 'klinika.email', 'klinika.adresa', 'klinika.mesto', 'klinika.parkovani', 'klinika.hodiny', 'klinika.vchod', 'klinika.cesta',
       'klient.cele_jmeno', 'termin.skupina', 'termin.konec', 'termin.prichod', 'termin.predem', 'termin.delka', 'termin.kdy_titulek', 'termin.datum_kratke',
       'termin.puvodni_den', 'termin.puvodni_datum_kratke', 'termin.puvodni_zacatek',
@@ -156,6 +156,18 @@ describe('parts that are not always sent', () => {
     expect(template('moved')).toMatch(/<!--if:klinika\.adresa--><tr>/);
   });
 
+  it('lists only what this patient still owes, with one button to the page where it is done', () => {
+    const [known, newcomer, , returned] = [0, 1, 2, 3].map((which) => preview('paperwork', which)) as [string, string, string, string];
+    expect(known).toMatch(/Zdravotní dotazník[\s\S]*Výpis ze zdravotní dokumentace/);
+    expect(known).not.toMatch(/>Registrace<|Nový výpis/);
+    expect(newcomer).toContain('>Registrace<');
+    expect(newcomer).not.toContain('>Zdravotní dotazník<');
+    expect(returned).toContain('Nový výpis ze zdravotní dokumentace');
+    const saved = template('paperwork');
+    for (const key of ['chybi.registrace', 'chybi.dotaznik', 'chybi.vypis', 'chybi.vypis_znovu', 'odkaz.podklady']) expect(saved).toContain(`<!--if:${key}-->`);
+    expect(saved).toContain('href="{{odkaz.podklady}}"');
+  });
+
   it('tells the reason of a cancellation only when the desk gave one to the patient', () => {
     expect(preview('cancelled', 1)).toContain('Lékař onemocněl.');
     expect(preview('cancelled', 0)).not.toContain('Důvod zrušení');
@@ -164,7 +176,7 @@ describe('parts that are not always sent', () => {
 });
 
 describe('saving', () => {
-  it('builds four e-mails with uploaded pictures and no data address left', async () => {
+  it('builds all the e-mails with uploaded pictures and no data address left', async () => {
     const upload = () => Promise.resolve('https://api.invalid/a.png');
     const built = await buildAllBooking(bookingDocOf([]), { clinic, origin: 'https://app.test', images, upload });
     expect(built.map((b) => b.code)).toEqual(BOOKING_KINDS.map((k) => BOOKING_CODE[k]));

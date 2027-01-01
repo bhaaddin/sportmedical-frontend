@@ -8,6 +8,11 @@
 .sm-planner .day-cell.spectrum-day.is-closed .day-number { font-weight: 700; }
 .sm-planner .day-cell.spectrum-day.is-closed.other-month .day-number { opacity: 0.72; }
 
+/* A club's overview: the činnost card opens the window with its players (the button lies over the whole card). */
+.sm-planner .agenda-kpi.is-link { position: relative; }
+.sm-planner .agenda-kpi.is-link:hover { filter: brightness(1.15); }
+.sm-planner .agenda-kpi-open { position: absolute; inset: 0; z-index: 2; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+
 /* Today: a short cyan bar under the number (the prototype has no marker for it). */
 .sm-planner #mini-days .day-cell.spectrum-day.is-today .day-zoom-visual::after {
   content: "";

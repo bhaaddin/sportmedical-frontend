@@ -378,10 +378,12 @@ export const documentsApi = {
    * document somebody carried to the desk there is nothing to decide, but for
    * one that arrived from a phone there is - and in a year the question will
    * be "who said this was the výpis", which needs an answer.
+   *
+   * A výpis is accepted with the day it was issued (`YYYY-MM-DD`): its validity counts from it.
    */
-  review: async (documentId: string, accepted: boolean): Promise<PatientDocument> => {
+  review: async (documentId: string, accepted: boolean, reportDate?: string): Promise<PatientDocument> => {
     const res = await client.post(
-      `/api/documents/${documentId}/review?accepted=${accepted ? 'true' : 'false'}`,
+      `/api/documents/${documentId}/review?accepted=${accepted ? 'true' : 'false'}${reportDate === undefined ? '' : `&reportDate=${encodeURIComponent(reportDate)}`}`,
     );
     return res.data?.value ?? res.data;
   },

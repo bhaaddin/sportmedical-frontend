@@ -49,7 +49,7 @@ const draftOf = (data: BookingEmailDesigns, kinds: Kinds): Draft => ({ doc: book
 
 const WORDS = {
   patient: {
-    title: 'E-maily rezervace', subtitle: 'Potvrzení, změna, připomínka a zrušení termínu: kdy odejdou a jak vypadají', saved: 'E-maily rezervace uloženy.',
+    title: 'E-maily rezervace', subtitle: 'Potvrzení, změna, připomínka, zrušení a chybějící podklady: kdy odejdou a jak vypadají', saved: 'E-maily rezervace uloženy.',
     plain: 'Pacientům zatím odcházejí původní textové e-maily. Nový vzhled se začne posílat, jakmile ho uložíte.', sending: 'Které e-maily odejdou pacientovi samy',
   },
   club: {
@@ -64,7 +64,6 @@ const WORDS = {
 
 /** `club` = the e-mails to a club, `portal` = those about the patient portal, neither = those about an appointment. */
 export default function BookingEmailsPage({ club = false, portal = false }: { club?: boolean; portal?: boolean }) {
-  const kinds = portal ? PORTAL_KINDS : club ? CLUB_KINDS : BOOKING_KINDS;
   const words = portal ? WORDS.portal : club ? WORDS.club : WORDS.patient;
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -78,6 +77,11 @@ export default function BookingEmailsPage({ club = false, portal = false }: { cl
   const [toast, setToast] = useState<string | null>(null);
 
   const loaded = designsQuery.data;
+  // A server one version behind does not know the newest e-mail: it is not offered, and not sent to it.
+  const kinds = useMemo(() => {
+    const all = portal ? PORTAL_KINDS : club ? CLUB_KINDS : BOOKING_KINDS;
+    return loaded === undefined ? all : all.filter((kind) => loaded.items.some((i) => i.code === BOOKING_CODE[kind]));
+  }, [portal, club, loaded]);
   const saved = useMemo(() => (loaded === undefined ? null : draftOf(loaded, kinds)), [loaded, kinds]);
   useEffect(() => { if (saved !== null && draft === null) setDraft(saved); }, [saved, draft]);
 

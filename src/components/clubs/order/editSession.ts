@@ -7,6 +7,7 @@ import type { BlockableActivity } from '../../../api/clubBlocks';
 import type { ClubOrderView, OrderActivitySeats } from '../../../api/clubOrders';
 import { orderWindows, windowRange } from '../orders/orderWindows';
 import type { CoverageActivity } from './coverage';
+import { rangeLine } from './orderFormat';
 import type { EditBlockRef, PickSession } from './pickSession';
 
 /** The order's live windows as the calendar knows them (one calendar each). */
@@ -59,6 +60,15 @@ export function editSessionFor(
       mode: 'edit', orderId: order.id, dirty: false, requested: [], blocks, firstDate: firstWindowDate(blocks, today),
       ...(changed ? { baseline: saved } : {}),
     },
+  };
+}
+
+/** A club's request in the calendar: nothing is picked yet, its days are the hint. */
+export function requestSessionFor(order: ClubOrderView, catalogue: readonly BlockableActivity[], today: string): PickSession {
+  const days = order.requestedRanges.map((r) => r.fromDate).filter((d) => d !== '').sort();
+  return {
+    ...editSessionFor(order, catalogue, today),
+    editOrder: { mode: 'process', orderId: order.id, dirty: false, requested: order.requestedRanges.map(rangeLine), blocks: [], firstDate: days.find((d) => d >= today) ?? null },
   };
 }
 
