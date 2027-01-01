@@ -95,6 +95,6 @@ describe.each([['phone', VIEWPORTS.phone], ['tablet', VIEWPORTS.tablet], ['deskt
     expect(within(setup).queryByTestId('pick-setup-parent')).toBeNull();
     expect(within(setup).getByRole('combobox', { name: 'Klub' })).toBeEnabled();
     for (const radio of within(setup).getAllByRole('radio')) expect(radio).toBeEnabled();
-    expect(screen.getByRole('dialog', { name: 'Telefonická objednávka' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Klub zavolal nebo napsal' })).toBeInTheDocument();
   });
 });

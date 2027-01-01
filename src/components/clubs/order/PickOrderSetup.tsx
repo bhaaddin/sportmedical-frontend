@@ -105,7 +105,7 @@ export function PickOrderSetup({ open, onClose, defaultClubId, parent, onStart }
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={device === 'phone'} aria-labelledby="pick-setup-title">
-      <DialogTitle id="pick-setup-title">{parent !== undefined ? 'Dodatek k objednávce' : 'Telefonická objednávka'}</DialogTitle>
+      <DialogTitle id="pick-setup-title">{parent !== undefined ? 'Dodatek k objednávce' : 'Klub zavolal nebo napsal'}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }} data-testid="pick-setup">
           {parent !== undefined ? (
